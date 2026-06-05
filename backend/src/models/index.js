@@ -1,0 +1,18 @@
+module.exports = {
+  User: require("./User"),
+  Color: require("./Color"),
+  TowelType: require("./TowelType"),
+  Setting: require("./Setting"),
+  Worker: require("./Worker"),
+  Machine: require("./Machine"),
+  WorkerRate: require("./WorkerRate"),
+  Customer: require("./Customer"),
+  CustomerRate: require("./CustomerRate"),
+  Warp: require("./Warp"),
+  ConeStock: require("./ConeStock"),
+  ProductionEntry: require("./ProductionEntry"),
+  TowelStock: require("./TowelStock"),
+  Invoice: require("./Invoice"),
+  CustomerPayment: require("./CustomerPayment"),
+  WorkerPayment: require("./WorkerPayment"),
+};
