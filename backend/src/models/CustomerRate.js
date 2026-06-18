@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { enums } = require("./common");
+const { towelTypeRefFields } = require("./common");
 
 const customerRateSchema = new mongoose.Schema(
   {
@@ -8,21 +8,17 @@ const customerRateSchema = new mongoose.Schema(
       ref: "Customer",
       required: true,
     },
-    type: {
-      type: String,
-      enum: enums.towelType,
-      required: true,
-    },
+    ...towelTypeRefFields,
     colorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Color",
-      required: true,
+      default: null,
     },
     colorName: {
       type: String,
-      required: true,
       trim: true,
       maxlength: 100,
+      default: null,
     },
     rate: {
       type: Number,
@@ -51,7 +47,7 @@ const customerRateSchema = new mongoose.Schema(
 
 customerRateSchema.index({
   customerId: 1,
-  type: 1,
+  towelTypeId: 1,
   colorId: 1,
   effectiveFrom: -1,
 });
@@ -60,14 +56,13 @@ customerRateSchema.index(
   { sparse: true }
 );
 
-customerRateSchema.pre("validate", function (next) {
+customerRateSchema.pre("validate", function () {
   if (this.effectiveTo && this.effectiveTo < this.effectiveFrom) {
     this.invalidate(
       "effectiveTo",
       "effectiveTo must be greater than or equal to effectiveFrom"
     );
   }
-  next();
 });
 
 module.exports = mongoose.model("CustomerRate", customerRateSchema);

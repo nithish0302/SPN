@@ -57,12 +57,10 @@ const coneMovementSchema = new mongoose.Schema(
     stockBefore: {
       type: Number,
       required: true,
-      min: 0,
     },
     stockAfter: {
       type: Number,
       required: true,
-      min: 0,
     },
     override: {
       type: coneOverrideSchema,
@@ -99,7 +97,6 @@ const coneStockSchema = new mongoose.Schema(
       type: Number,
       required: true,
       default: 0,
-      min: 0,
     },
     totalNetReceived: {
       type: Number,
@@ -129,7 +126,7 @@ coneStockSchema.index({ colorId: 1 }, { unique: true });
 coneStockSchema.index({ netWeightOnHand: 1 });
 coneStockSchema.index({ "movements.movementAt": -1 });
 
-coneMovementSchema.pre("validate", function (next) {
+coneMovementSchema.pre("validate", function () {
   if (this.type === "receipt") {
     if (this.grossWeight == null || this.grossWeight <= 0) {
       this.invalidate("grossWeight", "grossWeight is required for receipt movements");
@@ -152,7 +149,6 @@ coneMovementSchema.pre("validate", function (next) {
       this.invalidate("workerId", "workerId is required for issue movements");
     }
   }
-  next();
 });
 
 module.exports = mongoose.model("ConeStock", coneStockSchema);

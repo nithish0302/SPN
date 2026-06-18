@@ -1,0 +1,320 @@
+const mongoose = require("mongoose");
+const {
+  Worker,
+  Machine,
+  WorkerRate,
+  TowelType,
+  ProductionEntry,
+  WorkerPayment,
+} = require("../models");
+const AppError = require("../utils/AppError");
+const { toObjectId } = require("../utils/mongooseHelpers");
+
+const populateAudit = { path: "createdBy updatedBy", select: "name username" };
+
+const validateTowelTypes = async (towelTypeIds) => {
+  const count = await TowelType.countDocuments({
+    _id: { $in: towelTypeIds },
+    isActive: true,
+  });
+
+  if (count !== towelTypeIds.length) {
+    throw new AppError("One or more capable towel types are invalid or inactive", 400);
+  }
+};
+
+const getPendingBalance = async (workerId) => {
+  const [earnings, payouts] = await Promise.all([
+    ProductionEntry.aggregate([
+      {
+        $match: {
+          workerId: new mongoose.Types.ObjectId(workerId),
+          status: "active",
+        },
+      },
+      { $group: { _id: null, total: { $sum: "$totalEarningsAmount" } } },
+    ]),
+    WorkerPayment.aggregate([
+      {
+        $match: {
+          workerId: new mongoose.Types.ObjectId(workerId),
+          status: "active",
+        },
+      },
+      { $group: { _id: null, total: { $sum: "$amount" } } },
+    ]),
+  ]);
+
+  const totalEarnings = earnings[0]?.total ?? 0;
+  const totalPaid = payouts[0]?.total ?? 0;
+  return totalEarnings - totalPaid;
+};
+
+const getCurrentRate = async (workerId) => {
+  return WorkerRate.findOne({
+    workerId,
+    effectiveTo: null,
+  })
+    .sort({ effectiveFrom: -1 })
+    .populate({ path: "createdBy", select: "name username" });
+};
+
+const enrichWorker = async (worker, { includeMachines = false } = {}) => {
+  const [pendingBalance, currentRate, machineCount] = await Promise.all([
+    getPendingBalance(worker._id),
+    getCurrentRate(worker._id),
+    Machine.countDocuments({ workerId: worker._id }),
+  ]);
+
+  const result = worker.toObject();
+  result.pendingBalance = pendingBalance;
+  result.currentRate = currentRate;
+  result.machineCount = machineCount;
+
+  if (includeMachines) {
+    result.machines = await Machine.find({ workerId: worker._id })
+      .sort({ machineNumber: 1 })
+      .populate(populateAudit);
+  }
+
+  return result;
+};
+
+const listWorkers = async (filters = {}) => {
+  const query = {};
+
+  if (filters.isActive !== undefined) query.isActive = filters.isActive;
+  if (filters.towelTypeId) {
+    query.capableTowelTypeIds = toObjectId(filters.towelTypeId, "towelTypeId");
+  }
+  if (filters.search) {
+    query.name = { $regex: filters.search, $options: "i" };
+  }
+
+  const workers = await Worker.find(query)
+    .sort({ name: 1 })
+    .populate("capableTowelTypeIds", "name isActive requiresWarpNumber")
+    .populate(populateAudit);
+
+  return Promise.all(workers.map((w) => enrichWorker(w)));
+};
+
+const assertWorkerExists = async (workerId) => {
+  const exists = await Worker.exists({ _id: toObjectId(workerId, "worker id") });
+  if (!exists) throw new AppError("Worker not found", 404);
+};
+
+const getWorkerById = async (id) => {
+  const worker = await Worker.findById(toObjectId(id, "worker id"))
+    .populate("capableTowelTypeIds", "name isActive requiresWarpNumber")
+    .populate(populateAudit);
+
+  if (!worker) throw new AppError("Worker not found", 404);
+  return enrichWorker(worker, { includeMachines: true });
+};
+
+const createWorker = async (data, userId) => {
+  await validateTowelTypes(data.capableTowelTypeIds);
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const [worker] = await Worker.create(
+      [
+        {
+          name: data.name,
+          capableTowelTypeIds: data.capableTowelTypeIds,
+          notes: data.notes,
+          createdBy: userId,
+          updatedBy: userId,
+        },
+      ],
+      { session }
+    );
+
+    await WorkerRate.create(
+      [
+        {
+          workerId: worker._id,
+          perTowelRate: data.initialPerTowelRate,
+          effectiveFrom: data.effectiveFrom,
+          effectiveTo: null,
+          createdBy: userId,
+        },
+      ],
+      { session }
+    );
+
+    await session.commitTransaction();
+    return getWorkerById(worker._id);
+  } catch (error) {
+    await session.abortTransaction();
+    if (error.code === 11000) {
+      throw new AppError("A worker with this name already exists", 409);
+    }
+    throw error;
+  } finally {
+    session.endSession();
+  }
+};
+
+const updateWorker = async (id, data, userId) => {
+  const worker = await Worker.findById(toObjectId(id, "worker id"));
+  if (!worker) throw new AppError("Worker not found", 404);
+
+  if (data.capableTowelTypeIds) {
+    await validateTowelTypes(data.capableTowelTypeIds);
+    worker.capableTowelTypeIds = data.capableTowelTypeIds;
+  }
+
+  if (data.name !== undefined) worker.name = data.name;
+  if (data.notes !== undefined) worker.notes = data.notes;
+  worker.updatedBy = userId;
+
+  try {
+    await worker.save();
+    return getWorkerById(worker._id);
+  } catch (error) {
+    if (error.code === 11000) {
+      throw new AppError("A worker with this name already exists", 409);
+    }
+    throw error;
+  }
+};
+
+const setWorkerStatus = async (id, isActive, userId) => {
+  const worker = await Worker.findById(toObjectId(id, "worker id"));
+  if (!worker) throw new AppError("Worker not found", 404);
+
+  worker.isActive = isActive;
+  worker.updatedBy = userId;
+  await worker.save();
+  return getWorkerById(worker._id);
+};
+
+const listMachines = async (workerId) => {
+  await assertWorkerExists(workerId);
+  return Machine.find({ workerId: toObjectId(workerId, "worker id") })
+    .sort({ machineNumber: 1 })
+    .populate(populateAudit);
+};
+
+const createMachine = async (workerId, data, userId) => {
+  const worker = await Worker.findById(toObjectId(workerId, "worker id"));
+  if (!worker) throw new AppError("Worker not found", 404);
+  if (!worker.isActive) throw new AppError("Cannot add machine to inactive worker", 400);
+
+  try {
+    return await Machine.create({
+      workerId: worker._id,
+      machineNumber: data.machineNumber,
+      label: data.label ?? "",
+      isActive: data.isActive ?? true,
+      createdBy: userId,
+      updatedBy: userId,
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      throw new AppError("Machine number already exists for this worker", 409);
+    }
+    throw error;
+  }
+};
+
+const updateMachine = async (workerId, machineId, data, userId) => {
+  const machine = await Machine.findOne({
+    _id: toObjectId(machineId, "machine id"),
+    workerId: toObjectId(workerId, "worker id"),
+  });
+
+  if (!machine) throw new AppError("Machine not found for this worker", 404);
+
+  if (data.machineNumber !== undefined) machine.machineNumber = data.machineNumber;
+  if (data.label !== undefined) machine.label = data.label;
+  if (data.isActive !== undefined) machine.isActive = data.isActive;
+  machine.updatedBy = userId;
+
+  try {
+    await machine.save();
+    return machine.populate(populateAudit);
+  } catch (error) {
+    if (error.code === 11000) {
+      throw new AppError("Machine number already exists for this worker", 409);
+    }
+    throw error;
+  }
+};
+
+const listWorkerRates = async (workerId) => {
+  await assertWorkerExists(workerId);
+  return WorkerRate.find({ workerId: toObjectId(workerId, "worker id") })
+    .sort({ effectiveFrom: -1 })
+    .populate({ path: "createdBy", select: "name username" });
+};
+
+const addWorkerRate = async (workerId, data, userId) => {
+  const workerObjectId = toObjectId(workerId, "worker id");
+  const worker = await Worker.findById(workerObjectId);
+  if (!worker) throw new AppError("Worker not found", 404);
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const currentRate = await WorkerRate.findOne({
+      workerId: workerObjectId,
+      effectiveTo: null,
+    }).session(session);
+
+    if (currentRate) {
+      if (data.effectiveFrom <= currentRate.effectiveFrom) {
+        throw new AppError(
+          "effectiveFrom must be after the current rate's effectiveFrom",
+          400
+        );
+      }
+      currentRate.effectiveTo = data.effectiveFrom;
+      await currentRate.save({ session });
+    }
+
+    const [newRate] = await WorkerRate.create(
+      [
+        {
+          workerId: workerObjectId,
+          perTowelRate: data.perTowelRate,
+          effectiveFrom: data.effectiveFrom,
+          effectiveTo: null,
+          createdBy: userId,
+        },
+      ],
+      { session }
+    );
+
+    const newRateId = newRate._id;
+    await session.commitTransaction();
+
+    return WorkerRate.findById(newRateId).populate({
+      path: "createdBy",
+      select: "name username",
+    });
+  } catch (error) {
+    await session.abortTransaction();
+    throw error;
+  } finally {
+    session.endSession();
+  }
+};
+
+module.exports = {
+  listWorkers,
+  getWorkerById,
+  createWorker,
+  updateWorker,
+  setWorkerStatus,
+  listMachines,
+  createMachine,
+  updateMachine,
+  listWorkerRates,
+  addWorkerRate,
+};

@@ -1,0 +1,406 @@
+const mongoose = require("mongoose");
+const {
+  ProductionEntry,
+  TowelStock,
+  Worker,
+  Machine,
+  WorkerRate,
+  Warp,
+  TowelType,
+} = require("../models");
+const AppError = require("../utils/AppError");
+const { toObjectId } = require("../utils/mongooseHelpers");
+
+const populateAudit = { path: "createdBy updatedBy", select: "name username" };
+
+const resolveWorkerRate = async (workerId, productionDate) => {
+  const rate = await WorkerRate.findOne({
+    workerId: toObjectId(workerId, "worker id"),
+    effectiveFrom: { $lte: productionDate },
+    $or: [{ effectiveTo: null }, { effectiveTo: { $gt: productionDate } }],
+  });
+  if (!rate) {
+    throw new AppError("No active worker rate found for the selected production date", 400);
+  }
+  return rate;
+};
+
+const getProductionEntryById = async (id) => {
+  const entry = await ProductionEntry.findById(toObjectId(id, "production id")).populate(populateAudit);
+  if (!entry) throw new AppError("Production entry not found", 404);
+  return entry;
+};
+
+const listProductionEntries = async (filters = {}) => {
+  const query = {};
+
+  if (filters.workerId) query.workerId = toObjectId(filters.workerId, "workerId");
+  if (filters.machineId) query.machineId = toObjectId(filters.machineId, "machineId");
+  if (filters.status) query.status = filters.status;
+
+  if (filters.startDate || filters.endDate) {
+    query.productionDate = {};
+    if (filters.startDate) query.productionDate.$gte = filters.startDate;
+    if (filters.endDate) query.productionDate.$lte = filters.endDate;
+  }
+
+  return ProductionEntry.find(query)
+    .sort({ productionDate: -1, createdAt: -1 })
+    .populate(populateAudit);
+};
+
+const recordProduction = async (data, userId) => {
+  const machineId = toObjectId(data.machineId, "machineId");
+  const machine = await Machine.findById(machineId);
+  if (!machine) throw new AppError("Machine not found", 404);
+  if (!machine.isActive) throw new AppError("Cannot record production on an inactive machine", 400);
+
+  const worker = await Worker.findById(machine.workerId).populate("capableTowelTypeIds");
+  if (!worker) throw new AppError("Worker not found for this machine", 404);
+  if (!worker.isActive) throw new AppError("Cannot record production for an inactive worker", 400);
+
+  const activeWarp = await Warp.findOne({
+    assignedMachineId: machine._id,
+    status: "active",
+  }).populate("colorId");
+
+  if (!activeWarp) {
+    throw new AppError("Machine does not have an active warp assigned. Cannot determine production color.", 400);
+  }
+
+  const inheritedColorId = activeWarp.colorId._id;
+  const inheritedColorName = activeWarp.colorId.name;
+
+  const rate = await resolveWorkerRate(worker._id, data.productionDate);
+
+  const rateSnapshot = {
+    perTowelRate: rate.perTowelRate,
+    workerRateId: rate._id,
+    effectiveFrom: rate.effectiveFrom,
+  };
+
+  const processedRows = [];
+  let totalQuantity = 0;
+  let totalEarningsAmount = 0;
+
+  for (const row of data.rows) {
+    const towelType = await TowelType.findById(toObjectId(row.towelTypeId, "towelTypeId"));
+    if (!towelType || !towelType.isActive) {
+      throw new AppError(`Towel type ${row.towelTypeId} is invalid or inactive`, 400);
+    }
+
+    const isCapable = worker.capableTowelTypeIds.some((tt) => tt._id.toString() === towelType._id.toString());
+    if (!isCapable) {
+      throw new AppError(`Worker is not capable of producing towel type: ${towelType.name}`, 400);
+    }
+
+    const earningsAmount = row.quantity * rateSnapshot.perTowelRate;
+
+    processedRows.push({
+      towelTypeId: towelType._id,
+      towelTypeName: towelType.name,
+      colorId: inheritedColorId,
+      colorName: inheritedColorName,
+      quantity: row.quantity,
+      rateSnapshot,
+      earningsAmount,
+    });
+
+    totalQuantity += row.quantity;
+    totalEarningsAmount += earningsAmount;
+  }
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const [entry] = await ProductionEntry.create(
+      [
+        {
+          machineId: machine._id,
+          machineNumber: machine.machineNumber,
+          workerId: worker._id,
+          workerName: worker.name,
+          productionDate: data.productionDate,
+          rows: processedRows,
+          totalQuantity,
+          totalEarningsAmount,
+          notes: data.notes,
+          createdBy: userId,
+          updatedBy: userId,
+        },
+      ],
+      { session }
+    );
+
+    for (const row of processedRows) {
+      let towelStock = await TowelStock.findOne({
+        towelTypeId: row.towelTypeId,
+        colorId: row.colorId,
+      }).session(session);
+
+      if (!towelStock) {
+        towelStock = new TowelStock({
+          stockKey: `${row.towelTypeId.toString()}:${row.colorId.toString()}`,
+          towelTypeId: row.towelTypeId,
+          towelTypeName: row.towelTypeName,
+          colorId: row.colorId,
+          colorName: row.colorName,
+          quantity: 0,
+          totalProduced: 0,
+          totalInvoiced: 0,
+          movements: [],
+        });
+      }
+
+      const stockBefore = towelStock.quantity;
+      towelStock.quantity += row.quantity;
+      towelStock.totalProduced += row.quantity;
+
+      towelStock.movements.push({
+        type: "production_in",
+        quantity: row.quantity,
+        referenceId: entry._id,
+        referenceType: "productionEntry",
+        stockBefore,
+        stockAfter: towelStock.quantity,
+        movementAt: new Date(),
+        createdBy: userId,
+      });
+
+      await towelStock.save({ session });
+    }
+
+    // Update Worker Earnings
+    const workerToUpdate = await Worker.findById(worker._id).session(session);
+    workerToUpdate.totalEarnings += totalEarningsAmount;
+    workerToUpdate.pendingBalance = workerToUpdate.totalEarnings - workerToUpdate.totalPaid;
+    await workerToUpdate.save({ session });
+
+    await session.commitTransaction();
+    return getProductionEntryById(entry._id);
+  } catch (error) {
+    await session.abortTransaction();
+    throw error;
+  } finally {
+    session.endSession();
+  }
+};
+
+const editProduction = async (id, data, userId) => {
+  const entry = await ProductionEntry.findById(toObjectId(id, "production id"));
+  if (!entry) throw new AppError("Production entry not found", 404);
+  if (entry.status !== "active") throw new AppError("Cannot edit a voided production entry", 400);
+
+  const previousRows = entry.rows.map((row) => ({ ...row.toObject() }));
+  const previousTotalQuantity = entry.totalQuantity;
+  const previousTotalEarnings = entry.totalEarningsAmount;
+
+  const entryColorId = entry.rows[0].colorId;
+  const entryColorName = entry.rows[0].colorName;
+  const rateSnapshot = entry.rows[0].rateSnapshot; 
+
+  const worker = await Worker.findById(entry.workerId).populate("capableTowelTypeIds");
+
+  const newRows = [];
+  let newTotalQuantity = 0;
+  let newTotalEarnings = 0;
+
+  for (const row of data.rows) {
+    const towelType = await TowelType.findById(toObjectId(row.towelTypeId, "towelTypeId"));
+    if (!towelType || !towelType.isActive) {
+      throw new AppError(`Towel type ${row.towelTypeId} is invalid or inactive`, 400);
+    }
+
+    const isCapable = worker.capableTowelTypeIds.some((tt) => tt._id.toString() === towelType._id.toString());
+    if (!isCapable) {
+      throw new AppError(`Worker is not capable of producing towel type: ${towelType.name}`, 400);
+    }
+
+    const earningsAmount = row.quantity * rateSnapshot.perTowelRate;
+
+    newRows.push({
+      towelTypeId: towelType._id,
+      towelTypeName: towelType.name,
+      colorId: entryColorId,
+      colorName: entryColorName,
+      quantity: row.quantity,
+      rateSnapshot,
+      earningsAmount,
+    });
+
+    newTotalQuantity += row.quantity;
+    newTotalEarnings += earningsAmount;
+  }
+
+  const deltas = new Map(); 
+  
+  for (const row of previousRows) {
+    const key = row.towelTypeId.toString();
+    deltas.set(key, (deltas.get(key) || 0) - row.quantity);
+  }
+  for (const row of newRows) {
+    const key = row.towelTypeId.toString();
+    deltas.set(key, (deltas.get(key) || 0) + row.quantity);
+  }
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    for (const [towelTypeIdStr, delta] of deltas.entries()) {
+      if (delta === 0) continue;
+
+      let towelStock = await TowelStock.findOne({
+        towelTypeId: toObjectId(towelTypeIdStr, "towelTypeId"),
+        colorId: entryColorId,
+      }).session(session);
+
+      if (!towelStock) {
+        let newRow = newRows.find((r) => r.towelTypeId.toString() === towelTypeIdStr);
+        if (!newRow) {
+          throw new AppError("Unexpected missing row for towel type delta", 500);
+        }
+        towelStock = new TowelStock({
+          stockKey: `${towelTypeIdStr}:${entryColorId.toString()}`,
+          towelTypeId: toObjectId(towelTypeIdStr),
+          towelTypeName: newRow.towelTypeName,
+          colorId: entryColorId,
+          colorName: entryColorName,
+          quantity: 0,
+          totalProduced: 0,
+          totalInvoiced: 0,
+          movements: [],
+        });
+      }
+
+      if (towelStock.quantity + delta < 0) {
+        throw new AppError(`Stock protection block: editing would result in negative towel stock for ${towelStock.towelTypeName}`, 400);
+      }
+
+      const stockBefore = towelStock.quantity;
+      towelStock.quantity += delta;
+      towelStock.totalProduced += delta;
+
+      towelStock.movements.push({
+        type: delta > 0 ? "production_in" : "production_reversal",
+        quantity: Math.abs(delta),
+        referenceId: entry._id,
+        referenceType: "productionEntry",
+        stockBefore,
+        stockAfter: towelStock.quantity,
+        movementAt: new Date(),
+        createdBy: userId,
+      });
+
+      await towelStock.save({ session });
+    }
+
+    entry.rows = newRows;
+    entry.totalQuantity = newTotalQuantity;
+    entry.totalEarningsAmount = newTotalEarnings;
+    if (data.notes !== undefined) entry.notes = data.notes;
+    entry.updatedBy = userId;
+
+    entry.editHistory.push({
+      previousRows,
+      newRows,
+      previousTotalQuantity,
+      newTotalQuantity,
+      previousTotalEarnings,
+      newTotalEarnings,
+      editedAt: new Date(),
+      editedBy: userId,
+    });
+
+    await entry.save({ session });
+
+    const workerToUpdate = await Worker.findById(worker._id).session(session);
+    const deltaEarnings = newTotalEarnings - previousTotalEarnings;
+    workerToUpdate.totalEarnings += deltaEarnings;
+    workerToUpdate.pendingBalance = workerToUpdate.totalEarnings - workerToUpdate.totalPaid;
+    await workerToUpdate.save({ session });
+
+    await session.commitTransaction();
+    return getProductionEntryById(entry._id);
+  } catch (error) {
+    await session.abortTransaction();
+    throw error;
+  } finally {
+    session.endSession();
+  }
+};
+
+const voidProduction = async (id, reason, userId) => {
+  const entry = await ProductionEntry.findById(toObjectId(id, "production id"));
+  if (!entry) throw new AppError("Production entry not found", 404);
+  if (entry.status !== "active") throw new AppError("Production entry is already voided", 400);
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const aggregatedRows = new Map();
+    for (const row of entry.rows) {
+      const key = row.towelTypeId.toString();
+      aggregatedRows.set(key, (aggregatedRows.get(key) || 0) + row.quantity);
+    }
+
+    const entryColorId = entry.rows[0].colorId;
+
+    for (const [towelTypeIdStr, totalQty] of aggregatedRows.entries()) {
+      let towelStock = await TowelStock.findOne({
+        towelTypeId: toObjectId(towelTypeIdStr, "towelTypeId"),
+        colorId: entryColorId,
+      }).session(session);
+
+      if (!towelStock || towelStock.quantity - totalQty < 0) {
+        throw new AppError(`Stock protection block: voiding would result in negative towel stock for type ${towelTypeIdStr}`, 400);
+      }
+
+      const stockBefore = towelStock.quantity;
+      towelStock.quantity -= totalQty;
+      towelStock.totalProduced -= totalQty;
+
+      towelStock.movements.push({
+        type: "production_reversal",
+        quantity: totalQty,
+        referenceId: entry._id,
+        referenceType: "productionEntry",
+        stockBefore,
+        stockAfter: towelStock.quantity,
+        movementAt: new Date(),
+        createdBy: userId,
+      });
+
+      await towelStock.save({ session });
+    }
+
+    entry.status = "voided";
+    entry.voidedAt = new Date();
+    entry.voidedBy = userId;
+    entry.voidReason = reason;
+    await entry.save({ session });
+
+    const workerToUpdate = await Worker.findById(entry.workerId).session(session);
+    workerToUpdate.totalEarnings -= entry.totalEarningsAmount;
+    workerToUpdate.pendingBalance = workerToUpdate.totalEarnings - workerToUpdate.totalPaid;
+    await workerToUpdate.save({ session });
+
+    await session.commitTransaction();
+    return getProductionEntryById(entry._id);
+  } catch (error) {
+    await session.abortTransaction();
+    throw error;
+  } finally {
+    session.endSession();
+  }
+};
+
+module.exports = {
+  getProductionEntryById,
+  listProductionEntries,
+  recordProduction,
+  editProduction,
+  voidProduction,
+};

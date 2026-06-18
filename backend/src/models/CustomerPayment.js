@@ -1,6 +1,28 @@
 const mongoose = require("mongoose");
 const { auditFields, enums } = require("./common");
 
+const paymentAllocationSchema = new mongoose.Schema(
+  {
+    invoiceId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Invoice",
+      required: true,
+    },
+    invoiceNumber: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 50,
+    },
+    allocatedAmount: {
+      type: Number,
+      required: true,
+      min: 0.0001,
+    },
+  },
+  { _id: true }
+);
+
 const customerPaymentSchema = new mongoose.Schema(
   {
     customerId: {
@@ -8,15 +30,18 @@ const customerPaymentSchema = new mongoose.Schema(
       ref: "Customer",
       required: true,
     },
-    invoiceId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Invoice",
-      required: true,
-    },
-    amount: {
+    totalAmount: {
       type: Number,
       required: true,
       min: 0.0001,
+    },
+    allocations: {
+      type: [paymentAllocationSchema],
+      required: true,
+      validate: {
+        validator: (items) => Array.isArray(items) && items.length >= 1,
+        message: "at least one allocation is required",
+      },
     },
     paymentDate: {
       type: Date,
@@ -26,11 +51,6 @@ const customerPaymentSchema = new mongoose.Schema(
       type: String,
       enum: enums.paymentMethod,
       default: null,
-    },
-    paymentType: {
-      type: String,
-      enum: enums.customerPaymentType,
-      required: true,
     },
     notes: {
       type: String,
@@ -61,7 +81,7 @@ const customerPaymentSchema = new mongoose.Schema(
   }
 );
 
-customerPaymentSchema.index({ invoiceId: 1 });
+customerPaymentSchema.index({ "allocations.invoiceId": 1 });
 customerPaymentSchema.index({ customerId: 1, paymentDate: -1 });
 customerPaymentSchema.index({ status: 1 });
 

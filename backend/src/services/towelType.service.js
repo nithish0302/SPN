@@ -1,0 +1,89 @@
+const { TowelType } = require("../models");
+const AppError = require("../utils/AppError");
+const { toObjectId } = require("../utils/mongooseHelpers");
+const { inferRequiresWarpNumberForName } = require("../utils/towelTypeRules");
+
+const populateAudit = { path: "createdBy updatedBy", select: "name username" };
+
+const listTowelTypes = async (filters = {}) => {
+  const query = {};
+
+  if (filters.isActive !== undefined) query.isActive = filters.isActive;
+  if (filters.requiresWarpNumber !== undefined) {
+    query.requiresWarpNumber = filters.requiresWarpNumber;
+  }
+  if (filters.search) {
+    query.name = { $regex: filters.search, $options: "i" };
+  }
+
+  return TowelType.find(query).sort({ name: 1 }).populate(populateAudit);
+};
+
+const getTowelTypeById = async (id) => {
+  const towelType = await TowelType.findById(
+    toObjectId(id, "towel type id")
+  ).populate(populateAudit);
+
+  if (!towelType) throw new AppError("Towel type not found", 404);
+  return towelType;
+};
+
+const createTowelType = async (data, userId) => {
+  try {
+    const towelType = await TowelType.create({
+      name: data.name,
+      requiresWarpNumber: inferRequiresWarpNumberForName(
+        data.name,
+        data.requiresWarpNumber
+      ),
+      isActive: data.isActive ?? true,
+      createdBy: userId,
+      updatedBy: userId,
+    });
+    return towelType.populate(populateAudit);
+  } catch (error) {
+    if (error.code === 11000) {
+      throw new AppError("A towel type with this name already exists", 409);
+    }
+    throw error;
+  }
+};
+
+const updateTowelType = async (id, data, userId) => {
+  const towelType = await getTowelTypeById(id);
+
+  if (data.name !== undefined) towelType.name = data.name;
+  if (data.requiresWarpNumber !== undefined || data.name !== undefined) {
+    towelType.requiresWarpNumber = inferRequiresWarpNumberForName(
+      towelType.name,
+      data.requiresWarpNumber
+    );
+  }
+  towelType.updatedBy = userId;
+
+  try {
+    await towelType.save();
+    return towelType.populate(populateAudit);
+  } catch (error) {
+    if (error.code === 11000) {
+      throw new AppError("A towel type with this name already exists", 409);
+    }
+    throw error;
+  }
+};
+
+const setTowelTypeStatus = async (id, isActive, userId) => {
+  const towelType = await getTowelTypeById(id);
+  towelType.isActive = isActive;
+  towelType.updatedBy = userId;
+  await towelType.save();
+  return towelType.populate(populateAudit);
+};
+
+module.exports = {
+  listTowelTypes,
+  getTowelTypeById,
+  createTowelType,
+  updateTowelType,
+  setTowelTypeStatus,
+};

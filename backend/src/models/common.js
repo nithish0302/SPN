@@ -13,10 +13,22 @@ const auditFields = {
   },
 };
 
+const towelTypeRefFields = {
+  towelTypeId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "TowelType",
+    required: true,
+  },
+  towelTypeName: {
+    type: String,
+    required: true,
+    trim: true,
+    maxlength: 100,
+  },
+};
+
 const enums = {
   colorType: ["warp", "cone"],
-  towelType: ["cotton", "catlook"],
-  warpCapability: ["cotton", "catlook", "both"],
   warpStatus: ["active", "completed"],
   productionStatus: ["active", "voided"],
   invoiceStatus: ["draft", "finalized", "voided"],
@@ -24,13 +36,14 @@ const enums = {
   customerPaymentType: ["full", "partial"],
   recordStatus: ["active", "voided"],
   coneMovementType: ["receipt", "issue"],
-  towelMovementType: ["production_in", "invoice_out", "invoice_reversal"],
+  towelMovementType: ["production_in", "production_reversal", "invoice_out", "invoice_reversal"],
   paymentMethod: ["cash", "bank_transfer", "upi"],
-  userRole: ["admin"],
+  userRole: ["admin", "worker"],
   referenceType: ["productionEntry", "invoice"],
 };
 
 module.exports = {
   auditFields,
+  towelTypeRefFields,
   enums,
 };

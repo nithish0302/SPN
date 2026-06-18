@@ -1,0 +1,36 @@
+const coneService = require("../services/cone.service");
+const asyncHandler = require("../utils/asyncHandler");
+
+const getConeStocks = asyncHandler(async (req, res) => {
+  const stocks = await coneService.getConeStocks();
+  res.json({ success: true, data: stocks });
+});
+
+const getConeStockByColorId = asyncHandler(async (req, res) => {
+  const { colorId } = req.params;
+  const stock = await coneService.getConeStockByColorId(colorId);
+  res.json({ success: true, data: stock });
+});
+
+const recordReceipt = asyncHandler(async (req, res) => {
+  const stock = await coneService.recordReceipt(
+    { ...req.validated.body, colorId: req.params.colorId },
+    req.user._id
+  );
+  res.status(201).json({ success: true, data: stock });
+});
+
+const recordIssue = asyncHandler(async (req, res) => {
+  const stock = await coneService.recordIssue(
+    { ...req.validated.body, colorId: req.params.colorId },
+    req.user._id
+  );
+  res.status(201).json({ success: true, data: stock });
+});
+
+module.exports = {
+  getConeStocks,
+  getConeStockByColorId,
+  recordReceipt,
+  recordIssue,
+};

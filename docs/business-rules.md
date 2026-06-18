@@ -199,16 +199,26 @@ Cone is a supplementary raw material tracked by cone color and **net weight**. U
 
 - All cone stock quantities use **net weight** (not gross weight).
 - `Net Weight On Hand` = cumulative net receipts − cumulative net issues per cone color.
-- Receipts and issues record net weight only.
+- Cone receipts record gross weight, cardboard weight, and the derived net weight.
+- Cone issues record net weight only.
 - Reports display net weight figures.
 
-### 7.3 Cone Stock
+### 7.3 Cone Receipt
+
+- When receiving cone stock, the user enters the **Gross Weight**.
+- The user selects the **Cardboard Weight** (options: 30g, 50g, or Custom).
+- The system automatically calculates: `Net Weight = Gross Weight - Cardboard Weight`.
+- The system stores `grossWeight`, `cardboardWeight`, and `netWeight`.
+- Only the `netWeight` affects the available cone stock.
+
+### 7.4 Cone Stock
 
 - Cone stock is maintained per cone color with net weight balances.
-- Stock increases on receipt.
+- Stock increases on receipt using the net weight.
 - Stock decreases on each issue to a worker.
+- Full movement history must be preserved.
 
-### 7.4 Cone Issuance
+### 7.5 Cone Issuance
 
 - Cone may be issued to workers **multiple times** from the same stock pool.
 - Each issue must record:
@@ -217,6 +227,8 @@ Cone is a supplementary raw material tracked by cone color and **net weight**. U
   - Net weight issued
   - Date/time
   - User who performed the issue
+- Stock is reduced using net weight only.
+- Cone color may differ from warp color.
 - Issues are independent events; the system does not treat a cone lot as single-use.
 
 ### 7.5 Stock Validation and Manual Override

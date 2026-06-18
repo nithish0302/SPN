@@ -1,0 +1,37 @@
+const {
+  listWorkerPayments,
+  getWorkerPaymentById,
+  createWorkerPayment,
+  voidWorkerPayment,
+} = require("../services/worker-payment.service");
+const asyncHandler = require("../utils/asyncHandler");
+
+const listWorkerPaymentsController = asyncHandler(async (req, res) => {
+  const result = await listWorkerPayments(req.validQuery, {
+    page: req.query.page ? parseInt(req.query.page, 10) : 1,
+    limit: req.query.limit ? parseInt(req.query.limit, 10) : 50,
+  });
+  res.json({ success: true, data: result });
+});
+
+const getWorkerPaymentByIdController = asyncHandler(async (req, res) => {
+  const result = await getWorkerPaymentById(req.params.id);
+  res.json({ success: true, data: result });
+});
+
+const createWorkerPaymentController = asyncHandler(async (req, res) => {
+  const result = await createWorkerPayment(req.validBody, req.user._id);
+  res.status(201).json({ success: true, data: result });
+});
+
+const voidWorkerPaymentController = asyncHandler(async (req, res) => {
+  const result = await voidWorkerPayment(req.params.id, req.validBody.reason, req.user._id);
+  res.json({ success: true, data: result });
+});
+
+module.exports = {
+  listWorkerPaymentsController,
+  getWorkerPaymentByIdController,
+  createWorkerPaymentController,
+  voidWorkerPaymentController,
+};

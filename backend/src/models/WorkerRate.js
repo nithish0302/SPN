@@ -38,14 +38,13 @@ workerRateSchema.index(
   { sparse: true }
 );
 
-workerRateSchema.pre("validate", function (next) {
+workerRateSchema.pre("validate", function () {
   if (this.effectiveTo && this.effectiveTo < this.effectiveFrom) {
     this.invalidate(
       "effectiveTo",
       "effectiveTo must be greater than or equal to effectiveFrom"
     );
   }
-  next();
 });
 
 module.exports = mongoose.model("WorkerRate", workerRateSchema);

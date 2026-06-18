@@ -1,13 +1,9 @@
 const mongoose = require("mongoose");
-const { auditFields, enums } = require("./common");
+const { auditFields, towelTypeRefFields, enums } = require("./common");
 
 const lineItemSchema = new mongoose.Schema(
   {
-    type: {
-      type: String,
-      enum: enums.towelType,
-      required: true,
-    },
+    ...towelTypeRefFields,
     colorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Color",
@@ -18,6 +14,12 @@ const lineItemSchema = new mongoose.Schema(
       required: true,
       trim: true,
       maxlength: 100,
+    },
+    hsn: {
+      type: String,
+      trim: true,
+      maxlength: 20,
+      default: "",
     },
     quantity: {
       type: Number,
@@ -83,6 +85,21 @@ const invoiceEditHistorySchema = new mongoose.Schema(
 
 const invoiceSchema = new mongoose.Schema(
   {
+    financialYear: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 10,
+    },
+    sequenceNumber: {
+      type: Number,
+      required: true,
+      min: 1,
+      validate: {
+        validator: Number.isInteger,
+        message: "sequenceNumber must be an integer",
+      },
+    },
     invoiceNumber: {
       type: String,
       required: true,
@@ -105,6 +122,24 @@ const invoiceSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: 500,
+      default: "",
+    },
+    consigneeName: {
+      type: String,
+      trim: true,
+      maxlength: 200,
+      default: "",
+    },
+    consigneeAddress: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
+    vehicleNumber: {
+      type: String,
+      trim: true,
+      maxlength: 50,
       default: "",
     },
     invoiceDate: {
@@ -194,19 +229,19 @@ const invoiceSchema = new mongoose.Schema(
 );
 
 invoiceSchema.index({ invoiceNumber: 1 }, { unique: true });
+invoiceSchema.index({ financialYear: 1, sequenceNumber: 1 }, { unique: true });
 invoiceSchema.index({ customerId: 1, invoiceDate: -1 });
 invoiceSchema.index({ paymentStatus: 1, invoiceDate: -1 });
 invoiceSchema.index({ status: 1 });
 
-lineItemSchema.pre("validate", function (next) {
+lineItemSchema.pre("validate", function () {
   const expected = this.quantity * this.rate;
   if (Math.abs(this.amount - expected) > 0.0001) {
     this.invalidate("amount", "amount must equal quantity times rate");
   }
-  next();
 });
 
-invoiceSchema.pre("validate", function (next) {
+invoiceSchema.pre("validate", function () {
   const lineQtySum = this.lineItems.reduce(
     (sum, item) => sum + item.quantity,
     0
@@ -256,8 +291,6 @@ invoiceSchema.pre("validate", function (next) {
       );
     }
   }
-
-  next();
 });
 
 module.exports = mongoose.model("Invoice", invoiceSchema);

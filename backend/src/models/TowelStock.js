@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { enums } = require("./common");
+const { towelTypeRefFields, enums } = require("./common");
 
 const towelMovementSchema = new mongoose.Schema(
   {
@@ -65,11 +65,7 @@ const towelStockSchema = new mongoose.Schema(
       unique: true,
       trim: true,
     },
-    type: {
-      type: String,
-      enum: enums.towelType,
-      required: true,
-    },
+    ...towelTypeRefFields,
     colorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Color",
@@ -123,7 +119,7 @@ const towelStockSchema = new mongoose.Schema(
 );
 
 towelStockSchema.index({ stockKey: 1 }, { unique: true });
-towelStockSchema.index({ type: 1, colorId: 1 }, { unique: true });
+towelStockSchema.index({ towelTypeId: 1, colorId: 1 }, { unique: true });
 towelStockSchema.index({ quantity: 1 });
 towelStockSchema.index({ "movements.movementAt": -1 });
 

@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { auditFields, enums } = require("./common");
+const { auditFields, towelTypeRefFields, enums } = require("./common");
 
 const rateSnapshotSchema = new mongoose.Schema(
   {
@@ -23,11 +23,7 @@ const rateSnapshotSchema = new mongoose.Schema(
 
 const productionRowSchema = new mongoose.Schema(
   {
-    type: {
-      type: String,
-      enum: enums.towelType,
-      required: true,
-    },
+    ...towelTypeRefFields,
     colorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Color",
@@ -196,13 +192,13 @@ productionEntrySchema.index({ machineNumber: 1, productionDate: -1 });
 productionEntrySchema.index({ machineId: 1, productionDate: -1 });
 productionEntrySchema.index({ workerId: 1, productionDate: -1 });
 productionEntrySchema.index({
-  "rows.type": 1,
+  "rows.towelTypeId": 1,
   "rows.colorId": 1,
   productionDate: -1,
 });
 productionEntrySchema.index({ status: 1 });
 
-productionRowSchema.pre("validate", function (next) {
+productionRowSchema.pre("validate", function () {
   const expected =
     this.quantity * this.rateSnapshot.perTowelRate;
   if (Math.abs(this.earningsAmount - expected) > 0.0001) {
@@ -211,10 +207,9 @@ productionRowSchema.pre("validate", function (next) {
       "earningsAmount must equal quantity times rateSnapshot.perTowelRate"
     );
   }
-  next();
 });
 
-productionEntrySchema.pre("validate", function (next) {
+productionEntrySchema.pre("validate", function () {
   const rowQtySum = this.rows.reduce((sum, row) => sum + row.quantity, 0);
   const rowEarningsSum = this.rows.reduce(
     (sum, row) => sum + row.earningsAmount,
@@ -233,7 +228,6 @@ productionEntrySchema.pre("validate", function (next) {
       "totalEarningsAmount must equal the sum of row earningsAmount values"
     );
   }
-  next();
 });
 
 module.exports = mongoose.model("ProductionEntry", productionEntrySchema);

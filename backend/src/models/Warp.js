@@ -1,5 +1,44 @@
 const mongoose = require("mongoose");
-const { auditFields, enums } = require("./common");
+const { auditFields, towelTypeRefFields, enums } = require("./common");
+const {
+  resolveRequiresWarpNumber,
+  resolveRequiresBeamNumber,
+} = require("../utils/towelTypeRules");
+
+const assignmentHistorySchema = new mongoose.Schema(
+  {
+    workerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Worker",
+      required: true,
+    },
+    machineId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Machine",
+      required: true,
+    },
+    machineNumber: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    action: {
+      type: String,
+      enum: ["assigned", "transferred"],
+      required: true,
+    },
+    assignedAt: {
+      type: Date,
+      required: true,
+    },
+    assignedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+  },
+  { _id: true }
+);
 
 const transferHistorySchema = new mongoose.Schema(
   {
@@ -48,12 +87,14 @@ const transferHistorySchema = new mongoose.Schema(
 
 const warpSchema = new mongoose.Schema(
   {
-    type: {
-      type: String,
-      enum: enums.towelType,
-      required: true,
-    },
+    ...towelTypeRefFields,
     warpNumber: {
+      type: String,
+      trim: true,
+      maxlength: 50,
+      default: null,
+    },
+    beamNumber: {
       type: String,
       trim: true,
       maxlength: 50,
@@ -109,6 +150,16 @@ const warpSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    completionNotes: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
+    assignmentHistory: {
+      type: [assignmentHistorySchema],
+      default: [],
+    },
     transferHistory: {
       type: [transferHistorySchema],
       default: [],
@@ -131,10 +182,12 @@ warpSchema.index(
   { warpNumber: 1 },
   {
     unique: true,
-    partialFilterExpression: { type: "cotton" },
+    partialFilterExpression: {
+      warpNumber: { $exists: true, $type: "string", $ne: "" },
+    },
   }
 );
-warpSchema.index({ status: 1, type: 1 });
+warpSchema.index({ status: 1, towelTypeId: 1 });
 warpSchema.index({
   assignedWorkerId: 1,
   assignedMachineId: 1,
@@ -142,14 +195,39 @@ warpSchema.index({
 });
 warpSchema.index({ colorId: 1 });
 
-warpSchema.pre("validate", function (next) {
-  if (this.type === "cotton") {
+warpSchema.pre("validate", async function () {
+  const TowelType = mongoose.model("TowelType");
+  const towelType = await TowelType.findById(this.towelTypeId).select(
+    "name requiresWarpNumber isActive"
+  );
+
+  if (!towelType) {
+    this.invalidate("towelTypeId", "towelTypeId must reference a valid towel type");
+    return;
+  }
+
+  const requiresWarpNumber = resolveRequiresWarpNumber(towelType);
+  const requiresBeamNumber = resolveRequiresBeamNumber(towelType);
+
+  if (requiresWarpNumber) {
     if (!this.warpNumber || !this.warpNumber.trim()) {
-      this.invalidate("warpNumber", "warpNumber is required for cotton warps");
+      this.invalidate(
+        "warpNumber",
+        "warpNumber is required for cotton towel type"
+      );
     }
-  } else if (this.type === "catlook") {
+    if (!this.beamNumber || !this.beamNumber.trim()) {
+      this.invalidate(
+        "beamNumber",
+        "beamNumber is required for cotton towel type"
+      );
+    }
+  } else {
     if (this.warpNumber) {
-      this.invalidate("warpNumber", "warpNumber must not be set for catlook warps");
+      this.invalidate(
+        "warpNumber",
+        "warpNumber must not be set for this towel type"
+      );
     }
   }
 
@@ -171,8 +249,6 @@ warpSchema.pre("validate", function (next) {
       );
     }
   }
-
-  next();
 });
 
 module.exports = mongoose.model("Warp", warpSchema);
