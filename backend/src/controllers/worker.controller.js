@@ -75,6 +75,16 @@ const addWorkerRate = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: rate });
 });
 
+const deleteWorker = asyncHandler(async (req, res) => {
+  await workerService.deleteWorker(req.params.id);
+  res.json({ success: true, message: "Worker deleted successfully" });
+});
+
+const deleteMachine = asyncHandler(async (req, res) => {
+  await workerService.deleteMachine(req.params.id, req.params.machineId);
+  res.json({ success: true, message: "Machine deleted successfully" });
+});
+
 module.exports = {
   listWorkers,
   getWorker,
@@ -86,4 +96,6 @@ module.exports = {
   updateMachine,
   listWorkerRates,
   addWorkerRate,
+  deleteWorker,
+  deleteMachine,
 };

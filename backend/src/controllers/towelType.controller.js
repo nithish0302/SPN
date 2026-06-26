@@ -32,9 +32,15 @@ const setTowelTypeStatus = asyncHandler(async (req, res) => {
   res.json({ success: true, data: towelType });
 });
 
+const deleteTowelType = asyncHandler(async (req, res) => {
+  await towelTypeService.deleteTowelType(req.params.id);
+  res.json({ success: true, message: "Towel type deleted" });
+});
+
 module.exports = {
   listTowelTypes,
   createTowelType,
   updateTowelType,
   setTowelTypeStatus,
+  deleteTowelType,
 };

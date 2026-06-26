@@ -1,4 +1,4 @@
-const { TowelType } = require("../models");
+const { TowelType, Warp } = require("../models");
 const AppError = require("../utils/AppError");
 const { toObjectId } = require("../utils/mongooseHelpers");
 const { inferRequiresWarpNumberForName } = require("../utils/towelTypeRules");
@@ -80,10 +80,22 @@ const setTowelTypeStatus = async (id, isActive, userId) => {
   return towelType.populate(populateAudit);
 };
 
+const deleteTowelType = async (id) => {
+  const towelType = await getTowelTypeById(id);
+
+  const warpCount = await Warp.countDocuments({ towelTypeId: towelType._id });
+  if (warpCount > 0) {
+    throw new AppError("Cannot delete towel type that has assignments.", 400);
+  }
+
+  await TowelType.deleteOne({ _id: towelType._id });
+};
+
 module.exports = {
   listTowelTypes,
   getTowelTypeById,
   createTowelType,
   updateTowelType,
   setTowelTypeStatus,
+  deleteTowelType,
 };

@@ -308,6 +308,46 @@ const addWorkerRate = async (workerId, data, userId) => {
   }
 };
 
+const deleteWorker = async (id) => {
+  const workerObjectId = toObjectId(id, "worker id");
+  const worker = await Worker.findById(workerObjectId);
+  if (!worker) throw new AppError("Worker not found", 404);
+
+  const { Warp } = require("../models");
+  const activeWarpCount = await Warp.countDocuments({
+    assignedWorkerId: workerObjectId,
+    status: "active",
+  });
+  if (activeWarpCount > 0) {
+    throw new AppError(
+      "Cannot delete worker with active assignments. Complete or transfer all assignments first.",
+      400
+    );
+  }
+
+  await Machine.deleteMany({ workerId: workerObjectId });
+  await Worker.deleteOne({ _id: workerObjectId });
+};
+
+const deleteMachine = async (workerId, machineId) => {
+  const machineObjId = toObjectId(machineId, "machine id");
+  const workerObjId  = toObjectId(workerId,  "worker id");
+
+  const machine = await Machine.findOne({ _id: machineObjId, workerId: workerObjId });
+  if (!machine) throw new AppError("Machine not found for this worker", 404);
+
+  const { Warp } = require("../models");
+  const activeWarp = await Warp.findOne({
+    assignedMachineId: machineObjId,
+    status: "active",
+  });
+  if (activeWarp) {
+    throw new AppError("Cannot delete machine with active assignment.", 400);
+  }
+
+  await Machine.deleteOne({ _id: machineObjId });
+};
+
 module.exports = {
   listWorkers,
   getWorkerById,
@@ -317,6 +357,8 @@ module.exports = {
   listMachines,
   createMachine,
   updateMachine,
+  deleteMachine,
   listWorkerRates,
   addWorkerRate,
+  deleteWorker,
 };

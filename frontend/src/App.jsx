@@ -18,6 +18,7 @@ import AssignmentDetail from './pages/AssignmentDetail'
 import Inventory from './pages/Inventory'
 import TowelStock from './pages/TowelStock'
 import ConeStock from './pages/ConeStock'
+import WrapStock from './pages/WrapStock'
 import Payments from './pages/Payments'
 import MasterData from './pages/MasterData'
 
@@ -130,6 +131,7 @@ function App() {
               <Route path="/inventory" element={<Inventory />} />
               <Route path="/inventory/towel-stock" element={<TowelStock />} />
               <Route path="/inventory/cone-stock" element={<ConeStock />} />
+              <Route path="/inventory/wrap-stock" element={<WrapStock />} />
 
               {/* Payments */}
               <Route path="/payments" element={<Payments />} />

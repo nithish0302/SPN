@@ -1,4 +1,4 @@
-const { Color } = require("../models");
+const { Color, Warp, WrapStock } = require("../models");
 const AppError = require("../utils/AppError");
 const { toObjectId } = require("../utils/mongooseHelpers");
 
@@ -69,10 +69,26 @@ const setColorStatus = async (id, isActive, userId) => {
   return updateColor(id, { isActive }, userId);
 };
 
+const deleteColor = async (id) => {
+  const color = await getColorById(id);
+
+  const [warpCount, wrapCount] = await Promise.all([
+    Warp.countDocuments({ colorId: color._id }),
+    WrapStock.countDocuments({ colorId: color._id }),
+  ]);
+
+  if (warpCount > 0 || wrapCount > 0) {
+    throw new AppError("Cannot delete color in use.", 400);
+  }
+
+  await Color.deleteOne({ _id: color._id });
+};
+
 module.exports = {
   listColors,
   getColorById,
   createColor,
   updateColor,
   setColorStatus,
+  deleteColor,
 };

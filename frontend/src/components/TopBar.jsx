@@ -37,15 +37,24 @@ export default function TopBar({ title, showBack = false, rightContent, onBack }
         <div
           className="topbar-mobile-logo"
           style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            flexShrink: 0,
+          }}
+        >
+          {/* <img
+            src="/src/assets/SPN_LOGO.jpeg"
+            alt="SPN TEX"
+            style={{ height: '32px', width: '32px', objectFit: 'contain', borderRadius: '4px' }}
+          /> */}
+          <span style={{
             fontFamily: "'Poppins', sans-serif",
             fontWeight: 700,
             fontSize: '18px',
             color: '#FFFFFF',
             letterSpacing: '-0.3px',
-            flexShrink: 0,
-          }}
-        >
-          SPN TEX
+          }}>SPN TEX</span>
         </div>
       )}
 

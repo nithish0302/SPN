@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Package, Layers } from 'lucide-react'
+import { Package, Layers, Wind } from 'lucide-react'
 import { useLang } from '../context/LangContext'
 import MainLayout from '../layouts/MainLayout'
 
@@ -18,6 +18,14 @@ export default function Inventory() {
       path: '/inventory/towel-stock',
     },
     {
+      icon: Wind,
+      title: 'Wrap Stock',
+      description: 'Manage raw wrap material inventory by type and color',
+      color: '#1E3A8A',
+      bg: '#DBEAFE',
+      path: '/inventory/wrap-stock',
+    },
+    {
       icon: Package,
       title: t('coneStock'),
       description: 'Manage cone weights, issue and receive stock',
@@ -26,6 +34,7 @@ export default function Inventory() {
       path: '/inventory/cone-stock',
     },
   ]
+
 
   return (
     <MainLayout>

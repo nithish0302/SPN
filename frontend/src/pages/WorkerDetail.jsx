@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Plus, Phone, CreditCard, Settings, MoreVertical } from 'lucide-react'
+import { Plus, Phone, CreditCard, Settings, MoreVertical, Trash2, Pencil } from 'lucide-react'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useLang } from '../context/LangContext'
@@ -31,9 +31,15 @@ export default function WorkerDetail() {
   const [showAddPayment, setShowAddPayment] = useState(false)
   const [showActions, setShowActions] = useState(false)
   const [showEditName, setShowEditName] = useState(false)
+  const [showEditMachine, setShowEditMachine] = useState(false)
+
+  // Edit machine
+  const [editingMachine, setEditingMachine] = useState(null)
+  const [editMachineLabel, setEditMachineLabel] = useState('')
+
   const [editName, setEditName] = useState('')
   const [machineLabel, setMachineLabel] = useState('')
-  const [rateForm, setRateForm] = useState({ towelTypeId: '', perTowelRate: '', effectiveFrom: new Date().toISOString().split('T')[0] })
+  const [rateForm, setRateForm] = useState({ perTowelRate: '', effectiveFrom: new Date().toISOString().split('T')[0] })
   const [paymentForm, setPaymentForm] = useState({ amount: '', paymentDate: new Date().toISOString().split('T')[0], notes: '' })
   const [saving, setSaving] = useState(false)
 
@@ -52,7 +58,6 @@ export default function WorkerDetail() {
       setMachines(mRes.data.data)
       setActiveWarps(warpsRes.data.data)
       setRates(ratesRes.data.data)
-      // BUG 1 FIX: payments endpoint returns paginated object { payments: [...] }
       const payData = payRes.data.data
       setPayments(Array.isArray(payData) ? payData : (payData?.payments || []))
       setTowelTypes(ttRes.data.data)
@@ -84,12 +89,44 @@ export default function WorkerDetail() {
     }
   }
 
+  const handleEditMachine = async () => {
+    if (!editMachineLabel.trim() || !editingMachine) return toast.error(t('required'))
+    setSaving(true)
+    try {
+      await api.patch(`/workers/${id}/machines/${editingMachine._id}`, { label: editMachineLabel.trim(), machineNumber: editMachineLabel.trim() })
+      toast.success('Machine updated!')
+      setShowEditMachine(false)
+      setEditingMachine(null)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleDeleteMachine = async (machine) => {
+    const warp = getWarpForMachine(machine._id)
+    if (warp) {
+      toast.error('Cannot delete machine with active assignment.')
+      return
+    }
+    const ok = window.confirm(`Delete machine ${machine.machineNumber}? This cannot be undone.`)
+    if (!ok) return
+    try {
+      await api.delete(`/workers/${id}/machines/${machine._id}`)
+      toast.success('Machine deleted')
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    }
+  }
+
   const handleAddRate = async () => {
-    if (!rateForm.towelTypeId || !rateForm.perTowelRate) return toast.error(t('required'))
+    if (!rateForm.perTowelRate) return toast.error(t('required'))
     setSaving(true)
     try {
       await api.post(`/workers/${id}/rates`, {
-        towelTypeId: rateForm.towelTypeId,
         perTowelRate: Number(rateForm.perTowelRate),
         effectiveFrom: rateForm.effectiveFrom,
       })
@@ -124,7 +161,6 @@ export default function WorkerDetail() {
     }
   }
 
-  // FEATURE 2: edit name
   const handleEditName = async () => {
     if (!editName.trim()) return toast.error('Name cannot be empty')
     setSaving(true)
@@ -140,7 +176,6 @@ export default function WorkerDetail() {
     }
   }
 
-  // FEATURE 2: toggle status
   const handleToggleStatus = async () => {
     if (!worker) return
     if (worker.isActive) {
@@ -157,6 +192,21 @@ export default function WorkerDetail() {
       toast.error(err.response?.data?.message || t('error'))
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleDeleteWorker = async () => {
+    if (!worker) return
+    setShowActions(false)
+    await new Promise(r => setTimeout(r, 200))
+    const ok = window.confirm(`Delete ${worker.name} permanently? This cannot be undone.`)
+    if (!ok) return
+    try {
+      await api.delete(`/workers/${id}`)
+      toast.success('Worker deleted')
+      navigate('/workers')
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
     }
   }
 
@@ -185,7 +235,6 @@ export default function WorkerDetail() {
                   </h2>
                   <StatusBadge status={worker.isActive ? 'active' : 'inactive'} label={worker.isActive ? t('active') : t('inactive')} />
                 </div>
-                {/* FEATURE 5: phone display */}
                 {worker.phone && (
                   <a
                     href={`tel:${worker.phone}`}
@@ -201,7 +250,7 @@ export default function WorkerDetail() {
                   </p>
                 )}
               </div>
-              {/* FEATURE 2: Three-dot actions menu */}
+              {/* Three-dot actions menu */}
               <button
                 onClick={() => { setShowActions(true); setEditName(worker.name) }}
                 style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: '#6B7280', flexShrink: 0 }}
@@ -237,20 +286,46 @@ export default function WorkerDetail() {
                     <div
                       key={machine._id}
                       className="card"
-                      style={{ marginBottom: '10px', cursor: warp ? 'pointer' : 'default' }}
-                      onClick={() => warp && navigate(`/assignments/${warp._id}`)}
+                      style={{ marginBottom: '10px' }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                        <span style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: '15px', color: '#1A1A1A' }}>
-                          {machine.machineNumber}
-                        </span>
-                        {warp ? (
-                          <span style={{ fontSize: '12px', background: '#DCFCE7', color: '#15803D', padding: '2px 8px', borderRadius: '10px', fontWeight: 500 }}>
-                            {warp.towelTypeName || warp.towelTypeId?.name}
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: warp ? '8px' : '0' }}>
+                        <div
+                          style={{ flex: 1, cursor: warp ? 'pointer' : 'default' }}
+                          onClick={() => warp && navigate(`/assignments/${warp._id}`)}
+                        >
+                          <span style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: '15px', color: '#1A1A1A' }}>
+                            {machine.machineNumber}
                           </span>
-                        ) : (
-                          <span style={{ fontSize: '12px', color: '#9CA3AF' }}>{t('noActiveAssignments')}</span>
-                        )}
+                          {machine.label && machine.label !== machine.machineNumber && (
+                            <span style={{ fontSize: '12px', color: '#6B7280', marginLeft: '6px' }}>({machine.label})</span>
+                          )}
+                        </div>
+                        {/* Machine action buttons */}
+                        <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                          {warp ? (
+                            <span style={{ fontSize: '12px', background: '#DCFCE7', color: '#15803D', padding: '2px 8px', borderRadius: '10px', fontWeight: 500 }}>
+                              {warp.towelTypeName || warp.towelTypeId?.name}
+                            </span>
+                          ) : (
+                            <span style={{ fontSize: '12px', color: '#9CA3AF' }}>{t('noActiveAssignments')}</span>
+                          )}
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setEditingMachine(machine); setEditMachineLabel(machine.label || machine.machineNumber); setShowEditMachine(true) }}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px', color: '#6B7280' }}
+                            title="Edit machine"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          {!warp && (
+                            <button
+                              onClick={(e) => { e.stopPropagation(); handleDeleteMachine(machine) }}
+                              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px', color: '#EF4444' }}
+                              title="Delete machine"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
                       </div>
                       {warp ? (
                         <>
@@ -302,7 +377,8 @@ export default function WorkerDetail() {
                     rates.slice(0, 5).map(rate => (
                       <div key={rate._id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #F3F4F6' }}>
                         <span style={{ fontSize: '14px', color: '#374151' }}>
-                          {rate.towelTypeId?.name || 'Unknown'} — from {new Date(rate.effectiveFrom).toLocaleDateString()}
+                          From {new Date(rate.effectiveFrom).toLocaleDateString()}
+                          {!rate.effectiveTo && <span style={{ fontSize: '11px', background: '#DCFCE7', color: '#15803D', borderRadius: '8px', padding: '1px 6px', marginLeft: '6px' }}>Current</span>}
                         </span>
                         <span style={{ fontSize: '14px', fontWeight: 600, color: '#1B4332' }}>
                           ₹{rate.perTowelRate}/{t('towels').slice(0, -1)}
@@ -336,7 +412,6 @@ export default function WorkerDetail() {
                 <button className="btn-primary" style={{ marginBottom: '16px' }} onClick={() => setShowAddPayment(true)}>
                   <Plus size={16} /> {t('recordPayment')}
                 </button>
-                {/* BUG 1 FIX: guard with Array.isArray */}
                 {!Array.isArray(payments) || payments.length === 0 ? (
                   <EmptyState icon={CreditCard} message={t('noData')} subtext="No payments recorded yet" />
                 ) : (
@@ -378,16 +453,28 @@ export default function WorkerDetail() {
         </div>
       </BottomSheet>
 
+      {/* Edit Machine Sheet */}
+      <BottomSheet isOpen={showEditMachine} onClose={() => { setShowEditMachine(false); setEditingMachine(null) }} title="Edit Machine">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div>
+            <label className="form-label">Machine Number / Label *</label>
+            <input
+              className="form-input"
+              value={editMachineLabel}
+              onChange={e => setEditMachineLabel(e.target.value)}
+              placeholder="M-01"
+            />
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => { setShowEditMachine(false); setEditingMachine(null) }}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleEditMachine} disabled={saving}>{saving ? t('loading') : t('save')}</button>
+          </div>
+        </div>
+      </BottomSheet>
+
       {/* Add Rate Sheet */}
       <BottomSheet isOpen={showAddRate} onClose={() => setShowAddRate(false)} title={t('workerRates')}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div>
-            <label className="form-label">{t('towelType')} *</label>
-            <select className="form-select" value={rateForm.towelTypeId} onChange={e => setRateForm(f => ({ ...f, towelTypeId: e.target.value }))}>
-              <option value="">Select type</option>
-              {towelTypes.map(tt => <option key={tt._id} value={tt._id}>{tt.name}</option>)}
-            </select>
-          </div>
           <div>
             <label className="form-label">{t('ratePerTowel')} (₹) *</label>
             <input className="form-input" type="number" step="0.01" value={rateForm.perTowelRate} onChange={e => setRateForm(f => ({ ...f, perTowelRate: e.target.value }))} placeholder="2.50" />
@@ -425,7 +512,7 @@ export default function WorkerDetail() {
         </div>
       </BottomSheet>
 
-      {/* Actions Sheet (edit/deactivate) */}
+      {/* Actions Sheet */}
       <BottomSheet isOpen={showActions} onClose={() => setShowActions(false)} title="Worker Actions">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <button
@@ -451,6 +538,22 @@ export default function WorkerDetail() {
             disabled={saving}
           >
             {worker?.isActive ? '🚫 Deactivate Worker' : '✅ Activate Worker'}
+          </button>
+          <button
+            style={{
+              background: '#FEF2F2',
+              border: '1px solid #FECACA',
+              borderRadius: '10px',
+              padding: '12px 16px',
+              cursor: 'pointer',
+              fontSize: '14px',
+              fontWeight: 500,
+              color: '#DC2626',
+              textAlign: 'left',
+            }}
+            onClick={handleDeleteWorker}
+          >
+            🗑️ Delete Worker
           </button>
           <button className="btn-secondary" onClick={() => setShowActions(false)}>{t('cancel')}</button>
         </div>

@@ -39,4 +39,11 @@ router.patch(
   towelTypeController.setTowelTypeStatus
 );
 
+router.delete(
+  "/:id",
+  requireUser,
+  requireAdmin,
+  towelTypeController.deleteTowelType
+);
+
 module.exports = router;

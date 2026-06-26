@@ -5,11 +5,11 @@ import { useLang } from '../context/LangContext'
 import { useAuthStore } from '../store/authStore'
 
 const navItems = [
-  { path: '/dashboard',   icon: Home,          key: 'dashboard'   },
-  { path: '/workers',     icon: Users,         key: 'workers'     },
+  { path: '/dashboard', icon: Home, key: 'dashboard' },
+  { path: '/workers', icon: Users, key: 'workers' },
   { path: '/assignments', icon: ClipboardList, key: 'assignments' },
-  { path: '/inventory',   icon: Package,       key: 'inventory'   },
-  { path: '/more',        icon: MoreHorizontal,key: 'more'        },
+  { path: '/inventory', icon: Package, key: 'inventory' },
+  { path: '/more', icon: MoreHorizontal, key: 'more' },
 ]
 
 export default function Sidebar() {
@@ -39,7 +39,11 @@ export default function Sidebar() {
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           fontSize: '20px', flexShrink: 0,
         }}>
-          🧵
+          <img
+            src="/src/assets/SPN_LOGO.jpeg"
+            alt="SPN TEX"
+            style={{ height: '32px', width: '32px', objectFit: 'contain', borderRadius: '4px' }}
+          />
         </div>
         <div>
           <div style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '16px', color: '#FFFFFF', lineHeight: 1.1 }}>

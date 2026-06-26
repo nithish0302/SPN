@@ -34,10 +34,16 @@ const setColorStatus = asyncHandler(async (req, res) => {
   res.json({ success: true, data: color });
 });
 
+const deleteColor = asyncHandler(async (req, res) => {
+  await colorService.deleteColor(req.params.id);
+  res.json({ success: true, message: "Color deleted" });
+});
+
 module.exports = {
   listColors,
   getColor,
   createColor,
   updateColor,
   setColorStatus,
+  deleteColor,
 };

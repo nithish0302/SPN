@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Box, Palette, CreditCard, ChevronRight, Plus } from 'lucide-react'
+import { Box, Palette, CreditCard, ChevronRight, Plus, Pencil, Trash2 } from 'lucide-react'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useLang } from '../context/LangContext'
@@ -16,15 +16,37 @@ export default function MasterData() {
   const [coneColors, setConeColors] = useState([])
   const [towelTypes, setTowelTypes] = useState([])
   const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+
+  // ── Add sheets ──────────────────────────────────────────────────────
   const [showAddBeam, setShowAddBeam] = useState(false)
   const [showAddWrapColor, setShowAddWrapColor] = useState(false)
   const [showAddConeColor, setShowAddConeColor] = useState(false)
   const [showAddTowelType, setShowAddTowelType] = useState(false)
+
+  // ── Edit sheets ──────────────────────────────────────────────────────
+  const [showEditBeam, setShowEditBeam] = useState(false)
+  const [showEditTowelType, setShowEditTowelType] = useState(false)
+  const [showEditWrapColor, setShowEditWrapColor] = useState(false)
+  const [showEditConeColor, setShowEditConeColor] = useState(false)
+
+  // ── Currently editing items ──────────────────────────────────────────
+  const [editingBeam, setEditingBeam] = useState(null)
+  const [editingTowelType, setEditingTowelType] = useState(null)
+  const [editingWrapColor, setEditingWrapColor] = useState(null)
+  const [editingConeColor, setEditingConeColor] = useState(null)
+
+  // ── Forms ────────────────────────────────────────────────────────────
   const [beamForm, setBeamForm] = useState({ beamNumber: '', notes: '' })
   const [wrapColorForm, setWrapColorForm] = useState({ name: '', colorSubType: 'both' })
   const [coneColorForm, setConeColorForm] = useState({ name: '' })
   const [towelTypeForm, setTowelTypeForm] = useState({ name: '', requiresWarpNumber: false })
-  const [saving, setSaving] = useState(false)
+
+  // Edit forms
+  const [editBeamForm, setEditBeamForm] = useState({ beamNumber: '' })
+  const [editTowelTypeForm, setEditTowelTypeForm] = useState({ name: '', requiresWarpNumber: false })
+  const [editWrapColorForm, setEditWrapColorForm] = useState({ name: '', colorSubType: 'both' })
+  const [editConeColorForm, setEditConeColorForm] = useState({ name: '' })
 
   const fetchAll = async () => {
     try {
@@ -48,6 +70,7 @@ export default function MasterData() {
 
   useEffect(() => { fetchAll() }, [])
 
+  // ── ADD handlers ─────────────────────────────────────────────────────
   const handleAddBeam = async () => {
     if (!beamForm.beamNumber.trim()) return toast.error(t('required'))
     setSaving(true)
@@ -59,9 +82,7 @@ export default function MasterData() {
       fetchAll()
     } catch (err) {
       toast.error(err.response?.data?.message || t('error'))
-    } finally {
-      setSaving(false)
-    }
+    } finally { setSaving(false) }
   }
 
   const handleAddWrapColor = async () => {
@@ -79,28 +100,21 @@ export default function MasterData() {
       fetchAll()
     } catch (err) {
       toast.error(err.response?.data?.message || t('error'))
-    } finally {
-      setSaving(false)
-    }
+    } finally { setSaving(false) }
   }
 
   const handleAddConeColor = async () => {
     if (!coneColorForm.name.trim()) return toast.error(t('required'))
     setSaving(true)
     try {
-      await api.post('/colors', {
-        name: coneColorForm.name.trim(),
-        colorType: 'cone',
-      })
+      await api.post('/colors', { name: coneColorForm.name.trim(), colorType: 'cone' })
       toast.success('Cone color added!')
       setShowAddConeColor(false)
       setConeColorForm({ name: '' })
       fetchAll()
     } catch (err) {
       toast.error(err.response?.data?.message || t('error'))
-    } finally {
-      setSaving(false)
-    }
+    } finally { setSaving(false) }
   }
 
   const handleAddTowelType = async () => {
@@ -117,11 +131,138 @@ export default function MasterData() {
       fetchAll()
     } catch (err) {
       toast.error(err.response?.data?.message || t('error'))
-    } finally {
-      setSaving(false)
+    } finally { setSaving(false) }
+  }
+
+  // ── EDIT handlers ────────────────────────────────────────────────────
+  const openEditBeam = (beam) => {
+    setEditingBeam(beam)
+    setEditBeamForm({ beamNumber: beam.beamNumber })
+    setShowEditBeam(true)
+  }
+
+  const handleEditBeam = async () => {
+    if (!editBeamForm.beamNumber.trim() || !editingBeam) return toast.error(t('required'))
+    setSaving(true)
+    try {
+      await api.put(`/beams/${editingBeam._id}`, { beamNumber: editBeamForm.beamNumber.trim() })
+      toast.success('Beam updated!')
+      setShowEditBeam(false)
+      setEditingBeam(null)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally { setSaving(false) }
+  }
+
+  const openEditTowelType = (tt) => {
+    setEditingTowelType(tt)
+    setEditTowelTypeForm({ name: tt.name, requiresWarpNumber: tt.requiresWarpNumber })
+    setShowEditTowelType(true)
+  }
+
+  const handleEditTowelType = async () => {
+    if (!editTowelTypeForm.name.trim() || !editingTowelType) return toast.error(t('required'))
+    setSaving(true)
+    try {
+      await api.patch(`/towel-types/${editingTowelType._id}`, {
+        name: editTowelTypeForm.name.trim(),
+        requiresWarpNumber: editTowelTypeForm.requiresWarpNumber,
+      })
+      toast.success('Towel type updated!')
+      setShowEditTowelType(false)
+      setEditingTowelType(null)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally { setSaving(false) }
+  }
+
+  const openEditWrapColor = (color) => {
+    setEditingWrapColor(color)
+    setEditWrapColorForm({ name: color.name, colorSubType: color.colorSubType || 'both' })
+    setShowEditWrapColor(true)
+  }
+
+  const handleEditWrapColor = async () => {
+    if (!editWrapColorForm.name.trim() || !editingWrapColor) return toast.error(t('required'))
+    setSaving(true)
+    try {
+      await api.patch(`/colors/${editingWrapColor._id}`, {
+        name: editWrapColorForm.name.trim(),
+        colorSubType: editWrapColorForm.colorSubType,
+      })
+      toast.success('Color updated!')
+      setShowEditWrapColor(false)
+      setEditingWrapColor(null)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally { setSaving(false) }
+  }
+
+  const openEditConeColor = (color) => {
+    setEditingConeColor(color)
+    setEditConeColorForm({ name: color.name })
+    setShowEditConeColor(true)
+  }
+
+  const handleEditConeColor = async () => {
+    if (!editConeColorForm.name.trim() || !editingConeColor) return toast.error(t('required'))
+    setSaving(true)
+    try {
+      await api.patch(`/colors/${editingConeColor._id}`, { name: editConeColorForm.name.trim() })
+      toast.success('Color updated!')
+      setShowEditConeColor(false)
+      setEditingConeColor(null)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally { setSaving(false) }
+  }
+
+  // ── DELETE handlers ──────────────────────────────────────────────────
+  const handleDeleteTowelType = async (tt) => {
+    const ok = window.confirm(`Delete "${tt.name}" permanently? This cannot be undone.`)
+    if (!ok) return
+    try {
+      await api.delete(`/towel-types/${tt._id}`)
+      toast.success(`${tt.name} deleted`)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
     }
   }
 
+  const handleDeleteBeam = async (beam) => {
+    if (beam.status === 'in-use') {
+      toast.error('Cannot delete beam that is currently in use.')
+      return
+    }
+    const ok = window.confirm(`Delete beam ${beam.beamNumber} permanently?`)
+    if (!ok) return
+    try {
+      await api.delete(`/beams/${beam._id}`)
+      toast.success(`Beam ${beam.beamNumber} deleted`)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    }
+  }
+
+  const handleDeleteColor = async (color) => {
+    const ok = window.confirm(`Delete color "${color.name}" permanently?`)
+    if (!ok) return
+    try {
+      await api.delete(`/colors/${color._id}`)
+      toast.success(`${color.name} deleted`)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    }
+  }
+
+  // ── STATUS toggles ───────────────────────────────────────────────────
   const handleTowelTypeStatusToggle = async (tt) => {
     if (tt.isActive) {
       const ok = window.confirm(`Deactivate ${tt.name}? Existing assignments will not be affected.`)
@@ -147,43 +288,52 @@ export default function MasterData() {
     }
   }
 
-  // Group wrap colors by colorSubType
-  const cottonColors = wrapColors.filter(c => c.colorSubType === 'cotton' || c.colorSubType === 'both')
+  // ── Helpers ──────────────────────────────────────────────────────────
+  const cottonColors  = wrapColors.filter(c => c.colorSubType === 'cotton' || c.colorSubType === 'both')
   const catlookColors = wrapColors.filter(c => c.colorSubType === 'catlook' || c.colorSubType === 'both')
 
-  const subTypeLabels = { cotton: 'Cotton', catlook: 'Catlook', both: 'Both' }
-  const subTypeColors = { cotton: { bg: '#EFF6FF', text: '#1D4ED8' }, catlook: { bg: '#FDF4FF', text: '#7E22CE' }, both: { bg: '#F1F3F0', text: '#374151' } }
+  // ── Shared item-row action buttons ───────────────────────────────────
+  const ItemActions = ({ onEdit, onDelete, deleteDisabled = false }) => (
+    <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+      <button
+        onClick={onEdit}
+        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '5px 6px', color: '#6B7280', borderRadius: '6px' }}
+        title="Edit"
+      >
+        <Pencil size={14} />
+      </button>
+      {!deleteDisabled && (
+        <button
+          onClick={onDelete}
+          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '5px 6px', color: '#EF4444', borderRadius: '6px' }}
+          title="Delete"
+        >
+          <Trash2 size={14} />
+        </button>
+      )}
+    </div>
+  )
 
-  function renderColorChip(color) {
-    const sub = color.colorSubType || 'both'
-    const sc = subTypeColors[sub] || subTypeColors.both
-    return (
-      <div key={color._id} style={{
-        background: '#FFFFFF',
-        border: '1px solid #E5E7EB',
-        borderRadius: '20px',
-        padding: '6px 14px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '6px',
-      }}>
-        <span style={{ fontSize: '13px', fontWeight: 500, color: '#374151' }}>{color.name}</span>
-      </div>
-    )
-  }
-
-  function renderConeChip(color) {
-    return (
-      <div key={color._id} style={{
-        background: '#FFFFFF',
-        border: '1px solid #E5E7EB',
-        borderRadius: '20px',
-        padding: '6px 14px',
-      }}>
-        <span style={{ fontSize: '13px', fontWeight: 500, color: '#374151' }}>{color.name}</span>
-      </div>
-    )
-  }
+  // Color chip with edit/delete
+  const ColorChip = ({ color, onEdit, onDelete }) => (
+    <div style={{
+      background: '#FFFFFF',
+      border: '1px solid #E5E7EB',
+      borderRadius: '20px',
+      padding: '4px 6px 4px 14px',
+      display: 'flex',
+      alignItems: 'center',
+      gap: '4px',
+    }}>
+      <span style={{ fontSize: '13px', fontWeight: 500, color: '#374151' }}>{color.name}</span>
+      <button onClick={onEdit} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px 4px', color: '#9CA3AF' }} title="Edit">
+        <Pencil size={11} />
+      </button>
+      <button onClick={onDelete} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px 4px', color: '#EF4444' }} title="Delete">
+        <Trash2 size={11} />
+      </button>
+    </div>
+  )
 
   return (
     <MainLayout>
@@ -208,7 +358,7 @@ export default function MasterData() {
           </div>
         </div>
 
-        {/* ─── TOWEL TYPES SECTION ─── */}
+        {/* ─── TOWEL TYPES ─── */}
         <div style={{ marginBottom: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
             <p className="section-title">Towel Types ({towelTypes.length})</p>
@@ -237,23 +387,37 @@ export default function MasterData() {
                       </span>
                     </div>
                   </div>
-                  <button
-                    onClick={() => handleTowelTypeStatusToggle(tt)}
-                    style={{
-                      background: 'none',
-                      border: `1px solid ${tt.isActive ? '#EF4444' : '#16A34A'}`,
-                      borderRadius: '8px',
-                      padding: '5px 10px',
-                      cursor: 'pointer',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      color: tt.isActive ? '#DC2626' : '#15803D',
-                      flexShrink: 0,
-                      marginLeft: '8px',
-                    }}
-                  >
-                    {tt.isActive ? 'Deactivate' : 'Activate'}
-                  </button>
+                  <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexShrink: 0, marginLeft: '8px' }}>
+                    <button
+                      onClick={() => openEditTowelType(tt)}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '5px 6px', color: '#6B7280', borderRadius: '6px' }}
+                      title="Edit"
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteTowelType(tt)}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '5px 6px', color: '#EF4444', borderRadius: '6px' }}
+                      title="Delete"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                    <button
+                      onClick={() => handleTowelTypeStatusToggle(tt)}
+                      style={{
+                        background: 'none',
+                        border: `1px solid ${tt.isActive ? '#EF4444' : '#16A34A'}`,
+                        borderRadius: '8px',
+                        padding: '5px 10px',
+                        cursor: 'pointer',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        color: tt.isActive ? '#DC2626' : '#15803D',
+                      }}
+                    >
+                      {tt.isActive ? 'Deactivate' : 'Activate'}
+                    </button>
+                  </div>
                 </div>
               ))}
               {towelTypes.length === 0 && (
@@ -263,7 +427,7 @@ export default function MasterData() {
           )}
         </div>
 
-        {/* ─── BEAMS SECTION ─── */}
+        {/* ─── BEAMS ─── */}
         <div style={{ marginBottom: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
             <p className="section-title">{t('beams')} ({beams.length})</p>
@@ -285,21 +449,39 @@ export default function MasterData() {
                     </p>
                     {beam.notes && <p style={{ fontSize: '12px', color: '#9CA3AF', margin: 0 }}>{beam.notes}</p>}
                   </div>
-                  <button
-                    onClick={() => handleBeamStatusToggle(beam)}
-                    style={{
-                      background: beam.status === 'available' ? '#DCFCE7' : '#FDE8D8',
-                      border: 'none',
-                      borderRadius: '8px',
-                      padding: '6px 12px',
-                      cursor: 'pointer',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      color: beam.status === 'available' ? '#15803D' : '#C05621',
-                    }}
-                  >
-                    {beam.status === 'available' ? t('available') : t('inUse')}
-                  </button>
+                  <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexShrink: 0 }}>
+                    <button
+                      onClick={() => openEditBeam(beam)}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '5px 6px', color: '#6B7280', borderRadius: '6px' }}
+                      title="Edit beam number"
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    {beam.status === 'available' && (
+                      <button
+                        onClick={() => handleDeleteBeam(beam)}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '5px 6px', color: '#EF4444', borderRadius: '6px' }}
+                        title="Delete beam"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleBeamStatusToggle(beam)}
+                      style={{
+                        background: beam.status === 'available' ? '#DCFCE7' : '#FDE8D8',
+                        border: 'none',
+                        borderRadius: '8px',
+                        padding: '6px 12px',
+                        cursor: 'pointer',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        color: beam.status === 'available' ? '#15803D' : '#C05621',
+                      }}
+                    >
+                      {beam.status === 'available' ? t('available') : t('inUse')}
+                    </button>
+                  </div>
                 </div>
               ))}
               {beams.length === 0 && (
@@ -309,7 +491,7 @@ export default function MasterData() {
           )}
         </div>
 
-        {/* ─── WRAP COLORS SECTION ─── */}
+        {/* ─── WRAP COLORS ─── */}
         <div style={{ marginBottom: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
             <p className="section-title">Wrap Colors ({wrapColors.length})</p>
@@ -325,14 +507,14 @@ export default function MasterData() {
             <>
               {/* Cotton sub-group */}
               <div style={{ marginBottom: '14px' }}>
-                <p style={{ fontSize: '11px', fontWeight: 700, color: '#1D4ED8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px', margin: '0 0 8px' }}>
+                <p style={{ fontSize: '11px', fontWeight: 700, color: '#1D4ED8', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '0 0 8px' }}>
                   🪢 Cotton
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                  {cottonColors.map(renderColorChip)}
-                  {cottonColors.length === 0 && (
-                    <p style={{ fontSize: '12px', color: '#9CA3AF' }}>No cotton wrap colors yet</p>
-                  )}
+                  {cottonColors.map(c => (
+                    <ColorChip key={c._id} color={c} onEdit={() => openEditWrapColor(c)} onDelete={() => handleDeleteColor(c)} />
+                  ))}
+                  {cottonColors.length === 0 && <p style={{ fontSize: '12px', color: '#9CA3AF' }}>No cotton wrap colors yet</p>}
                 </div>
               </div>
 
@@ -342,17 +524,17 @@ export default function MasterData() {
                   🧶 Catlook
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                  {catlookColors.map(renderColorChip)}
-                  {catlookColors.length === 0 && (
-                    <p style={{ fontSize: '12px', color: '#9CA3AF' }}>No catlook wrap colors yet</p>
-                  )}
+                  {catlookColors.map(c => (
+                    <ColorChip key={c._id} color={c} onEdit={() => openEditWrapColor(c)} onDelete={() => handleDeleteColor(c)} />
+                  ))}
+                  {catlookColors.length === 0 && <p style={{ fontSize: '12px', color: '#9CA3AF' }}>No catlook wrap colors yet</p>}
                 </div>
               </div>
             </>
           )}
         </div>
 
-        {/* ─── CONE COLORS SECTION ─── */}
+        {/* ─── CONE COLORS ─── */}
         <div style={{ marginBottom: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
             <p className="section-title">Cone Colors ({coneColors.length})</p>
@@ -366,16 +548,20 @@ export default function MasterData() {
 
           {loading ? <SkeletonList count={1} /> : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-              {coneColors.map(renderConeChip)}
-              {coneColors.length === 0 && (
-                <p style={{ fontSize: '13px', color: '#9CA3AF' }}>No cone colors added yet</p>
-              )}
+              {coneColors.map(c => (
+                <ColorChip key={c._id} color={c} onEdit={() => openEditConeColor(c)} onDelete={() => handleDeleteColor(c)} />
+              ))}
+              {coneColors.length === 0 && <p style={{ fontSize: '13px', color: '#9CA3AF' }}>No cone colors added yet</p>}
             </div>
           )}
         </div>
       </div>
 
-      {/* Add Towel Type Sheet */}
+      {/* ══════════════════════════════════════════════════════════════════
+          ADD SHEETS
+      ══════════════════════════════════════════════════════════════════ */}
+
+      {/* Add Towel Type */}
       <BottomSheet isOpen={showAddTowelType} onClose={() => setShowAddTowelType(false)} title="Add Towel Type">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
@@ -390,10 +576,7 @@ export default function MasterData() {
           <div>
             <label className="form-label">Requires Beam &amp; Warp Number?</label>
             <div className="toggle-group">
-              {[
-                { value: true, label: 'Yes' },
-                { value: false, label: 'No' },
-              ].map(opt => (
+              {[{ value: true, label: 'Yes' }, { value: false, label: 'No' }].map(opt => (
                 <button
                   key={String(opt.value)}
                   className={`toggle-btn ${towelTypeForm.requiresWarpNumber === opt.value ? 'active' : ''}`}
@@ -411,7 +594,7 @@ export default function MasterData() {
         </div>
       </BottomSheet>
 
-      {/* Add Beam Sheet */}
+      {/* Add Beam */}
       <BottomSheet isOpen={showAddBeam} onClose={() => setShowAddBeam(false)} title={t('addBeam')}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
@@ -429,7 +612,7 @@ export default function MasterData() {
         </div>
       </BottomSheet>
 
-      {/* Add Wrap Color Sheet */}
+      {/* Add Wrap Color */}
       <BottomSheet isOpen={showAddWrapColor} onClose={() => setShowAddWrapColor(false)} title="Add Wrap Color">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
@@ -444,11 +627,7 @@ export default function MasterData() {
           <div>
             <label className="form-label">Used For *</label>
             <div className="toggle-group">
-              {[
-                { value: 'cotton', label: 'Cotton' },
-                { value: 'catlook', label: 'Catlook' },
-                { value: 'both', label: 'Both' },
-              ].map(opt => (
+              {[{ value: 'cotton', label: 'Cotton' }, { value: 'catlook', label: 'Catlook' }, { value: 'both', label: 'Both' }].map(opt => (
                 <button
                   key={opt.value}
                   className={`toggle-btn ${wrapColorForm.colorSubType === opt.value ? 'active' : ''}`}
@@ -458,9 +637,7 @@ export default function MasterData() {
                 </button>
               ))}
             </div>
-            <p style={{ fontSize: '11px', color: '#6B7280', margin: '4px 0 0' }}>
-              "Both" = shown under both Cotton and Catlook groups
-            </p>
+            <p style={{ fontSize: '11px', color: '#6B7280', margin: '4px 0 0' }}>"Both" = shown under both Cotton and Catlook groups</p>
           </div>
           <div style={{ display: 'flex', gap: '10px' }}>
             <button className="btn-secondary" onClick={() => setShowAddWrapColor(false)}>{t('cancel')}</button>
@@ -469,7 +646,7 @@ export default function MasterData() {
         </div>
       </BottomSheet>
 
-      {/* Add Cone Color Sheet */}
+      {/* Add Cone Color */}
       <BottomSheet isOpen={showAddConeColor} onClose={() => setShowAddConeColor(false)} title="Add Cone Color">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
@@ -484,6 +661,112 @@ export default function MasterData() {
           <div style={{ display: 'flex', gap: '10px' }}>
             <button className="btn-secondary" onClick={() => setShowAddConeColor(false)}>{t('cancel')}</button>
             <button className="btn-primary" onClick={handleAddConeColor} disabled={saving}>{saving ? t('loading') : t('save')}</button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* ══════════════════════════════════════════════════════════════════
+          EDIT SHEETS
+      ══════════════════════════════════════════════════════════════════ */}
+
+      {/* Edit Towel Type */}
+      <BottomSheet isOpen={showEditTowelType} onClose={() => { setShowEditTowelType(false); setEditingTowelType(null) }} title="Edit Towel Type">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div>
+            <label className="form-label">Type Name *</label>
+            <input
+              className="form-input"
+              value={editTowelTypeForm.name}
+              onChange={e => setEditTowelTypeForm(f => ({ ...f, name: e.target.value }))}
+              placeholder="Cotton"
+            />
+          </div>
+          <div>
+            <label className="form-label">Requires Beam &amp; Warp Number?</label>
+            <div className="toggle-group">
+              {[{ value: true, label: 'Yes' }, { value: false, label: 'No' }].map(opt => (
+                <button
+                  key={String(opt.value)}
+                  className={`toggle-btn ${editTowelTypeForm.requiresWarpNumber === opt.value ? 'active' : ''}`}
+                  onClick={() => setEditTowelTypeForm(f => ({ ...f, requiresWarpNumber: opt.value }))}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => { setShowEditTowelType(false); setEditingTowelType(null) }}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleEditTowelType} disabled={saving}>{saving ? t('loading') : t('save')}</button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* Edit Beam */}
+      <BottomSheet isOpen={showEditBeam} onClose={() => { setShowEditBeam(false); setEditingBeam(null) }} title="Edit Beam">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div>
+            <label className="form-label">Beam Number *</label>
+            <input
+              className="form-input"
+              value={editBeamForm.beamNumber}
+              onChange={e => setEditBeamForm(f => ({ ...f, beamNumber: e.target.value }))}
+              placeholder="BM-001"
+            />
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => { setShowEditBeam(false); setEditingBeam(null) }}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleEditBeam} disabled={saving}>{saving ? t('loading') : t('save')}</button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* Edit Wrap Color */}
+      <BottomSheet isOpen={showEditWrapColor} onClose={() => { setShowEditWrapColor(false); setEditingWrapColor(null) }} title="Edit Wrap Color">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div>
+            <label className="form-label">Color Name *</label>
+            <input
+              className="form-input"
+              value={editWrapColorForm.name}
+              onChange={e => setEditWrapColorForm(f => ({ ...f, name: e.target.value }))}
+            />
+          </div>
+          <div>
+            <label className="form-label">Used For *</label>
+            <div className="toggle-group">
+              {[{ value: 'cotton', label: 'Cotton' }, { value: 'catlook', label: 'Catlook' }, { value: 'both', label: 'Both' }].map(opt => (
+                <button
+                  key={opt.value}
+                  className={`toggle-btn ${editWrapColorForm.colorSubType === opt.value ? 'active' : ''}`}
+                  onClick={() => setEditWrapColorForm(f => ({ ...f, colorSubType: opt.value }))}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => { setShowEditWrapColor(false); setEditingWrapColor(null) }}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleEditWrapColor} disabled={saving}>{saving ? t('loading') : t('save')}</button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* Edit Cone Color */}
+      <BottomSheet isOpen={showEditConeColor} onClose={() => { setShowEditConeColor(false); setEditingConeColor(null) }} title="Edit Cone Color">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div>
+            <label className="form-label">Color Name *</label>
+            <input
+              className="form-input"
+              value={editConeColorForm.name}
+              onChange={e => setEditConeColorForm(f => ({ ...f, name: e.target.value }))}
+            />
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => { setShowEditConeColor(false); setEditingConeColor(null) }}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleEditConeColor} disabled={saving}>{saving ? t('loading') : t('save')}</button>
           </div>
         </div>
       </BottomSheet>

@@ -34,15 +34,37 @@ router.post("/", asyncHandler(async (req, res) => {
   }
 }));
 
-// PUT /api/beams/:id — update beam status or notes
+// PUT /api/beams/:id — update beam status, beamNumber, or notes
 router.put("/:id", asyncHandler(async (req, res) => {
-  const { status, notes } = req.body;
+  const { status, notes, beamNumber } = req.body;
   const beam = await Beam.findById(req.params.id);
   if (!beam) throw new AppError("Beam not found", 404);
-  if (status) beam.status = status;
+  if (status !== undefined) beam.status = status;
   if (notes !== undefined) beam.notes = notes;
-  await beam.save();
-  res.json({ success: true, data: beam });
+  if (beamNumber !== undefined) {
+    if (!beamNumber.trim()) throw new AppError("Beam number cannot be empty", 400);
+    beam.beamNumber = beamNumber.trim();
+  }
+  try {
+    await beam.save();
+    res.json({ success: true, data: beam });
+  } catch (err) {
+    if (err.code === 11000) {
+      throw new AppError("A beam with this number already exists", 409);
+    }
+    throw err;
+  }
+}));
+
+// DELETE /api/beams/:id — only if status = 'available'
+router.delete("/:id", asyncHandler(async (req, res) => {
+  const beam = await Beam.findById(req.params.id);
+  if (!beam) throw new AppError("Beam not found", 404);
+  if (beam.status === "in-use") {
+    throw new AppError("Cannot delete beam that is currently in use.", 400);
+  }
+  await Beam.deleteOne({ _id: beam._id });
+  res.json({ success: true, message: "Beam deleted" });
 }));
 
 module.exports = router;

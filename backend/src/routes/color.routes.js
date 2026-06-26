@@ -48,4 +48,6 @@ router.patch(
   colorController.setColorStatus
 );
 
+router.delete("/:id", requireUser, requireAdmin, colorController.deleteColor);
+
 module.exports = router;

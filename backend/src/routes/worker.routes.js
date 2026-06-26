@@ -75,4 +75,18 @@ router.post(
   workerController.addWorkerRate
 );
 
+router.delete(
+  "/:id",
+  requireUser,
+  requireAdmin,
+  workerController.deleteWorker
+);
+
+router.delete(
+  "/:id/machines/:machineId",
+  requireUser,
+  requireAdmin,
+  workerController.deleteMachine
+);
+
 module.exports = router;
