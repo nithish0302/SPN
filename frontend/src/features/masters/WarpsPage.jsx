@@ -13,11 +13,11 @@ const WarpsPage = () => {
   const [colors, setColors] = useState([]);
   const [towelTypes, setTowelTypes] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [selectedWarp, setSelectedWarp] = useState(null);
-  
+
   // For assign modal
   const [workers, setWorkers] = useState([]);
   const [machines, setMachines] = useState([]);
@@ -144,8 +144,8 @@ const WarpsPage = () => {
     { header: 'Color', render: (row) => row.colorId?.name || '-' },
     { header: 'Towel Type', render: (row) => row.towelTypeId?.name || '-' },
     { header: 'Weight (kg)', render: (row) => row.totalWeight },
-    { 
-      header: 'Status', 
+    {
+      header: 'Status',
       render: (row) => {
         const statusColors = {
           unassigned: 'bg-slate-100 text-slate-600',
@@ -160,8 +160,8 @@ const WarpsPage = () => {
       }
     },
     { header: 'Current Assignment', render: (row) => row.status === 'assigned' ? `${row.currentWorkerId?.name || 'Worker'} - ${row.currentMachineId?.machineNumber || 'Machine'}` : '-' },
-    { 
-      header: 'Actions', 
+    {
+      header: 'Actions',
       render: (row) => (
         <div className="flex items-center gap-2">
           {row.status === 'unassigned' && (
@@ -178,7 +178,7 @@ const WarpsPage = () => {
             </>
           )}
         </div>
-      ) 
+      )
     }
   ];
 
@@ -199,8 +199,8 @@ const WarpsPage = () => {
         <form onSubmit={handleSubmit(onCreateSubmit)} className="space-y-4">
           <div className="flex flex-col">
             <label className="mb-1 text-sm font-medium text-slate-700">Towel Type</label>
-            <select 
-              {...register('towelTypeId', { required: 'Towel Type is required.' })} 
+            <select
+              {...register('towelTypeId', { required: 'Towel Type is required.' })}
               className="px-3 py-2 rounded-md border border-slate-300 focus:border-primary outline-none"
             >
               <option value="">Select a towel type</option>
@@ -211,8 +211,8 @@ const WarpsPage = () => {
 
           <div className="flex flex-col">
             <label className="mb-1 text-sm font-medium text-slate-700">Color</label>
-            <select 
-              {...register('colorId', { required: 'Color is required.' })} 
+            <select
+              {...register('colorId', { required: 'Color is required.' })}
               className="px-3 py-2 rounded-md border border-slate-300 focus:border-primary outline-none"
             >
               <option value="">Select a color</option>
@@ -223,49 +223,49 @@ const WarpsPage = () => {
 
           {requiresWarpNumber && (
             <>
-              <Input 
-                label="Warp Number" 
-                {...register('warpNumber', { required: 'Warp Number is required.' })} 
-                error={errors.warpNumber?.message} 
+              <Input
+                label="Warp Number"
+                {...register('warpNumber', { required: 'Warp Number is required.' })}
+                error={errors.warpNumber?.message}
               />
-              <Input 
-                label="Beam Number" 
-                {...register('beamNumber', { required: 'Beam Number is required.' })} 
-                error={errors.beamNumber?.message} 
+              <Input
+                label="Beam Number"
+                {...register('beamNumber', { required: 'Beam Number is required.' })}
+                error={errors.beamNumber?.message}
               />
             </>
           )}
 
-          <Input 
-            type="number" 
-            label="Target Towels" 
-            {...register('targetTowels', { 
+          <Input
+            type="number"
+            label="Target Towels"
+            {...register('targetTowels', {
               required: 'Target Towels is required.',
               min: { value: 1, message: 'Target Towels must be greater than 0.' }
-            })} 
-            error={errors.targetTowels?.message} 
+            })}
+            error={errors.targetTowels?.message}
           />
 
           <div className="grid grid-cols-2 gap-4">
-            <Input 
-              type="number" 
-              step="0.01" 
-              label="Weight (kg)" 
-              {...register('weight', { 
+            <Input
+              type="number"
+              step="0.01"
+              label="Weight (kg)"
+              {...register('weight', {
                 required: 'Weight is required.',
                 min: { value: 0.01, message: 'Weight must be greater than 0.' }
-              })} 
-              error={errors.weight?.message} 
+              })}
+              error={errors.weight?.message}
             />
-            <Input 
-              type="number" 
-              step="0.01" 
-              label="Length (meters)" 
-              {...register('length', { 
+            <Input
+              type="number"
+              step="0.01"
+              label="Length (meters)"
+              {...register('length', {
                 required: 'Length is required.',
                 min: { value: 0.01, message: 'Length must be greater than 0.' }
-              })} 
-              error={errors.length?.message} 
+              })}
+              error={errors.length?.message}
             />
           </div>
 
@@ -281,8 +281,8 @@ const WarpsPage = () => {
         <form onSubmit={handleAssignSubmit(onAssignSubmit)} className="space-y-4">
           <div className="flex flex-col">
             <label className="mb-1 text-sm font-medium text-slate-700">Select Worker</label>
-            <select 
-              {...regAssign('workerId', { required: 'Required' })} 
+            <select
+              {...regAssign('workerId', { required: 'Required' })}
               onChange={handleWorkerChange}
               className="px-3 py-2 rounded-md border border-slate-300 focus:border-primary outline-none"
             >
@@ -294,8 +294,8 @@ const WarpsPage = () => {
 
           <div className="flex flex-col">
             <label className="mb-1 text-sm font-medium text-slate-700">Select Machine</label>
-            <select 
-              {...regAssign('machineId', { required: 'Required' })} 
+            <select
+              {...regAssign('machineId', { required: 'Required' })}
               disabled={!selectedWorkerId || machines.length === 0}
               className="px-3 py-2 rounded-md border border-slate-300 focus:border-primary outline-none disabled:bg-slate-100"
             >
