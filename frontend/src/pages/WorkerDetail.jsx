@@ -1,0 +1,479 @@
+import React, { useState, useEffect } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { Plus, Phone, CreditCard, Settings, MoreVertical } from 'lucide-react'
+import api from '../services/api'
+import toast from 'react-hot-toast'
+import { useLang } from '../context/LangContext'
+import MainLayout from '../layouts/MainLayout'
+import WorkerAvatar from '../components/WorkerAvatar'
+import StatusBadge from '../components/StatusBadge'
+import ProgressBar from '../components/ProgressBar'
+import BottomSheet from '../components/BottomSheet'
+import EmptyState from '../components/EmptyState'
+import { SkeletonList } from '../components/SkeletonLoader'
+
+export default function WorkerDetail() {
+  const { id } = useParams()
+  const { t } = useLang()
+  const navigate = useNavigate()
+  const [activeTab, setActiveTab] = useState('machines')
+  const [worker, setWorker] = useState(null)
+  const [machines, setMachines] = useState([])
+  const [activeWarps, setActiveWarps] = useState([])
+  const [rates, setRates] = useState([])
+  const [payments, setPayments] = useState([])
+  const [towelTypes, setTowelTypes] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  // Sheet states
+  const [showAddMachine, setShowAddMachine] = useState(false)
+  const [showAddRate, setShowAddRate] = useState(false)
+  const [showAddPayment, setShowAddPayment] = useState(false)
+  const [showActions, setShowActions] = useState(false)
+  const [showEditName, setShowEditName] = useState(false)
+  const [editName, setEditName] = useState('')
+  const [machineLabel, setMachineLabel] = useState('')
+  const [rateForm, setRateForm] = useState({ towelTypeId: '', perTowelRate: '', effectiveFrom: new Date().toISOString().split('T')[0] })
+  const [paymentForm, setPaymentForm] = useState({ amount: '', paymentDate: new Date().toISOString().split('T')[0], notes: '' })
+  const [saving, setSaving] = useState(false)
+
+  const fetchAll = async () => {
+    try {
+      setLoading(true)
+      const [wRes, mRes, warpsRes, ratesRes, payRes, ttRes] = await Promise.all([
+        api.get(`/workers/${id}`),
+        api.get(`/workers/${id}/machines`),
+        api.get(`/warps?workerId=${id}&status=active`),
+        api.get(`/workers/${id}/rates`),
+        api.get(`/worker-payments?workerId=${id}`),
+        api.get('/towel-types'),
+      ])
+      setWorker(wRes.data.data)
+      setMachines(mRes.data.data)
+      setActiveWarps(warpsRes.data.data)
+      setRates(ratesRes.data.data)
+      // BUG 1 FIX: payments endpoint returns paginated object { payments: [...] }
+      const payData = payRes.data.data
+      setPayments(Array.isArray(payData) ? payData : (payData?.payments || []))
+      setTowelTypes(ttRes.data.data)
+    } catch {
+      toast.error(t('error'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { fetchAll() }, [id])
+
+  const getWarpForMachine = (machineId) =>
+    activeWarps.find(w => w.assignedMachineId?._id === machineId || w.assignedMachineId === machineId)
+
+  const handleAddMachine = async () => {
+    if (!machineLabel.trim()) return toast.error(t('required'))
+    setSaving(true)
+    try {
+      await api.post(`/workers/${id}/machines`, { machineNumber: machineLabel.trim(), label: machineLabel.trim() })
+      toast.success('Machine added!')
+      setShowAddMachine(false)
+      setMachineLabel('')
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleAddRate = async () => {
+    if (!rateForm.towelTypeId || !rateForm.perTowelRate) return toast.error(t('required'))
+    setSaving(true)
+    try {
+      await api.post(`/workers/${id}/rates`, {
+        towelTypeId: rateForm.towelTypeId,
+        perTowelRate: Number(rateForm.perTowelRate),
+        effectiveFrom: rateForm.effectiveFrom,
+      })
+      toast.success('Rate saved!')
+      setShowAddRate(false)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleAddPayment = async () => {
+    if (!paymentForm.amount) return toast.error(t('required'))
+    setSaving(true)
+    try {
+      await api.post('/worker-payments', {
+        workerId: id,
+        amount: Number(paymentForm.amount),
+        paymentDate: paymentForm.paymentDate,
+        notes: paymentForm.notes,
+      })
+      toast.success('Payment recorded!')
+      setShowAddPayment(false)
+      setPaymentForm({ amount: '', paymentDate: new Date().toISOString().split('T')[0], notes: '' })
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // FEATURE 2: edit name
+  const handleEditName = async () => {
+    if (!editName.trim()) return toast.error('Name cannot be empty')
+    setSaving(true)
+    try {
+      await api.patch(`/workers/${id}`, { name: editName.trim() })
+      toast.success('Name updated!')
+      setShowEditName(false)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // FEATURE 2: toggle status
+  const handleToggleStatus = async () => {
+    if (!worker) return
+    if (worker.isActive) {
+      const ok = window.confirm(`Deactivate ${worker.name}? They will not appear in new assignments.`)
+      if (!ok) return
+    }
+    setSaving(true)
+    try {
+      await api.patch(`/workers/${id}/status`, { isActive: !worker.isActive })
+      toast.success(worker.isActive ? 'Worker deactivated' : 'Worker activated')
+      setShowActions(false)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const tabs = [
+    { key: 'machines', label: t('machines') },
+    { key: 'earnings', label: t('earnings') },
+    { key: 'payments', label: t('workerPayments') },
+  ]
+
+  if (!worker && !loading) {
+    return <MainLayout showBack title="Worker"><div className="page-content"><p>Worker not found</p></div></MainLayout>
+  }
+
+  return (
+    <MainLayout showBack title={worker?.name || t('loading')}>
+      <div className="page-content">
+        {/* Worker Header Card */}
+        {worker && (
+          <div className="card" style={{ marginBottom: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
+              <WorkerAvatar name={worker.name} size={52} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                  <h2 style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '18px', color: '#1A1A1A', margin: 0 }}>
+                    {worker.name}
+                  </h2>
+                  <StatusBadge status={worker.isActive ? 'active' : 'inactive'} label={worker.isActive ? t('active') : t('inactive')} />
+                </div>
+                {/* FEATURE 5: phone display */}
+                {worker.phone && (
+                  <a
+                    href={`tel:${worker.phone}`}
+                    style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px', color: '#40916C', textDecoration: 'none', marginBottom: '4px' }}
+                  >
+                    <Phone size={13} />
+                    {worker.phone}
+                  </a>
+                )}
+                {worker.pendingBalance > 0 && (
+                  <p style={{ fontSize: '13px', color: '#C05621', margin: 0, fontWeight: 500 }}>
+                    ₹{worker.pendingBalance.toLocaleString()} {t('unpaidBalance').toLowerCase()}
+                  </p>
+                )}
+              </div>
+              {/* FEATURE 2: Three-dot actions menu */}
+              <button
+                onClick={() => { setShowActions(true); setEditName(worker.name) }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: '#6B7280', flexShrink: 0 }}
+              >
+                <MoreVertical size={20} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Tabs */}
+        <div className="tab-bar">
+          {tabs.map(tab => (
+            <button
+              key={tab.key}
+              className={`tab-btn ${activeTab === tab.key ? 'active' : ''}`}
+              onClick={() => setActiveTab(tab.key)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {loading ? <SkeletonList count={3} /> : (
+          <>
+            {/* ─── MACHINES TAB ─── */}
+            {activeTab === 'machines' && (
+              <div>
+                {machines.map(machine => {
+                  const warp = getWarpForMachine(machine._id)
+                  const submitted = warp ? (warp.goodProduced || 0) + (warp.defectiveProduced || 0) : 0
+                  return (
+                    <div
+                      key={machine._id}
+                      className="card"
+                      style={{ marginBottom: '10px', cursor: warp ? 'pointer' : 'default' }}
+                      onClick={() => warp && navigate(`/assignments/${warp._id}`)}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                        <span style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: '15px', color: '#1A1A1A' }}>
+                          {machine.machineNumber}
+                        </span>
+                        {warp ? (
+                          <span style={{ fontSize: '12px', background: '#DCFCE7', color: '#15803D', padding: '2px 8px', borderRadius: '10px', fontWeight: 500 }}>
+                            {warp.towelTypeName || warp.towelTypeId?.name}
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: '12px', color: '#9CA3AF' }}>{t('noActiveAssignments')}</span>
+                        )}
+                      </div>
+                      {warp ? (
+                        <>
+                          <p style={{ fontSize: '12px', color: '#6B7280', margin: '0 0 8px' }}>
+                            {warp.colorName} {warp.beamNumber ? `· ${warp.beamNumber}` : ''}
+                          </p>
+                          <ProgressBar value={submitted} max={warp.targetTowels || 1} />
+                        </>
+                      ) : (
+                        <button
+                          className="btn-secondary"
+                          style={{ marginTop: '4px', padding: '8px', fontSize: '13px' }}
+                          onClick={(e) => { e.stopPropagation(); navigate('/assignments') }}
+                        >
+                          {t('newAssignment')}
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+
+                {machines.length === 0 && (
+                  <EmptyState icon={Settings} message={t('noMachines')} />
+                )}
+
+                <button className="btn-secondary" style={{ marginTop: '8px' }} onClick={() => setShowAddMachine(true)}>
+                  <Plus size={16} />  {t('addMachine')}
+                </button>
+              </div>
+            )}
+
+            {/* ─── EARNINGS TAB ─── */}
+            {activeTab === 'earnings' && (
+              <div>
+                {/* Rates */}
+                <div className="card" style={{ marginBottom: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+                    <p className="section-title" style={{ margin: 0 }}>{t('workerRates')}</p>
+                    <button
+                      style={{ background: 'none', border: 'none', color: '#40916C', fontSize: '13px', cursor: 'pointer', fontWeight: 500 }}
+                      onClick={() => setShowAddRate(true)}
+                    >
+                      + {t('edit')}
+                    </button>
+                  </div>
+                  {rates.length === 0 ? (
+                    <p style={{ fontSize: '13px', color: '#9CA3AF' }}>No rates set yet</p>
+                  ) : (
+                    rates.slice(0, 5).map(rate => (
+                      <div key={rate._id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #F3F4F6' }}>
+                        <span style={{ fontSize: '14px', color: '#374151' }}>
+                          {rate.towelTypeId?.name || 'Unknown'} — from {new Date(rate.effectiveFrom).toLocaleDateString()}
+                        </span>
+                        <span style={{ fontSize: '14px', fontWeight: 600, color: '#1B4332' }}>
+                          ₹{rate.perTowelRate}/{t('towels').slice(0, -1)}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Totals */}
+                <div className="card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid #F3F4F6' }}>
+                    <span style={{ fontSize: '14px', color: '#6B7280' }}>{t('totalEarned')}</span>
+                    <span style={{ fontSize: '14px', fontWeight: 600, color: '#1A1A1A' }}>₹{(worker?.totalEarnings || 0).toLocaleString()}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid #F3F4F6' }}>
+                    <span style={{ fontSize: '14px', color: '#6B7280' }}>{t('totalPaid')}</span>
+                    <span style={{ fontSize: '14px', fontWeight: 600, color: '#16A34A' }}>₹{(worker?.totalPaid || 0).toLocaleString()}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', background: '#FDE8D8', margin: '-1px -16px -16px', padding: '12px 16px', borderRadius: '0 0 12px 12px' }}>
+                    <span style={{ fontSize: '15px', fontWeight: 600, color: '#7C2D12' }}>{t('balanceDue')}</span>
+                    <span style={{ fontSize: '15px', fontWeight: 700, color: '#C05621' }}>₹{(worker?.pendingBalance || 0).toLocaleString()}</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ─── PAYMENTS TAB ─── */}
+            {activeTab === 'payments' && (
+              <div>
+                <button className="btn-primary" style={{ marginBottom: '16px' }} onClick={() => setShowAddPayment(true)}>
+                  <Plus size={16} /> {t('recordPayment')}
+                </button>
+                {/* BUG 1 FIX: guard with Array.isArray */}
+                {!Array.isArray(payments) || payments.length === 0 ? (
+                  <EmptyState icon={CreditCard} message={t('noData')} subtext="No payments recorded yet" />
+                ) : (
+                  payments.map(p => (
+                    <div key={p._id} className="card" style={{ marginBottom: '10px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                        <div>
+                          <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: '16px', color: '#1B4332', margin: '0 0 4px' }}>
+                            ₹{p.amount.toLocaleString()}
+                          </p>
+                          <p style={{ fontSize: '12px', color: '#6B7280', margin: 0 }}>
+                            {new Date(p.paymentDate || p.createdAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                        {p.notes && (
+                          <p style={{ fontSize: '12px', color: '#9CA3AF', maxWidth: '50%', textAlign: 'right', margin: 0 }}>"{p.notes}"</p>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Add Machine Sheet */}
+      <BottomSheet isOpen={showAddMachine} onClose={() => setShowAddMachine(false)} title={t('addMachine')}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div>
+            <label className="form-label">{t('machineLabel')} * (e.g. M-01)</label>
+            <input className="form-input" value={machineLabel} onChange={e => setMachineLabel(e.target.value)} placeholder="M-01" />
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => setShowAddMachine(false)}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleAddMachine} disabled={saving}>{saving ? t('loading') : t('save')}</button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* Add Rate Sheet */}
+      <BottomSheet isOpen={showAddRate} onClose={() => setShowAddRate(false)} title={t('workerRates')}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div>
+            <label className="form-label">{t('towelType')} *</label>
+            <select className="form-select" value={rateForm.towelTypeId} onChange={e => setRateForm(f => ({ ...f, towelTypeId: e.target.value }))}>
+              <option value="">Select type</option>
+              {towelTypes.map(tt => <option key={tt._id} value={tt._id}>{tt.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="form-label">{t('ratePerTowel')} (₹) *</label>
+            <input className="form-input" type="number" step="0.01" value={rateForm.perTowelRate} onChange={e => setRateForm(f => ({ ...f, perTowelRate: e.target.value }))} placeholder="2.50" />
+          </div>
+          <div>
+            <label className="form-label">Effective From *</label>
+            <input className="form-input" type="date" value={rateForm.effectiveFrom} onChange={e => setRateForm(f => ({ ...f, effectiveFrom: e.target.value }))} />
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => setShowAddRate(false)}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleAddRate} disabled={saving}>{saving ? t('loading') : t('save')}</button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* Record Payment Sheet */}
+      <BottomSheet isOpen={showAddPayment} onClose={() => setShowAddPayment(false)} title={t('recordPayment')}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div>
+            <label className="form-label">{t('amount')} (₹) *</label>
+            <input className="form-input" type="number" value={paymentForm.amount} onChange={e => setPaymentForm(f => ({ ...f, amount: e.target.value }))} placeholder="2000" />
+          </div>
+          <div>
+            <label className="form-label">{t('date')} *</label>
+            <input className="form-input" type="date" value={paymentForm.paymentDate} onChange={e => setPaymentForm(f => ({ ...f, paymentDate: e.target.value }))} />
+          </div>
+          <div>
+            <label className="form-label">{t('notes')}</label>
+            <input className="form-input" value={paymentForm.notes} onChange={e => setPaymentForm(f => ({ ...f, notes: e.target.value }))} placeholder="Weekly payment..." />
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => setShowAddPayment(false)}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleAddPayment} disabled={saving}>{saving ? t('loading') : t('save')}</button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* Actions Sheet (edit/deactivate) */}
+      <BottomSheet isOpen={showActions} onClose={() => setShowActions(false)} title="Worker Actions">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <button
+            className="btn-secondary"
+            style={{ justifyContent: 'flex-start', textAlign: 'left' }}
+            onClick={() => { setShowActions(false); setTimeout(() => setShowEditName(true), 200) }}
+          >
+            ✏️ Edit Name
+          </button>
+          <button
+            style={{
+              background: 'none',
+              border: worker?.isActive ? '1px solid #EF4444' : '1px solid #16A34A',
+              borderRadius: '10px',
+              padding: '12px 16px',
+              cursor: 'pointer',
+              fontSize: '14px',
+              fontWeight: 500,
+              color: worker?.isActive ? '#DC2626' : '#15803D',
+              textAlign: 'left',
+            }}
+            onClick={() => { setShowActions(false); setTimeout(handleToggleStatus, 100) }}
+            disabled={saving}
+          >
+            {worker?.isActive ? '🚫 Deactivate Worker' : '✅ Activate Worker'}
+          </button>
+          <button className="btn-secondary" onClick={() => setShowActions(false)}>{t('cancel')}</button>
+        </div>
+      </BottomSheet>
+
+      {/* Edit Name Sheet */}
+      <BottomSheet isOpen={showEditName} onClose={() => setShowEditName(false)} title="Edit Worker Name">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div>
+            <label className="form-label">Worker Name *</label>
+            <input
+              className="form-input"
+              value={editName}
+              onChange={e => setEditName(e.target.value)}
+              placeholder="Full name..."
+            />
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => setShowEditName(false)}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleEditName} disabled={saving}>{saving ? t('loading') : t('save')}</button>
+          </div>
+        </div>
+      </BottomSheet>
+    </MainLayout>
+  )
+}

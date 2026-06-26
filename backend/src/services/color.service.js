@@ -48,6 +48,7 @@ const updateColor = async (id, data, userId) => {
 
   if (data.name !== undefined) color.name = data.name;
   if (data.isActive !== undefined) color.isActive = data.isActive;
+  if (data.colorSubType !== undefined) color.colorSubType = data.colorSubType;
   color.updatedBy = userId;
 
   try {

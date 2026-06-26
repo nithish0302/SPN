@@ -36,10 +36,10 @@ const enums = {
   customerPaymentType: ["full", "partial"],
   recordStatus: ["active", "voided"],
   coneMovementType: ["receipt", "issue"],
-  towelMovementType: ["production_in", "production_reversal", "invoice_out", "invoice_reversal"],
+  towelMovementType: ["production_in", "production_reversal", "invoice_out", "invoice_reversal", "manual_addition"],
   paymentMethod: ["cash", "bank_transfer", "upi"],
   userRole: ["admin", "worker"],
-  referenceType: ["productionEntry", "invoice"],
+  referenceType: ["productionEntry", "invoice", "manual"],
 };
 
 module.exports = {

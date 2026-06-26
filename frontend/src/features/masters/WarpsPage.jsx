@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { Settings, CheckCircle } from 'lucide-react';
 import DataGrid from '../../components/ui/DataGrid';
@@ -23,8 +23,15 @@ const WarpsPage = () => {
   const [machines, setMachines] = useState([]);
   const [selectedWorkerId, setSelectedWorkerId] = useState('');
 
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm();
+  const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = useForm();
   const { register: regAssign, handleSubmit: handleAssignSubmit, reset: resetAssign, formState: { errors: errAssign, isSubmitting: isSubAssign } } = useForm();
+
+  const selectedTowelTypeId = useWatch({ control, name: 'towelTypeId' });
+  const requiresWarpNumber = useMemo(() => {
+    if (!selectedTowelTypeId) return false;
+    const tt = towelTypes.find(t => t._id === selectedTowelTypeId);
+    return tt?.requiresWarpNumber || false;
+  }, [selectedTowelTypeId, towelTypes]);
 
   const fetchData = async () => {
     try {
@@ -63,8 +70,15 @@ const WarpsPage = () => {
   const onCreateSubmit = async (data) => {
     try {
       await api.post('/warps', {
-        ...data,
-        totalWeight: Number(data.totalWeight)
+        towelTypeId: data.towelTypeId,
+        colorId: data.colorId,
+        weight: Number(data.weight),
+        length: Number(data.length),
+        targetTowels: Number(data.targetTowels),
+        ...(requiresWarpNumber && {
+          warpNumber: data.warpNumber,
+          beamNumber: data.beamNumber
+        })
       });
       toast.success('Warp created successfully');
       closeCreateModal();
@@ -183,27 +197,77 @@ const WarpsPage = () => {
       {/* Create Warp Modal */}
       <Modal isOpen={isModalOpen} onClose={closeCreateModal} title="Create New Warp">
         <form onSubmit={handleSubmit(onCreateSubmit)} className="space-y-4">
-          <Input label="Invoice / Purchase No." {...register('invoiceNumber', { required: 'Required' })} error={errors.invoiceNumber?.message} autoFocus />
-          
-          <div className="flex flex-col">
-            <label className="mb-1 text-sm font-medium text-slate-700">Color</label>
-            <select {...register('colorId', { required: 'Required' })} className="px-3 py-2 rounded-md border border-slate-300 focus:border-primary outline-none">
-              <option value="">Select a color</option>
-              {colors.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
-            </select>
-            {errors.colorId && <span className="text-danger text-xs mt-1">{errors.colorId.message}</span>}
-          </div>
-
           <div className="flex flex-col">
             <label className="mb-1 text-sm font-medium text-slate-700">Towel Type</label>
-            <select {...register('towelTypeId', { required: 'Required' })} className="px-3 py-2 rounded-md border border-slate-300 focus:border-primary outline-none">
+            <select 
+              {...register('towelTypeId', { required: 'Towel Type is required.' })} 
+              className="px-3 py-2 rounded-md border border-slate-300 focus:border-primary outline-none"
+            >
               <option value="">Select a towel type</option>
-              {towelTypes.map(t => <option key={t._id} value={t._id}>{t.name}</option>)}
+              {(towelTypes || []).map(t => <option key={t._id} value={t._id}>{t.name}</option>)}
             </select>
             {errors.towelTypeId && <span className="text-danger text-xs mt-1">{errors.towelTypeId.message}</span>}
           </div>
 
-          <Input type="number" step="0.01" label="Total Weight (kg)" {...register('totalWeight', { required: 'Required' })} error={errors.totalWeight?.message} />
+          <div className="flex flex-col">
+            <label className="mb-1 text-sm font-medium text-slate-700">Color</label>
+            <select 
+              {...register('colorId', { required: 'Color is required.' })} 
+              className="px-3 py-2 rounded-md border border-slate-300 focus:border-primary outline-none"
+            >
+              <option value="">Select a color</option>
+              {(colors || []).map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+            </select>
+            {errors.colorId && <span className="text-danger text-xs mt-1">{errors.colorId.message}</span>}
+          </div>
+
+          {requiresWarpNumber && (
+            <>
+              <Input 
+                label="Warp Number" 
+                {...register('warpNumber', { required: 'Warp Number is required.' })} 
+                error={errors.warpNumber?.message} 
+              />
+              <Input 
+                label="Beam Number" 
+                {...register('beamNumber', { required: 'Beam Number is required.' })} 
+                error={errors.beamNumber?.message} 
+              />
+            </>
+          )}
+
+          <Input 
+            type="number" 
+            label="Target Towels" 
+            {...register('targetTowels', { 
+              required: 'Target Towels is required.',
+              min: { value: 1, message: 'Target Towels must be greater than 0.' }
+            })} 
+            error={errors.targetTowels?.message} 
+          />
+
+          <div className="grid grid-cols-2 gap-4">
+            <Input 
+              type="number" 
+              step="0.01" 
+              label="Weight (kg)" 
+              {...register('weight', { 
+                required: 'Weight is required.',
+                min: { value: 0.01, message: 'Weight must be greater than 0.' }
+              })} 
+              error={errors.weight?.message} 
+            />
+            <Input 
+              type="number" 
+              step="0.01" 
+              label="Length (meters)" 
+              {...register('length', { 
+                required: 'Length is required.',
+                min: { value: 0.01, message: 'Length must be greater than 0.' }
+              })} 
+              error={errors.length?.message} 
+            />
+          </div>
 
           <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
             <Button variant="secondary" onClick={closeCreateModal}>Cancel</Button>
@@ -236,7 +300,7 @@ const WarpsPage = () => {
               className="px-3 py-2 rounded-md border border-slate-300 focus:border-primary outline-none disabled:bg-slate-100"
             >
               <option value="">Choose machine...</option>
-              {machines.map(m => <option key={m._id} value={m._id}>{m.machineNumber} {m.label ? `(${m.label})` : ''}</option>)}
+              {(machines || []).map(m => <option key={m._id} value={m._id}>{m.machineNumber} {m.label ? `(${m.label})` : ''}</option>)}
             </select>
             {errAssign.machineId && <span className="text-danger text-xs mt-1">{errAssign.machineId.message}</span>}
           </div>

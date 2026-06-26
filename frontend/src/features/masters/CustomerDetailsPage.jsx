@@ -72,9 +72,9 @@ const CustomerDetailsPage = () => {
   if (!customer) return null;
 
   const rateColumns = [
-    { header: 'Towel Type', render: (row) => row.towelTypeId?.name || 'Unknown' },
+    { header: 'Towel Type', render: (row) => row.towelTypeId?.name || '-' },
     { header: 'Selling Price/Towel', render: (row) => `₹${row.sellingPricePerTowel}` },
-    { header: 'Effective From', render: (row) => new Date(row.effectiveDate).toLocaleDateString() }
+    { header: 'Effective From', render: (row) => row.effectiveDate ? new Date(row.effectiveDate).toLocaleDateString() : '-' }
   ];
 
   return (
@@ -86,7 +86,7 @@ const CustomerDetailsPage = () => {
         <div>
           <h2 className="text-2xl font-bold text-slate-800 tracking-tight">{customer.name}</h2>
           <p className="text-slate-500 text-sm">
-            {customer.companyName ? `${customer.companyName} | ` : ''} Pending Balance: ₹{customer.pendingBalance?.toLocaleString() || 0}
+            {customer.companyName ? `${customer.companyName} | ` : ''} Outstanding Balance: ₹{(customer.outstandingBalance || 0).toLocaleString()}
           </p>
         </div>
       </div>
@@ -110,7 +110,7 @@ const CustomerDetailsPage = () => {
               className="px-3 py-2 rounded-md border border-slate-300 focus:border-primary outline-none"
             >
               <option value="">Select a towel type</option>
-              {towelTypes.map(type => (
+              {(towelTypes || []).map(type => (
                 <option key={type._id} value={type._id}>{type.name}</option>
               ))}
             </select>

@@ -59,6 +59,11 @@ const validateCreateWorker = (body) => {
     if (notes.length > 500) errors.push("notes must be at most 500 characters");
   }
 
+  if (body.phone !== undefined) {
+    const phone = trimString(body.phone) ?? "";
+    if (phone.length > 20) errors.push("phone must be at most 20 characters");
+  }
+
   if (body.effectiveFrom !== undefined) {
     const effectiveFrom = new Date(body.effectiveFrom);
     if (Number.isNaN(effectiveFrom.getTime())) {
@@ -72,6 +77,7 @@ const validateCreateWorker = (body) => {
       capableTowelTypeIds,
       initialPerTowelRate: Number(body.initialPerTowelRate),
       notes: trimString(body.notes) ?? "",
+      phone: trimString(body.phone) ?? "",
       effectiveFrom: body.effectiveFrom
         ? new Date(body.effectiveFrom)
         : new Date(),
@@ -106,6 +112,12 @@ const validateUpdateWorker = (body) => {
     const notes = trimString(body.notes) ?? "";
     if (notes.length > 500) errors.push("notes must be at most 500 characters");
     else value.notes = notes;
+  }
+
+  if (body.phone !== undefined) {
+    const phone = trimString(body.phone) ?? "";
+    if (phone.length > 20) errors.push("phone must be at most 20 characters");
+    else value.phone = phone;
   }
 
   if (!Object.keys(value).length) {

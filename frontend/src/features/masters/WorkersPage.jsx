@@ -48,7 +48,7 @@ const WorkersPage = () => {
     setEditingWorker(worker);
     if (worker) {
       setValue('name', worker.name);
-      setValue('capableTowelTypeIds', worker.capableTowelTypeIds.map(t => typeof t === 'object' ? t._id : t));
+      setValue('capableTowelTypeIds', (worker.capableTowelTypeIds || []).map(t => typeof t === 'object' ? t._id : t));
       setValue('notes', worker.notes || '');
     } else {
       reset({ capableTowelTypeIds: [] });
@@ -82,7 +82,7 @@ const WorkersPage = () => {
     { header: 'Worker Name', accessor: 'name' },
     { 
       header: 'Pending Balance', 
-      render: (row) => <span className="font-medium text-slate-700">₹{row.pendingBalance.toLocaleString()}</span>
+      render: (row) => <span className="font-medium text-slate-700">₹{(row.pendingBalance || 0).toLocaleString()}</span>
     },
     { 
       header: 'Status', 
@@ -137,7 +137,7 @@ const WorkersPage = () => {
           <div>
             <label className="mb-2 block text-sm font-medium text-slate-700">Capable Towel Types</label>
             <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 max-h-48 overflow-y-auto space-y-2">
-              {towelTypes.map((type) => (
+              {(towelTypes || []).map((type) => (
                 <label key={type._id} className="flex items-center gap-2 cursor-pointer">
                   <input 
                     type="checkbox" 

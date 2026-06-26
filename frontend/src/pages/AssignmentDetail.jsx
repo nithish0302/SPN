@@ -1,0 +1,632 @@
+import React, { useState, useEffect } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { ArrowRightLeft, CheckCircle, Plus, AlertCircle, Pencil } from 'lucide-react'
+import api from '../services/api'
+import toast from 'react-hot-toast'
+import { useLang } from '../context/LangContext'
+import MainLayout from '../layouts/MainLayout'
+import ProgressBar from '../components/ProgressBar'
+import StatusBadge from '../components/StatusBadge'
+import BottomSheet from '../components/BottomSheet'
+import { SkeletonList } from '../components/SkeletonLoader'
+
+export default function AssignmentDetail() {
+  const { id } = useParams()
+  const { t } = useLang()
+  const navigate = useNavigate()
+  const [warp, setWarp] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [production, setProduction] = useState([])
+
+  // Sheet states
+  const [showRecord, setShowRecord] = useState(false)
+  const [showTransfer, setShowTransfer] = useState(false)
+  const [showComplete, setShowComplete] = useState(false)
+  const [workers, setWorkers] = useState([])
+  const [workerMachines, setWorkerMachines] = useState([])
+  const [recordForm, setRecordForm] = useState({
+    quantity: '',
+    notes: '',
+    productionDate: new Date().toISOString().split('T')[0],
+  })
+  const [transferForm, setTransferForm] = useState({ toWorkerId: '', toMachineNumber: '', reason: '' })
+  const [completeForm, setCompleteForm] = useState({
+    completionReason: 'beamFinished',
+    notes: '',
+    shortageQuantity: '',
+  })
+  const [saving, setSaving] = useState(false)
+
+  // BUG 2: Edit assignment state
+  const [showEdit, setShowEdit] = useState(false)
+  const [editForm, setEditForm] = useState({ targetTowels: '', colorId: '', beamNumber: '', length: '', notes: '' })
+  const [editColors, setEditColors] = useState([])
+
+  // ─── Fetch warp detail ───────────────────────────────────────
+  const fetchWarp = async () => {
+    try {
+      setLoading(true)
+      const res = await api.get(`/warps/${id}`)
+      setWarp(res.data.data)
+    } catch {
+      toast.error(t('error'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // ─── Fetch production history by warpId ─────────────────────
+  const fetchProduction = async (warpId) => {
+    if (!warpId) return
+    try {
+      const res = await api.get(`/production?warpId=${warpId}`)
+      setProduction(Array.isArray(res.data.data) ? res.data.data : [])
+    } catch { /* silent */ }
+  }
+
+  useEffect(() => { fetchWarp() }, [id])
+
+  // When warp loads, fetch production by warpId
+  useEffect(() => {
+    if (warp?._id) {
+      fetchProduction(warp._id)
+    }
+  }, [warp?._id])
+
+  // ─── Open Edit: pre-fill form + load warp colors ────────────
+  const openEdit = async () => {
+    try {
+      const cRes = await api.get('/colors?colorType=warp')
+      setEditColors(cRes.data.data || [])
+    } catch { setEditColors([]) }
+    if (warp) {
+      const colorId = typeof warp.colorId === 'object' ? warp.colorId?._id : warp.colorId
+      setEditForm({
+        targetTowels: warp.targetTowels || '',
+        colorId: colorId || '',
+        beamNumber: warp.beamNumber || '',
+        length: warp.length || '',
+        notes: warp.notes || '',
+      })
+    }
+    setShowEdit(true)
+  }
+
+  // ─── Save Edit ───────────────────────────────────────────────
+  const handleEdit = async () => {
+    const payload = {}
+    if (editForm.targetTowels) payload.targetTowels = Number(editForm.targetTowels)
+    if (editForm.colorId) payload.colorId = editForm.colorId
+    if (editForm.beamNumber) payload.beamNumber = editForm.beamNumber
+    if (editForm.length) payload.length = Number(editForm.length)
+    payload.notes = editForm.notes
+    if (!Object.keys(payload).length) return toast.error('No changes to save')
+    setSaving(true)
+    try {
+      await api.patch(`/warps/${id}`, payload)
+      toast.success('Assignment updated!')
+      setShowEdit(false)
+      fetchWarp()
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.response?.data?.errors?.join(', ') || t('error'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // ─── Open transfer: load active workers ─────────────────────
+  const openTransfer = async () => {
+    try {
+      const res = await api.get('/workers?isActive=true')
+      setWorkers(res.data.data || [])
+      setTransferForm({ toWorkerId: '', toMachineNumber: '', reason: '' })
+      setWorkerMachines([])
+      setShowTransfer(true)
+    } catch { toast.error(t('error')) }
+  }
+
+  const handleWorkerChange = async (workerId) => {
+    setTransferForm(f => ({ ...f, toWorkerId: workerId, toMachineNumber: '' }))
+    if (!workerId) { setWorkerMachines([]); return }
+    try {
+      const res = await api.get(`/workers/${workerId}/machines`)
+      setWorkerMachines(res.data.data || [])
+    } catch { setWorkerMachines([]) }
+  }
+
+  // ─── Record Production ───────────────────────────────────────
+  // Backend expects: machineId, productionDate, rows[{towelTypeId, goodQuantity, defectiveQuantity}]
+  const handleRecord = async () => {
+    const qty = Number(recordForm.quantity)
+    if (!recordForm.quantity || qty <= 0 || !Number.isInteger(qty)) {
+      return toast.error('Enter a valid whole number of towels')
+    }
+    if (!warp?.assignedMachineId) {
+      return toast.error('No machine assigned to this warp — cannot record production')
+    }
+
+    setSaving(true)
+    try {
+      const machineId = typeof warp.assignedMachineId === 'object'
+        ? warp.assignedMachineId._id
+        : warp.assignedMachineId
+      const towelTypeId = typeof warp.towelTypeId === 'object'
+        ? warp.towelTypeId._id
+        : warp.towelTypeId
+
+      await api.post('/production', {
+        machineId,
+        productionDate: recordForm.productionDate,
+        notes: recordForm.notes || undefined,
+        rows: [{
+          towelTypeId,
+          goodQuantity: qty,
+          defectiveQuantity: 0,
+        }],
+      })
+      toast.success('Production recorded! 🧵')
+      setShowRecord(false)
+      setRecordForm({ quantity: '', notes: '', productionDate: new Date().toISOString().split('T')[0] })
+      // Refresh both warp (for progress) and production history
+      await fetchWarp()
+      await fetchProduction(id)
+    } catch (err) {
+      const msg = err.response?.data?.message || err.response?.data?.errors?.join(', ') || t('error')
+      toast.error(msg)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // ─── Transfer ────────────────────────────────────────────────
+  const handleTransfer = async () => {
+    if (!transferForm.toWorkerId || !transferForm.toMachineNumber || !transferForm.reason) {
+      return toast.error(t('required'))
+    }
+    setSaving(true)
+    try {
+      await api.post(`/warps/${id}/transfer`, {
+        toWorkerId: transferForm.toWorkerId,
+        toMachineNumber: transferForm.toMachineNumber,
+        reason: transferForm.reason,
+      })
+      toast.success('Transferred!')
+      setShowTransfer(false)
+      fetchWarp()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // ─── Complete ────────────────────────────────────────────────
+  const handleComplete = async () => {
+    setSaving(true)
+    try {
+      await api.post(`/warps/${id}/complete`, {
+        completionReason: completeForm.completionReason || undefined,
+        notes: completeForm.notes || undefined,
+        shortageQuantity: completeForm.shortageQuantity
+          ? Number(completeForm.shortageQuantity)
+          : undefined,
+      })
+      toast.success('Assignment completed!')
+      setShowComplete(false)
+      navigate('/assignments')
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!warp && !loading) {
+    return (
+      <MainLayout showBack title="Assignment">
+        <div className="page-content">
+          <div className="card" style={{ textAlign: 'center', padding: '40px', color: '#9CA3AF' }}>
+            Assignment not found
+          </div>
+        </div>
+      </MainLayout>
+    )
+  }
+
+  const submitted = warp ? (warp.goodProduced || 0) + (warp.defectiveProduced || 0) : 0
+  const remaining = warp ? Math.max(0, (warp.targetTowels || 0) - submitted) : 0
+  const towelTypeName = typeof warp?.towelTypeId === 'object'
+    ? warp.towelTypeId?.name
+    : warp?.towelTypeName
+  const isActive = warp?.status === 'active'
+  const isAssigned = isActive && warp?.assignedWorkerId && warp?.assignedMachineId
+
+  return (
+    <MainLayout
+      showBack
+      title={warp ? `${towelTypeName || '—'} · ${warp.colorName}` : t('loading')}
+    >
+      <div className="page-content">
+        {loading ? <SkeletonList count={3} /> : warp ? (
+          <>
+            {/* Status & Info Card */}
+            <div className="card" style={{ marginBottom: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+                <StatusBadge
+                  status={warp.status}
+                  label={warp.status === 'active' ? t('active') : t('completed')}
+                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  {isAssigned && (
+                    <span style={{ fontSize: '12px', color: '#6B7280' }}>
+                      {warp.assignedWorkerId?.name} · Machine {warp.assignedMachineNumber}
+                    </span>
+                  )}
+                  {isActive && (
+                    <button
+                      onClick={openEdit}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: '#6B7280' }}
+                      title="Edit assignment"
+                    >
+                      <Pencil size={16} />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Info Grid */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px' }}>
+                {[
+                  { label: t('towelType'), value: towelTypeName },
+                  { label: t('color'), value: warp.colorName },
+                  ...(warp.beamNumber ? [{ label: t('beamNumber'), value: warp.beamNumber }] : []),
+                  ...(warp.length && warp.length > 1 ? [{ label: t('meter'), value: `${warp.length}m` }] : []),
+                  { label: t('targetTowels'), value: warp.targetTowels?.toLocaleString() },
+                  { label: t('submittedTowels'), value: submitted.toLocaleString() },
+                  { label: 'Good', value: warp.goodProduced?.toLocaleString() || '0' },
+                  ...(warp.defectiveProduced > 0 ? [{ label: 'Defective', value: warp.defectiveProduced?.toLocaleString() }] : []),
+                ].map(({ label, value }) => (
+                  <div key={label}>
+                    <p style={{ fontSize: '11px', color: '#9CA3AF', margin: '0 0 2px', fontWeight: 500 }}>{label}</p>
+                    <p style={{ fontSize: '14px', color: '#1A1A1A', fontWeight: 600, margin: 0 }}>{value}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Progress bar */}
+              <ProgressBar value={submitted} max={warp.targetTowels || 1} />
+              <p style={{ fontSize: '12px', color: '#6B7280', marginTop: '6px', marginBottom: 0, textAlign: 'right' }}>
+                {remaining.toLocaleString()} {t('remainingTowels').toLowerCase()}
+              </p>
+            </div>
+
+            {/* Action Buttons — only when active AND assigned to a machine */}
+            {isActive && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
+                {isAssigned ? (
+                  <>
+                    <button className="btn-primary" onClick={() => setShowRecord(true)}>
+                      <Plus size={16} /> {t('recordProduction')}
+                    </button>
+                    <div style={{ display: 'flex', gap: '10px' }}>
+                      <button className="btn-secondary" style={{ flex: 1 }} onClick={openTransfer}>
+                        <ArrowRightLeft size={16} /> {t('transferWork')}
+                      </button>
+                      <button className="btn-danger" style={{ flex: 1 }} onClick={() => setShowComplete(true)}>
+                        <CheckCircle size={16} /> {t('completeWork')}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div style={{ background: '#FDE8D8', border: '1px solid #F4A261', borderRadius: '10px', padding: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <AlertCircle size={16} color="#C05621" />
+                    <span style={{ fontSize: '13px', color: '#7C2D12' }}>
+                      Not yet assigned to a machine. Go to Assignments to assign.
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Production History */}
+            {production.length > 0 && (
+              <div style={{ marginBottom: '16px' }}>
+                <p className="section-title">{t('productionHistory')} ({production.length})</p>
+                {production.slice(0, 10).map(entry => (
+                  <div key={entry._id} className="card" style={{ marginBottom: '8px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div>
+                        <p style={{ fontWeight: 600, fontSize: '14px', color: '#1B4332', margin: '0 0 2px' }}>
+                          +{entry.totalQuantity?.toLocaleString()} towels
+                        </p>
+                        <p style={{ fontSize: '12px', color: '#9CA3AF', margin: 0 }}>
+                          {new Date(entry.productionDate).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <p style={{ fontSize: '13px', fontWeight: 600, color: '#1B4332', margin: '0 0 2px' }}>
+                          ₹{entry.totalEarningsAmount?.toLocaleString(undefined, { minimumFractionDigits: 0 })}
+                        </p>
+                        {entry.notes && (
+                          <p style={{ fontSize: '11px', color: '#9CA3AF', margin: 0 }}>"{entry.notes}"</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Transfer History */}
+            {warp.transferHistory?.length > 0 && (
+              <div style={{ marginBottom: '16px' }}>
+                <p className="section-title">{t('transferHistory')}</p>
+                {warp.transferHistory.map((tr, i) => (
+                  <div key={i} className="card" style={{ marginBottom: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                      <ArrowRightLeft size={16} color="#6B7280" style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <div>
+                        <p style={{ fontSize: '13px', fontWeight: 500, color: '#1A1A1A', margin: '0 0 2px' }}>
+                          {tr.fromWorkerId?.name || '—'} → {tr.toWorkerId?.name || '—'}
+                        </p>
+                        <p style={{ fontSize: '12px', color: '#6B7280', margin: '0 0 2px' }}>
+                          Machine {tr.fromMachineNumber} → Machine {tr.toMachineNumber}
+                        </p>
+                        {tr.reason && (
+                          <p style={{ fontSize: '12px', color: '#9CA3AF', margin: 0 }}>"{tr.reason}"</p>
+                        )}
+                        <p style={{ fontSize: '11px', color: '#D1D5DB', margin: '2px 0 0' }}>
+                          {new Date(tr.transferredAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Completion info */}
+            {warp.status === 'completed' && (
+              <div className="card" style={{ background: '#F1F3F0' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                  <CheckCircle size={16} color="#16A34A" />
+                  <span style={{ fontSize: '14px', fontWeight: 600, color: '#15803D' }}>{t('completed')}</span>
+                </div>
+                {warp.completedAt && (
+                  <p style={{ fontSize: '12px', color: '#6B7280', margin: '0 0 4px' }}>
+                    {new Date(warp.completedAt).toLocaleDateString()}
+                  </p>
+                )}
+                {warp.completionReason && (
+                  <p style={{ fontSize: '12px', color: '#374151', margin: '0 0 2px', fontWeight: 500 }}>
+                    {warp.completionReason}
+                  </p>
+                )}
+                {(warp.completionStatus?.notes || warp.completionNotes) && (
+                  <p style={{ fontSize: '12px', color: '#9CA3AF', margin: 0 }}>
+                    "{warp.completionStatus?.notes || warp.completionNotes}"
+                  </p>
+                )}
+                {warp.shortageQuantity > 0 && (
+                  <p style={{ fontSize: '12px', color: '#C05621', margin: '4px 0 0' }}>
+                    Shortage: {warp.shortageQuantity} towels
+                  </p>
+                )}
+              </div>
+            )}
+          </>
+        ) : null}
+      </div>
+
+      {/* ─── Edit Assignment Sheet ─────────────────────────────── */}
+      <BottomSheet isOpen={showEdit} onClose={() => setShowEdit(false)} title="Edit Assignment">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div>
+            <label className="form-label">{t('targetTowels')}</label>
+            <input
+              className="form-input"
+              type="number"
+              min="1"
+              step="1"
+              value={editForm.targetTowels}
+              onChange={e => setEditForm(f => ({ ...f, targetTowels: e.target.value }))}
+              placeholder="1000"
+            />
+          </div>
+          <div>
+            <label className="form-label">{t('color')}</label>
+            <select
+              className="form-select"
+              value={editForm.colorId}
+              onChange={e => setEditForm(f => ({ ...f, colorId: e.target.value }))}
+            >
+              <option value="">Keep current color</option>
+              {editColors.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+            </select>
+          </div>
+          {warp?.towelTypeId?.requiresWarpNumber && (
+            <div>
+              <label className="form-label">{t('beamNumber')}</label>
+              <input
+                className="form-input"
+                value={editForm.beamNumber}
+                onChange={e => setEditForm(f => ({ ...f, beamNumber: e.target.value }))}
+                placeholder="B-001"
+              />
+            </div>
+          )}
+          {(!warp?.towelTypeId?.requiresWarpNumber) && (
+            <div>
+              <label className="form-label">{t('meter')} (length)</label>
+              <input
+                className="form-input"
+                type="number"
+                min="0"
+                step="1"
+                value={editForm.length}
+                onChange={e => setEditForm(f => ({ ...f, length: e.target.value }))}
+                placeholder="200"
+              />
+            </div>
+          )}
+          <div>
+            <label className="form-label">{t('notes')}</label>
+            <input
+              className="form-input"
+              value={editForm.notes}
+              onChange={e => setEditForm(f => ({ ...f, notes: e.target.value }))}
+              placeholder="Optional..."
+            />
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => setShowEdit(false)}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleEdit} disabled={saving}>{saving ? t('loading') : t('save')}</button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* ─── Record Production Sheet ─────────────────────────────── */}
+      <BottomSheet isOpen={showRecord} onClose={() => setShowRecord(false)} title={t('recordProduction')}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div>
+            <label className="form-label">{t('quantity')} (good towels) *</label>
+            <input
+              className="form-input"
+              type="number"
+              min="1"
+              step="1"
+              value={recordForm.quantity}
+              onChange={e => setRecordForm(f => ({ ...f, quantity: e.target.value }))}
+              placeholder="300"
+            />
+            <p className="form-error" style={{ marginTop: '4px', color: '#6B7280', fontSize: '11px' }}>
+              Enter whole towels only (no decimals). Defective count: 0
+            </p>
+          </div>
+          <div>
+            <label className="form-label">{t('date')}</label>
+            <input
+              className="form-input"
+              type="date"
+              value={recordForm.productionDate}
+              onChange={e => setRecordForm(f => ({ ...f, productionDate: e.target.value }))}
+            />
+          </div>
+          <div>
+            <label className="form-label">{t('notes')}</label>
+            <input
+              className="form-input"
+              value={recordForm.notes}
+              onChange={e => setRecordForm(f => ({ ...f, notes: e.target.value }))}
+              placeholder="Optional note..."
+            />
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => setShowRecord(false)}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleRecord} disabled={saving}>
+              {saving ? t('loading') : t('save')}
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* ─── Transfer Sheet ──────────────────────────────────────── */}
+      <BottomSheet isOpen={showTransfer} onClose={() => setShowTransfer(false)} title={t('transferWork')}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div>
+            <label className="form-label">{t('transferTo')} *</label>
+            <select
+              className="form-select"
+              value={transferForm.toWorkerId}
+              onChange={e => handleWorkerChange(e.target.value)}
+            >
+              <option value="">{t('selectWorker')}</option>
+              {workers.map(w => <option key={w._id} value={w._id}>{w.name}</option>)}
+            </select>
+          </div>
+          {transferForm.toWorkerId && (
+            <div>
+              <label className="form-label">{t('assignMachine')} *</label>
+              <select
+                className="form-select"
+                value={transferForm.toMachineNumber}
+                onChange={e => setTransferForm(f => ({ ...f, toMachineNumber: e.target.value }))}
+              >
+                <option value="">{t('selectMachine')}</option>
+                {workerMachines.map(m => (
+                  <option key={m._id} value={m.machineNumber}>{m.machineNumber}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div>
+            <label className="form-label">{t('transferReason')} *</label>
+            <input
+              className="form-input"
+              value={transferForm.reason}
+              onChange={e => setTransferForm(f => ({ ...f, reason: e.target.value }))}
+              placeholder="Machine breakdown..."
+            />
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => setShowTransfer(false)}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleTransfer} disabled={saving}>
+              {saving ? t('loading') : t('save')}
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* ─── Complete Sheet ──────────────────────────────────────── */}
+      <BottomSheet isOpen={showComplete} onClose={() => setShowComplete(false)} title={t('completeWork')}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div style={{ background: '#FDE8D8', border: '1px solid #F4A261', borderRadius: '10px', padding: '12px' }}>
+            <p style={{ fontSize: '13px', color: '#7C2D12', margin: 0, fontWeight: 500 }}>
+              ⚠️ This cannot be undone. The assignment will be permanently completed.
+            </p>
+          </div>
+          <div>
+            <label className="form-label">{t('completionReason')} *</label>
+            <select
+              className="form-select"
+              value={completeForm.completionReason}
+              onChange={e => setCompleteForm(f => ({ ...f, completionReason: e.target.value }))}
+            >
+              <option value="beamFinished">{t('beamFinished')}</option>
+              <option value="materialLoss">{t('materialLoss')}</option>
+              <option value="productionLoss">{t('productionLoss')}</option>
+              <option value="other">{t('other')}</option>
+            </select>
+          </div>
+          <div>
+            <label className="form-label">Shortage (towels)</label>
+            <input
+              className="form-input"
+              type="number"
+              min="0"
+              step="1"
+              value={completeForm.shortageQuantity}
+              onChange={e => setCompleteForm(f => ({ ...f, shortageQuantity: e.target.value }))}
+              placeholder="0"
+            />
+          </div>
+          <div>
+            <label className="form-label">{t('completionNote')}</label>
+            <input
+              className="form-input"
+              value={completeForm.notes}
+              onChange={e => setCompleteForm(f => ({ ...f, notes: e.target.value }))}
+              placeholder="Optional..."
+            />
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => setShowComplete(false)}>{t('cancel')}</button>
+            <button className="btn-danger" onClick={handleComplete} disabled={saving}>
+              {saving ? t('loading') : t('confirm')}
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
+    </MainLayout>
+  )
+}

@@ -35,6 +35,7 @@ const validateCreateWarp = (body) => {
   const colorId = validateObjectIdField(body.colorId, "colorId", errors);
   const weight = validatePositiveNumber(body.weight, "weight", errors);
   const length = validatePositiveNumber(body.length, "length", errors);
+  const targetTowels = validatePositiveNumber(body.targetTowels, "targetTowels", errors);
 
   const value = {};
 
@@ -56,6 +57,11 @@ const validateCreateWarp = (body) => {
     else value.notes = notes;
   }
 
+  if (body.wrapStockId !== undefined && body.wrapStockId !== null && body.wrapStockId !== "") {
+    if (!isValidObjectId(body.wrapStockId)) errors.push("wrapStockId must be a valid id");
+    else value.wrapStockId = body.wrapStockId;
+  }
+
   if (!errors.length) {
     return {
       valid: true,
@@ -64,6 +70,7 @@ const validateCreateWarp = (body) => {
         colorId,
         weight,
         length,
+        targetTowels,
         ...value,
       },
     };
@@ -93,17 +100,61 @@ const validateTransferWarp = (body) => {
   const errors = [];
   const toWorkerId = validateObjectIdField(body.toWorkerId, "toWorkerId", errors);
   const toMachineNumber = trimString(body.toMachineNumber);
+  const reason = trimString(body.reason);
 
   if (!toMachineNumber) errors.push("toMachineNumber is required");
   else if (toMachineNumber.length > 50) {
     errors.push("toMachineNumber must be at most 50 characters");
   }
 
+  if (!reason) errors.push("reason is required for warp transfer");
+  else if (reason.length > 500) {
+    errors.push("reason must be at most 500 characters");
+  }
+
   if (!errors.length) {
-    return { valid: true, value: { toWorkerId, toMachineNumber } };
+    return { valid: true, value: { toWorkerId, toMachineNumber, reason } };
   }
 
   return { valid: false, errors };
+};
+
+const validateUpdateWarp = (body) => {
+  const errors = [];
+  const value = {};
+
+  if (body.colorId !== undefined && body.colorId !== null && body.colorId !== "") {
+    if (!isValidObjectId(body.colorId)) errors.push("colorId must be a valid id");
+    else value.colorId = body.colorId;
+  }
+
+  if (body.targetTowels !== undefined) {
+    const n = Number(body.targetTowels);
+    if (Number.isNaN(n) || n <= 0) errors.push("targetTowels must be a number greater than 0");
+    else value.targetTowels = n;
+  }
+
+  if (body.beamNumber !== undefined && body.beamNumber !== null && body.beamNumber !== "") {
+    const beamNumber = trimString(body.beamNumber);
+    if (beamNumber.length > 50) errors.push("beamNumber must be at most 50 characters");
+    else value.beamNumber = beamNumber;
+  }
+
+  if (body.length !== undefined) {
+    const n = Number(body.length);
+    if (Number.isNaN(n) || n <= 0) errors.push("length must be a number greater than 0");
+    else value.length = n;
+  }
+
+  if (body.notes !== undefined) {
+    const notes = trimString(body.notes) ?? "";
+    if (notes.length > 500) errors.push("notes must be at most 500 characters");
+    else value.notes = notes;
+  }
+
+  if (!Object.keys(value).length) errors.push("at least one field must be provided");
+
+  return errors.length ? { valid: false, errors } : { valid: true, value };
 };
 
 const validateCompleteWarp = (body) => {
@@ -125,6 +176,21 @@ const validateCompleteWarp = (body) => {
     const notes = trimString(body.notes) ?? "";
     if (notes.length > 500) errors.push("notes must be at most 500 characters");
     else value.notes = notes;
+  }
+
+  if (body.completionReason !== undefined && body.completionReason !== null && body.completionReason !== "") {
+    const r = trimString(body.completionReason);
+    if (r.length > 500) errors.push("completionReason must be at most 500 characters");
+    else value.completionReason = r;
+  }
+
+  if (body.shortageQuantity !== undefined && body.shortageQuantity !== null && body.shortageQuantity !== "") {
+    const sq = Number(body.shortageQuantity);
+    if (Number.isNaN(sq) || sq < 0 || !Number.isInteger(sq)) {
+      errors.push("shortageQuantity must be a positive integer");
+    } else {
+      value.shortageQuantity = sq;
+    }
   }
 
   return errors.length ? { valid: false, errors } : { valid: true, value };
@@ -170,6 +236,7 @@ const validateWarpQuery = (query) => {
 
 module.exports = {
   validateCreateWarp,
+  validateUpdateWarp,
   validateAssignWarp,
   validateTransferWarp,
   validateCompleteWarp,

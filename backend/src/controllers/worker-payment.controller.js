@@ -7,7 +7,7 @@ const {
 const asyncHandler = require("../utils/asyncHandler");
 
 const listWorkerPaymentsController = asyncHandler(async (req, res) => {
-  const result = await listWorkerPayments(req.validQuery, {
+  const result = await listWorkerPayments(req.validated.query, {
     page: req.query.page ? parseInt(req.query.page, 10) : 1,
     limit: req.query.limit ? parseInt(req.query.limit, 10) : 50,
   });
@@ -20,12 +20,12 @@ const getWorkerPaymentByIdController = asyncHandler(async (req, res) => {
 });
 
 const createWorkerPaymentController = asyncHandler(async (req, res) => {
-  const result = await createWorkerPayment(req.validBody, req.user._id);
+  const result = await createWorkerPayment(req.validated.body, req.user._id);
   res.status(201).json({ success: true, data: result });
 });
 
 const voidWorkerPaymentController = asyncHandler(async (req, res) => {
-  const result = await voidWorkerPayment(req.params.id, req.validBody.reason, req.user._id);
+  const result = await voidWorkerPayment(req.params.id, req.validated.body.reason, req.user._id);
   res.json({ success: true, data: result });
 });
 

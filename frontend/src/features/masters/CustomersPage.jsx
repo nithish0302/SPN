@@ -73,8 +73,8 @@ const CustomersPage = () => {
     { header: 'Name', accessor: 'name' },
     { header: 'Company', render: (row) => row.companyName || '-' },
     { 
-      header: 'Pending Balance', 
-      render: (row) => <span className="font-medium text-slate-700">₹{row.pendingBalance?.toLocaleString() || 0}</span>
+      header: 'Outstanding Balance', 
+      render: (row) => <span className="font-medium text-slate-700">₹{row.outstandingBalance?.toLocaleString() || 0}</span>
     },
     { 
       header: 'Status', 

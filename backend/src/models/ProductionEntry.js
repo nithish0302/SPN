@@ -44,6 +44,24 @@ const productionRowSchema = new mongoose.Schema(
         message: "quantity must be an integer",
       },
     },
+    goodQuantity: {
+      type: Number,
+      required: true,
+      min: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: "goodQuantity must be an integer",
+      },
+    },
+    defectiveQuantity: {
+      type: Number,
+      required: true,
+      min: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: "defectiveQuantity must be an integer",
+      },
+    },
     rateSnapshot: {
       type: rateSnapshotSchema,
       required: true,
@@ -102,6 +120,11 @@ const editHistorySchema = new mongoose.Schema(
 
 const productionEntrySchema = new mongoose.Schema(
   {
+    warpId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Warp",
+      default: null,
+    },
     machineId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Machine",
@@ -188,6 +211,7 @@ const productionEntrySchema = new mongoose.Schema(
   }
 );
 
+productionEntrySchema.index({ warpId: 1, productionDate: -1 });
 productionEntrySchema.index({ machineNumber: 1, productionDate: -1 });
 productionEntrySchema.index({ machineId: 1, productionDate: -1 });
 productionEntrySchema.index({ workerId: 1, productionDate: -1 });
@@ -200,11 +224,17 @@ productionEntrySchema.index({ status: 1 });
 
 productionRowSchema.pre("validate", function () {
   const expected =
-    this.quantity * this.rateSnapshot.perTowelRate;
+    this.goodQuantity * this.rateSnapshot.perTowelRate;
   if (Math.abs(this.earningsAmount - expected) > 0.0001) {
     this.invalidate(
       "earningsAmount",
-      "earningsAmount must equal quantity times rateSnapshot.perTowelRate"
+      "earningsAmount must equal goodQuantity times rateSnapshot.perTowelRate"
+    );
+  }
+  if (this.quantity !== this.goodQuantity + this.defectiveQuantity) {
+    this.invalidate(
+      "quantity",
+      "quantity must equal goodQuantity + defectiveQuantity"
     );
   }
 });

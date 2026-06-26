@@ -1,107 +1,150 @@
-import React, { useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { Toaster } from 'react-hot-toast';
-import ProtectedRoute from './components/ProtectedRoute';
-import Login from './features/auth/Login';
-import MainLayout from './layouts/MainLayout';
-import ColorsPage from './features/masters/ColorsPage';
-import TowelTypesPage from './features/masters/TowelTypesPage';
-import WorkersPage from './features/masters/WorkersPage';
-import WorkerDetailsPage from './features/masters/WorkerDetailsPage';
-import CustomersPage from './features/masters/CustomersPage';
-import CustomerDetailsPage from './features/masters/CustomerDetailsPage';
-import WarpsPage from './features/masters/WarpsPage';
-import { useAuthStore } from './store/authStore';
-import api from './services/api';
+import React, { useEffect, useState } from 'react'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { Toaster } from 'react-hot-toast'
+import { useAuthStore } from './store/authStore'
+import api from './services/api'
+import { LangProvider } from './context/LangContext'
 
-const Dashboard = () => (
-  <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-    <h1 className="text-2xl font-bold text-slate-800 mb-2">Dashboard</h1>
-    <p className="text-slate-600">Welcome to SPN TEX ERP.</p>
-  </div>
-);
+// Auth
+import Login from './features/auth/Login'
+import ProtectedRoute from './components/ProtectedRoute'
 
-function App() {
-  const { token, login, logout, isAuthenticated } = useAuthStore();
-  const [isInitializing, setIsInitializing] = useState(true);
+// Pages (new mobile-first)
+import Dashboard from './pages/Dashboard'
+import Workers from './pages/Workers'
+import WorkerDetail from './pages/WorkerDetail'
+import Assignments from './pages/Assignments'
+import AssignmentDetail from './pages/AssignmentDetail'
+import Inventory from './pages/Inventory'
+import TowelStock from './pages/TowelStock'
+import ConeStock from './pages/ConeStock'
+import Payments from './pages/Payments'
+import MasterData from './pages/MasterData'
+
+function AppInit({ children }) {
+  const { token, login, logout } = useAuthStore()
+  const [initializing, setInitializing] = useState(true)
 
   useEffect(() => {
-    const initAuth = async () => {
-      if (!token) {
-        setIsInitializing(false);
-        return;
-      }
-      try {
-        const response = await api.get('/auth/me');
-        // Re-hydrate the user with fresh data from the server
-        login(token, response.data.data.user);
-      } catch (err) {
-        console.error("Token verification failed", err);
-        logout(); // Auto-logout if token is invalid or expired
-      } finally {
-        setIsInitializing(false);
-      }
-    };
+    if (!token) { setInitializing(false); return }
+    api.get('/auth/me')
+      .then(res => login(token, res.data.data.user))
+      .catch(() => logout())
+      .finally(() => setInitializing(false))
+  }, []) // eslint-disable-line
 
-    initAuth();
-  }, [token, login, logout]);
-
-  if (isInitializing) {
+  if (initializing) {
     return (
-      <div className="h-screen w-screen flex items-center justify-center bg-slate-50">
-        <div className="text-slate-500 font-medium animate-pulse">Loading ERP...</div>
+      <div style={{
+        height: '100svh',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'linear-gradient(160deg, #1B4332 0%, #40916C 60%, #F8F9FA 100%)',
+        gap: '16px',
+      }}>
+        <div style={{ fontSize: '40px' }}>🧵</div>
+        <div style={{
+          fontFamily: "'Poppins', sans-serif",
+          fontWeight: 600,
+          fontSize: '16px',
+          color: '#FFFFFF',
+          opacity: 0.85,
+        }}>
+          SPN TEX ERP
+        </div>
+        <div style={{
+          width: '32px',
+          height: '3px',
+          background: 'rgba(255,255,255,0.4)',
+          borderRadius: '2px',
+          overflow: 'hidden',
+        }}>
+          <div style={{
+            height: '100%',
+            background: '#F4A261',
+            animation: 'shimmer 1.5s infinite',
+            borderRadius: '2px',
+          }} />
+        </div>
       </div>
-    );
+    )
   }
 
-  return (
-    <>
-      <Toaster position="top-right" />
-      <BrowserRouter>
-        <Routes>
-        <Route path="/login" element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <Login />} />
-        
-        {/* Protected ERP Routes */}
-        <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route 
-            path="/dashboard" 
-            element={<MainLayout><Dashboard /></MainLayout>} 
-          />
-          <Route 
-            path="/masters/colors" 
-            element={<MainLayout><ColorsPage /></MainLayout>} 
-          />
-          <Route 
-            path="/masters/towel-types" 
-            element={<MainLayout><TowelTypesPage /></MainLayout>} 
-          />
-          <Route 
-            path="/masters/workers" 
-            element={<MainLayout><WorkersPage /></MainLayout>} 
-          />
-          <Route 
-            path="/masters/workers/:id" 
-            element={<MainLayout><WorkerDetailsPage /></MainLayout>} 
-          />
-          <Route 
-            path="/masters/customers" 
-            element={<MainLayout><CustomersPage /></MainLayout>} 
-          />
-          <Route 
-            path="/masters/customers/:id" 
-            element={<MainLayout><CustomerDetailsPage /></MainLayout>} 
-          />
-          <Route 
-            path="/masters/warps" 
-            element={<MainLayout><WarpsPage /></MainLayout>} 
-          />
-          {/* Add more routes here later */}
-        </Route>
-      </Routes>
-      </BrowserRouter>
-    </>
-  );
+  return children
 }
 
-export default App;
+function App() {
+  const { isAuthenticated } = useAuthStore()
+
+  return (
+    <LangProvider>
+      <Toaster
+        position="top-center"
+        toastOptions={{
+          duration: 3000,
+          style: {
+            borderRadius: '12px',
+            fontFamily: "'Inter', sans-serif",
+            fontSize: '14px',
+            fontWeight: 500,
+            boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
+            maxWidth: '380px',
+          },
+          success: {
+            style: { background: '#DCFCE7', color: '#15803D', border: '1px solid #BBF7D0' },
+            iconTheme: { primary: '#16A34A', secondary: '#DCFCE7' },
+          },
+          error: {
+            style: { background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' },
+            iconTheme: { primary: '#DC2626', secondary: '#FEF2F2' },
+          },
+        }}
+      />
+      <BrowserRouter>
+        <AppInit>
+          <Routes>
+            {/* Public */}
+            <Route
+              path="/login"
+              element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <Login />}
+            />
+
+            {/* Protected */}
+            <Route element={<ProtectedRoute />}>
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+
+              {/* Dashboard */}
+              <Route path="/dashboard" element={<Dashboard />} />
+
+              {/* Workers */}
+              <Route path="/workers" element={<Workers />} />
+              <Route path="/workers/:id" element={<WorkerDetail />} />
+
+              {/* Assignments (Warps) */}
+              <Route path="/assignments" element={<Assignments />} />
+              <Route path="/assignments/:id" element={<AssignmentDetail />} />
+
+              {/* Inventory */}
+              <Route path="/inventory" element={<Inventory />} />
+              <Route path="/inventory/towel-stock" element={<TowelStock />} />
+              <Route path="/inventory/cone-stock" element={<ConeStock />} />
+
+              {/* Payments */}
+              <Route path="/payments" element={<Payments />} />
+
+              {/* More / Master Data */}
+              <Route path="/more" element={<MasterData />} />
+
+              {/* Catch-all redirect */}
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Route>
+          </Routes>
+        </AppInit>
+      </BrowserRouter>
+    </LangProvider>
+  )
+}
+
+export default App

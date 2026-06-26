@@ -66,7 +66,35 @@ const validateMovementQuery = (query) => {
   return errors.length ? { valid: false, errors } : { valid: true, value };
 };
 
+const validateManualTowelStock = (body) => {
+  const errors = [];
+  const value = {};
+
+  if (!body.towelTypeId) errors.push("towelTypeId is required");
+  else if (!isValidObjectId(body.towelTypeId)) errors.push("towelTypeId must be a valid id");
+  else value.towelTypeId = body.towelTypeId;
+
+  if (!body.colorId) errors.push("colorId is required");
+  else if (!isValidObjectId(body.colorId)) errors.push("colorId must be a valid id");
+  else value.colorId = body.colorId;
+
+  if (body.quantity === undefined || body.quantity === null) {
+    errors.push("quantity is required");
+  } else {
+    const qty = Number(body.quantity);
+    if (!Number.isInteger(qty) || qty < 1) errors.push("quantity must be a positive integer");
+    else value.quantity = qty;
+  }
+
+  if (body.notes !== undefined) {
+    value.notes = trimString(body.notes) ?? "";
+  }
+
+  return errors.length ? { valid: false, errors } : { valid: true, value };
+};
+
 module.exports = {
   validateTowelStockQuery,
   validateMovementQuery,
+  validateManualTowelStock,
 };

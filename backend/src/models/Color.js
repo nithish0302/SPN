@@ -14,6 +14,11 @@ const colorSchema = new mongoose.Schema(
       enum: enums.colorType,
       required: true,
     },
+    colorSubType: {
+      type: String,
+      enum: ['cotton', 'catlook', 'both'],
+      default: 'both',
+    },
     isActive: {
       type: Boolean,
       default: true,

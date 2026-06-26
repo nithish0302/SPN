@@ -16,6 +16,11 @@ const createWarp = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: warp });
 });
 
+const updateWarp = asyncHandler(async (req, res) => {
+  const warp = await warpService.updateWarp(req.params.id, req.validated.body, req.user._id);
+  res.json({ success: true, data: warp });
+});
+
 const assignWarp = asyncHandler(async (req, res) => {
   const warp = await warpService.assignWarp(
     req.params.id,
@@ -47,6 +52,7 @@ module.exports = {
   listWarps,
   getWarp,
   createWarp,
+  updateWarp,
   assignWarp,
   transferWarp,
   completeWarp,

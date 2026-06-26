@@ -1,19 +1,29 @@
-import React from 'react';
-import Sidebar from '../components/Sidebar';
-import Header from '../components/Header';
+import React from 'react'
+import TopBar from '../components/TopBar'
+import BottomNav from '../components/BottomNav'
+import Sidebar from '../components/Sidebar'
 
-const MainLayout = ({ children }) => {
+export default function MainLayout({ children, title, showBack = false, rightContent, onBack }) {
   return (
-    <div className="flex h-screen overflow-hidden bg-main">
+    <div className="app-wrapper">
+      {/* Desktop sidebar — hidden on mobile via CSS */}
       <Sidebar />
-      <main className="flex-1 flex flex-col overflow-hidden">
-        <Header />
-        <div className="flex-1 overflow-y-auto p-6">
+
+      {/* Main content area — full width on mobile, offset by sidebar on desktop */}
+      <div className="main-area">
+        <TopBar
+          title={title}
+          showBack={showBack}
+          rightContent={rightContent}
+          onBack={onBack}
+        />
+        <div>
           {children}
         </div>
-      </main>
-    </div>
-  );
-};
+      </div>
 
-export default MainLayout;
+      {/* Mobile bottom nav — hidden on desktop via CSS */}
+      <BottomNav />
+    </div>
+  )
+}

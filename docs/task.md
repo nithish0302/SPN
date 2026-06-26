@@ -1,0 +1,39 @@
+# Frontend Implementation Tracker
+
+- `[x]` Foundation & Scaffolding
+  - `[x]` Vite Setup & Dependencies
+  - `[x]` Vanilla CSS Design System (variables, globals)
+  - `[x]` Zustand Auth Store & Axios Interceptors
+  - `[x]` React Router setup & ProtectedRoute
+  - `[x]` Reusable Components (Button, Input, DataGrid)
+  - `[x]` App Shell Layout (Sidebar, Header)
+- `[x]` Master Data Screens
+  - `[x]` Colors Master
+  - `[x]` Towel Types Master
+  - `[x]` Machines Master (Inside Worker Details)
+  - `[x]` Workers Master
+  - `[x]` Customers Master
+  - `[x]` Warps Master
+- `[ ]` Inventory & Core
+  - `[ ]` Cone Stock
+  - `[ ]` Towel Stock
+- `[ ]` Operations
+  - `[ ]` Production Entry
+  - `[ ]` Invoice Generation
+- `[ ]` Financials
+  - `[ ]` Customer Payments
+  - `[ ]` Worker Payments
+- `[ ]` Insights
+  - `[ ]` Dashboard
+  - `[ ]` Reports
+- `[x]` Phase 5: Customer Payments
+- `[x]` Phase 4: Invoice System
+  - `[x]` Update `Invoice` schema for financial year & vehicle details
+  - `[x]` Install `pdfkit` & `pdfkit-table`
+  - `[x]` Create `invoice.validator.js`
+  - `[x]` Create `invoice.service.js` (including PDF generation)
+  - `[x]` Create `invoice.controller.js`
+  - `[x]` Create `invoice.routes.js`
+  - `[x]` Mount routes in `index.js`
+  - `[x]` Generate `invoice_postman_guide.md`
+  - `[x]` Generate `invoice_health_report.md`

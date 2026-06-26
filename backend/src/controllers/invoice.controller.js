@@ -16,7 +16,7 @@ const suggestNextInvoiceNumberController = asyncHandler(async (req, res) => {
 });
 
 const listInvoicesController = asyncHandler(async (req, res) => {
-  const result = await listInvoices(req.validQuery, {
+  const result = await listInvoices(req.validated.query, {
     page: req.query.page ? parseInt(req.query.page, 10) : 1,
     limit: req.query.limit ? parseInt(req.query.limit, 10) : 50,
   });
@@ -29,17 +29,17 @@ const getInvoiceByIdController = asyncHandler(async (req, res) => {
 });
 
 const createInvoiceController = asyncHandler(async (req, res) => {
-  const result = await createInvoice(req.validBody, req.user._id);
+  const result = await createInvoice(req.validated.body, req.user._id);
   res.status(201).json({ success: true, data: result });
 });
 
 const editInvoiceController = asyncHandler(async (req, res) => {
-  const result = await editInvoice(req.params.id, req.validBody, req.user._id);
+  const result = await editInvoice(req.params.id, req.validated.body, req.user._id);
   res.json({ success: true, data: result });
 });
 
 const voidInvoiceController = asyncHandler(async (req, res) => {
-  const result = await voidInvoice(req.params.id, req.validBody.reason, req.user._id);
+  const result = await voidInvoice(req.params.id, req.validated.body.reason, req.user._id);
   res.json({ success: true, data: result });
 });
 

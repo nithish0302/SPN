@@ -1,86 +1,179 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import api from '../../services/api';
-import { useAuthStore } from '../../store/authStore';
+import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import api from '../../services/api'
+import { useAuthStore } from '../../store/authStore'
+import { useLang } from '../../context/LangContext'
 
 const Login = () => {
-  const { register, handleSubmit, formState: { errors } } = useForm();
-  const [serverError, setServerError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  
-  const navigate = useNavigate();
-  const login = useAuthStore((state) => state.login);
+  const { register, handleSubmit, formState: { errors } } = useForm()
+  const [serverError, setServerError] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+  const navigate = useNavigate()
+  const login = useAuthStore((state) => state.login)
+  const { lang, toggleLang } = useLang()
 
   const onSubmit = async (data) => {
     try {
-      setIsLoading(true);
-      setServerError('');
-      const response = await api.post('/auth/login', data);
-      
-      const { token, user } = response.data.data;
-      login(token, user);
-      
-      navigate('/dashboard', { replace: true });
+      setIsLoading(true)
+      setServerError('')
+      const response = await api.post('/auth/login', data)
+      const { token, user } = response.data.data
+      login(token, user)
+      navigate('/dashboard', { replace: true })
     } catch (err) {
-      setServerError(err.response?.data?.message || 'Failed to connect to the server');
+      setServerError(err.response?.data?.message || 'Failed to connect to the server')
     } finally {
-      setIsLoading(false);
+      setIsLoading(false)
     }
-  };
+  }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
-      <div className="bg-white p-8 rounded-xl shadow-xl w-full max-w-md border border-slate-100">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-extrabold text-primary tracking-tight mb-2">SPN TEX ERP</h1>
-          <p className="text-slate-500 font-medium">Sign in to your account</p>
+    <div style={{
+      minHeight: '100svh',
+      background: 'linear-gradient(160deg, #1B4332 0%, #40916C 60%, #F8F9FA 100%)',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '24px 20px',
+      position: 'relative',
+    }}>
+
+      {/* Lang Toggle */}
+      <button
+        onClick={toggleLang}
+        style={{
+          position: 'absolute',
+          top: '20px',
+          right: '20px',
+          background: 'rgba(255,255,255,0.2)',
+          border: '1px solid rgba(255,255,255,0.4)',
+          borderRadius: '8px',
+          padding: '6px 12px',
+          cursor: 'pointer',
+          color: '#FFFFFF',
+          fontFamily: lang === 'ta' ? "'Noto Sans Tamil', sans-serif" : "'Inter', sans-serif",
+          fontSize: '12px',
+          fontWeight: 600,
+        }}
+      >
+        {lang === 'en' ? 'தமி' : 'EN'}
+      </button>
+
+      {/* Logo */}
+      <div style={{ textAlign: 'center', marginBottom: '40px' }}>
+        <div style={{
+          width: '72px',
+          height: '72px',
+          borderRadius: '20px',
+          background: 'rgba(255,255,255,0.2)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          margin: '0 auto 16px',
+          backdropFilter: 'blur(10px)',
+          border: '1px solid rgba(255,255,255,0.3)',
+        }}>
+          <span style={{ fontSize: '32px' }}>🧵</span>
         </div>
+        <h1 style={{
+          fontFamily: "'Poppins', sans-serif",
+          fontWeight: 700,
+          fontSize: '28px',
+          color: '#FFFFFF',
+          margin: '0 0 6px',
+          letterSpacing: '-0.5px',
+        }}>
+          SPN TEX
+        </h1>
+        <p style={{
+          color: 'rgba(255,255,255,0.75)',
+          fontFamily: lang === 'ta' ? "'Noto Sans Tamil', sans-serif" : "'Inter', sans-serif",
+          fontSize: '14px',
+          margin: 0,
+        }}>
+          {lang === 'ta' ? 'உற்பத்தி பட்டியல் ERP' : 'Production Tracking ERP'}
+        </p>
+      </div>
+
+      {/* Card */}
+      <div style={{
+        background: '#FFFFFF',
+        borderRadius: '20px',
+        padding: '28px 24px',
+        width: '100%',
+        maxWidth: '390px',
+        boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
+      }}>
+        <h2 style={{
+          fontFamily: "'Poppins', sans-serif",
+          fontWeight: 600,
+          fontSize: '18px',
+          color: '#1A1A1A',
+          margin: '0 0 20px',
+        }}>
+          {lang === 'ta' ? 'உள்நுழைய' : 'Sign In'}
+        </h2>
 
         {serverError && (
-          <div className="bg-danger/10 border border-danger/20 text-danger px-4 py-3 rounded-lg mb-6 text-sm font-medium">
+          <div style={{
+            background: '#FEF2F2',
+            border: '1px solid #FECACA',
+            color: '#DC2626',
+            padding: '10px 14px',
+            borderRadius: '10px',
+            marginBottom: '16px',
+            fontSize: '13px',
+            fontWeight: 500,
+          }}>
             {serverError}
           </div>
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-          <div className="flex flex-col">
-            <label className="mb-1 text-sm font-semibold text-slate-700">Username</label>
-            <input 
+        <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div>
+            <label className="form-label">
+              {lang === 'ta' ? 'பயனர் பெயர்' : 'Username'}
+            </label>
+            <input
               type="text"
+              autoCapitalize="none"
+              autoCorrect="off"
               {...register('username', { required: 'Username is required' })}
-              className={`px-4 py-3 rounded-lg border bg-slate-50 outline-none transition-all duration-200
-                ${errors.username ? 'border-danger focus:ring-2 focus:ring-danger/20' : 'border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-white'}
-              `}
+              className={`form-input ${errors.username ? 'error' : ''}`}
+              placeholder="Enter username"
             />
-            {errors.username && <span className="text-danger text-xs mt-1.5 font-medium">{errors.username.message}</span>}
+            {errors.username && <p className="form-error">{errors.username.message}</p>}
           </div>
 
-          <div className="flex flex-col">
-            <label className="mb-1 text-sm font-semibold text-slate-700">Password</label>
-            <input 
+          <div>
+            <label className="form-label">
+              {lang === 'ta' ? 'கடவுச்சொல்' : 'Password'}
+            </label>
+            <input
               type="password"
               {...register('password', { required: 'Password is required' })}
-              className={`px-4 py-3 rounded-lg border bg-slate-50 outline-none transition-all duration-200
-                ${errors.password ? 'border-danger focus:ring-2 focus:ring-danger/20' : 'border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-white'}
-              `}
+              className={`form-input ${errors.password ? 'error' : ''}`}
+              placeholder="Enter password"
             />
-            {errors.password && <span className="text-danger text-xs mt-1.5 font-medium">{errors.password.message}</span>}
+            {errors.password && <p className="form-error">{errors.password.message}</p>}
           </div>
 
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             disabled={isLoading}
-            className={`w-full mt-4 bg-primary text-white py-3 rounded-lg font-bold text-lg shadow-md transition-all duration-200
-              ${isLoading ? 'opacity-70 cursor-wait' : 'hover:bg-primary-hover hover:shadow-lg active:scale-[0.98]'}
-            `}
+            className="btn-primary"
+            style={{ marginTop: '4px' }}
           >
-            {isLoading ? 'Signing in...' : 'Sign In'}
+            {isLoading
+              ? (lang === 'ta' ? 'உள்நுழைகிறது...' : 'Signing in...')
+              : (lang === 'ta' ? 'உள்நுழைய' : 'Sign In')}
           </button>
         </form>
       </div>
     </div>
-  );
-};
+  )
+}
 
-export default Login;
+export default Login

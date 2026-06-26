@@ -5,6 +5,7 @@ const requireAdmin = require("../middleware/requireAdmin");
 const validate = require("../validators/validate");
 const {
   validateCreateWarp,
+  validateUpdateWarp,
   validateAssignWarp,
   validateTransferWarp,
   validateCompleteWarp,
@@ -26,6 +27,13 @@ router.post(
   requireUser,
   validate(validateCreateWarp, "body"),
   warpController.createWarp
+);
+
+router.patch(
+  "/:id",
+  requireUser,
+  validate(validateUpdateWarp, "body"),
+  warpController.updateWarp
 );
 
 router.post(

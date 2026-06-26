@@ -51,14 +51,32 @@ const validateRecordProduction = (body) => {
       const towelTypeId = validateObjectIdField(row.towelTypeId, `rows[${index}].towelTypeId`, rowErrors);
       if (towelTypeId) rowValue.towelTypeId = towelTypeId;
 
-      if (row.quantity === undefined || row.quantity === null) {
-        rowErrors.push(`rows[${index}].quantity is required`);
+      if (row.goodQuantity === undefined || row.goodQuantity === null) {
+        rowErrors.push(`rows[${index}].goodQuantity is required`);
       } else {
-        const qty = Number(row.quantity);
-        if (Number.isNaN(qty) || !Number.isInteger(qty) || qty <= 0) {
-          rowErrors.push(`rows[${index}].quantity must be a positive integer`);
+        const qty = Number(row.goodQuantity);
+        if (Number.isNaN(qty) || !Number.isInteger(qty) || qty < 0) {
+          rowErrors.push(`rows[${index}].goodQuantity must be a non-negative integer`);
         } else {
-          rowValue.quantity = qty;
+          rowValue.goodQuantity = qty;
+        }
+      }
+
+      if (row.defectiveQuantity !== undefined && row.defectiveQuantity !== null) {
+        const dqty = Number(row.defectiveQuantity);
+        if (Number.isNaN(dqty) || !Number.isInteger(dqty) || dqty < 0) {
+          rowErrors.push(`rows[${index}].defectiveQuantity must be a non-negative integer`);
+        } else {
+          rowValue.defectiveQuantity = dqty;
+        }
+      } else {
+        rowValue.defectiveQuantity = 0;
+      }
+
+      if (rowValue.goodQuantity !== undefined && rowValue.defectiveQuantity !== undefined) {
+        rowValue.quantity = rowValue.goodQuantity + rowValue.defectiveQuantity;
+        if (rowValue.quantity <= 0) {
+          rowErrors.push(`rows[${index}] total quantity must be greater than 0`);
         }
       }
 
@@ -94,14 +112,32 @@ const validateEditProduction = (body) => {
       const towelTypeId = validateObjectIdField(row.towelTypeId, `rows[${index}].towelTypeId`, rowErrors);
       if (towelTypeId) rowValue.towelTypeId = towelTypeId;
 
-      if (row.quantity === undefined || row.quantity === null) {
-        rowErrors.push(`rows[${index}].quantity is required`);
+      if (row.goodQuantity === undefined || row.goodQuantity === null) {
+        rowErrors.push(`rows[${index}].goodQuantity is required`);
       } else {
-        const qty = Number(row.quantity);
-        if (Number.isNaN(qty) || !Number.isInteger(qty) || qty <= 0) {
-          rowErrors.push(`rows[${index}].quantity must be a positive integer`);
+        const qty = Number(row.goodQuantity);
+        if (Number.isNaN(qty) || !Number.isInteger(qty) || qty < 0) {
+          rowErrors.push(`rows[${index}].goodQuantity must be a non-negative integer`);
         } else {
-          rowValue.quantity = qty;
+          rowValue.goodQuantity = qty;
+        }
+      }
+
+      if (row.defectiveQuantity !== undefined && row.defectiveQuantity !== null) {
+        const dqty = Number(row.defectiveQuantity);
+        if (Number.isNaN(dqty) || !Number.isInteger(dqty) || dqty < 0) {
+          rowErrors.push(`rows[${index}].defectiveQuantity must be a non-negative integer`);
+        } else {
+          rowValue.defectiveQuantity = dqty;
+        }
+      } else {
+        rowValue.defectiveQuantity = 0;
+      }
+
+      if (rowValue.goodQuantity !== undefined && rowValue.defectiveQuantity !== undefined) {
+        rowValue.quantity = rowValue.goodQuantity + rowValue.defectiveQuantity;
+        if (rowValue.quantity <= 0) {
+          rowErrors.push(`rows[${index}] total quantity must be greater than 0`);
         }
       }
 
@@ -136,6 +172,7 @@ const validateProductionQuery = (query) => {
   const value = {};
 
   const idFields = [
+    ["warpId", "warpId"],
     ["workerId", "workerId"],
     ["machineId", "machineId"],
   ];

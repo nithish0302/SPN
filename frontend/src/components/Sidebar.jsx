@@ -1,62 +1,102 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
-import { useAuthStore } from '../store/authStore';
+import React from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Home, Users, ClipboardList, Package, MoreHorizontal, LogOut } from 'lucide-react'
+import { useLang } from '../context/LangContext'
+import { useAuthStore } from '../store/authStore'
 
-const Sidebar = () => {
-  const { user } = useAuthStore();
+const navItems = [
+  { path: '/dashboard',   icon: Home,          key: 'dashboard'   },
+  { path: '/workers',     icon: Users,         key: 'workers'     },
+  { path: '/assignments', icon: ClipboardList, key: 'assignments' },
+  { path: '/inventory',   icon: Package,       key: 'inventory'   },
+  { path: '/more',        icon: MoreHorizontal,key: 'more'        },
+]
 
-  const navClass = ({ isActive }) =>
-    `block px-4 py-2 rounded-md transition-colors font-medium ${
-      isActive 
-        ? 'bg-slate-800 text-primary' 
-        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-    }`;
+export default function Sidebar() {
+  const { t, lang, toggleLang } = useLang()
+  const logout = useAuthStore(s => s.logout)
+  const navigate = useNavigate()
+  const location = useLocation()
 
-  const headingClass = "text-xs font-bold uppercase text-slate-500 mt-6 mb-2 px-4";
+  const isActive = (path) => {
+    if (path === '/inventory') return location.pathname.startsWith('/inventory')
+    if (path === '/more') return location.pathname.startsWith('/more') || location.pathname.startsWith('/master')
+    return location.pathname === path || location.pathname.startsWith(path + '/')
+  }
+
+  const handleLogout = () => {
+    logout()
+    navigate('/login', { replace: true })
+  }
 
   return (
-    <aside className="w-64 bg-sidebar text-slate-100 flex flex-col transition-all duration-300">
-      <div className="p-6 text-2xl font-bold text-primary tracking-tight">
-        SPN TEX
-      </div>
-      
-      <div className="flex-1 overflow-y-auto px-4 flex flex-col gap-1 pb-6">
-        <div className={headingClass}>Overview</div>
-        <NavLink to="/dashboard" className={navClass}>Dashboard</NavLink>
-
-        <div className={headingClass}>Operations</div>
-        <NavLink to="/production" className={navClass}>Production</NavLink>
-
-        <div className={headingClass}>Sales</div>
-        <NavLink to="/sales/invoices" className={navClass}>Invoices</NavLink>
-
-        <div className={headingClass}>Inventory</div>
-        <NavLink to="/inventory/towel-stock" className={navClass}>Towel Stock</NavLink>
-        <NavLink to="/inventory/cone-stock" className={navClass}>Cone Stock</NavLink>
-
-        <div className={headingClass}>Finance</div>
-        <NavLink to="/payments/customer" className={navClass}>Customer Payments</NavLink>
-        <NavLink to="/payments/worker" className={navClass}>Worker Payments</NavLink>
-
-        {user?.role === 'admin' && (
-          <>
-            <div className={headingClass}>Master Data</div>
-            <NavLink to="/masters/customers" className={navClass}>Customers</NavLink>
-            <NavLink to="/masters/workers" className={navClass}>Workers</NavLink>
-            <NavLink to="/masters/towel-types" className={navClass}>Towel Types</NavLink>
-            <NavLink to="/masters/colors" className={navClass}>Colors</NavLink>
-            <NavLink to="/masters/machines" className={navClass}>Machines</NavLink>
-            <NavLink to="/masters/warps" className={navClass}>Warps</NavLink>
-          </>
-        )}
+    <aside className="sidebar">
+      {/* Logo */}
+      <div className="sidebar-logo-area">
+        <div style={{
+          width: '36px', height: '36px', borderRadius: '10px',
+          background: 'rgba(255,255,255,0.15)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: '20px', flexShrink: 0,
+        }}>
+          🧵
+        </div>
+        <div>
+          <div style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '16px', color: '#FFFFFF', lineHeight: 1.1 }}>
+            SPN TEX
+          </div>
+          <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)', marginTop: '2px' }}>
+            Production ERP
+          </div>
+        </div>
       </div>
 
-      <div className="p-4 border-t border-slate-700/50">
-        <div className="text-sm text-slate-400">Logged in as:</div>
-        <div className="font-bold text-white truncate">{user?.name}</div>
+      {/* Navigation */}
+      <nav className="sidebar-nav">
+        {navItems.map(({ path, icon: Icon, key }) => (
+          <NavLink
+            key={path}
+            to={path}
+            className={`sidebar-nav-item ${isActive(path) ? 'active' : ''}`}
+          >
+            <Icon size={20} strokeWidth={isActive(path) ? 2.5 : 1.8} style={{ flexShrink: 0 }} />
+            <span>{t(key)}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      {/* Footer: Lang toggle + Logout */}
+      <div className="sidebar-footer">
+        <button
+          onClick={toggleLang}
+          style={{
+            display: 'flex', alignItems: 'center', gap: '8px',
+            width: '100%', padding: '9px 14px', borderRadius: '10px',
+            background: 'rgba(255,255,255,0.08)', border: 'none', cursor: 'pointer',
+            color: 'rgba(255,255,255,0.7)', fontSize: '13px', fontWeight: 500,
+            marginBottom: '6px', transition: 'background 0.15s',
+          }}
+        >
+          <span style={{ fontSize: '16px' }}>{lang === 'en' ? '🇮🇳' : '🌐'}</span>
+          {lang === 'en' ? 'தமிழ்' : 'English'}
+        </button>
+
+        <button
+          onClick={handleLogout}
+          style={{
+            display: 'flex', alignItems: 'center', gap: '8px',
+            width: '100%', padding: '9px 14px', borderRadius: '10px',
+            background: 'transparent', border: 'none', cursor: 'pointer',
+            color: 'rgba(255,255,255,0.5)', fontSize: '13px', fontWeight: 500,
+            transition: 'background 0.15s, color 0.15s',
+          }}
+          onMouseEnter={e => { e.currentTarget.style.background = 'rgba(220,38,38,0.15)'; e.currentTarget.style.color = '#FCA5A5' }}
+          onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'rgba(255,255,255,0.5)' }}
+        >
+          <LogOut size={16} />
+          {lang === 'en' ? 'Logout' : 'வெளியேறு'}
+        </button>
       </div>
     </aside>
-  );
-};
-
-export default Sidebar;
+  )
+}

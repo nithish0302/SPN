@@ -49,6 +49,12 @@ const workerSchema = new mongoose.Schema(
       maxlength: 500,
       default: "",
     },
+    phone: {
+      type: String,
+      trim: true,
+      maxlength: 20,
+      default: "",
+    },
     ...auditFields,
   },
   {

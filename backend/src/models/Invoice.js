@@ -268,6 +268,8 @@ invoiceSchema.pre("validate", function () {
       "totalAmount must equal subtotal plus taxAmount"
     );
   }
+  if (this.status === "voided") return;
+
   if (Math.abs(this.outstanding - expectedOutstanding) > 0.0001) {
     this.invalidate(
       "outstanding",

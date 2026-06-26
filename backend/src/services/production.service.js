@@ -34,6 +34,7 @@ const getProductionEntryById = async (id) => {
 const listProductionEntries = async (filters = {}) => {
   const query = {};
 
+  if (filters.warpId) query.warpId = toObjectId(filters.warpId, "warpId");
   if (filters.workerId) query.workerId = toObjectId(filters.workerId, "workerId");
   if (filters.machineId) query.machineId = toObjectId(filters.machineId, "machineId");
   if (filters.status) query.status = filters.status;
@@ -94,7 +95,7 @@ const recordProduction = async (data, userId) => {
       throw new AppError(`Worker is not capable of producing towel type: ${towelType.name}`, 400);
     }
 
-    const earningsAmount = row.quantity * rateSnapshot.perTowelRate;
+    const earningsAmount = row.goodQuantity * rateSnapshot.perTowelRate;
 
     processedRows.push({
       towelTypeId: towelType._id,
@@ -102,6 +103,8 @@ const recordProduction = async (data, userId) => {
       colorId: inheritedColorId,
       colorName: inheritedColorName,
       quantity: row.quantity,
+      goodQuantity: row.goodQuantity,
+      defectiveQuantity: row.defectiveQuantity,
       rateSnapshot,
       earningsAmount,
     });
@@ -117,6 +120,7 @@ const recordProduction = async (data, userId) => {
     const [entry] = await ProductionEntry.create(
       [
         {
+          warpId: activeWarp._id,
           machineId: machine._id,
           machineNumber: machine.machineNumber,
           workerId: worker._id,
@@ -177,6 +181,11 @@ const recordProduction = async (data, userId) => {
     workerToUpdate.pendingBalance = workerToUpdate.totalEarnings - workerToUpdate.totalPaid;
     await workerToUpdate.save({ session });
 
+    // Update Warp Progress
+    activeWarp.goodProduced += processedRows.reduce((sum, r) => sum + r.goodQuantity, 0);
+    activeWarp.defectiveProduced += processedRows.reduce((sum, r) => sum + r.defectiveQuantity, 0);
+    await activeWarp.save({ session });
+
     await session.commitTransaction();
     return getProductionEntryById(entry._id);
   } catch (error) {
@@ -217,7 +226,7 @@ const editProduction = async (id, data, userId) => {
       throw new AppError(`Worker is not capable of producing towel type: ${towelType.name}`, 400);
     }
 
-    const earningsAmount = row.quantity * rateSnapshot.perTowelRate;
+    const earningsAmount = row.goodQuantity * rateSnapshot.perTowelRate;
 
     newRows.push({
       towelTypeId: towelType._id,
@@ -225,6 +234,8 @@ const editProduction = async (id, data, userId) => {
       colorId: entryColorId,
       colorName: entryColorName,
       quantity: row.quantity,
+      goodQuantity: row.goodQuantity,
+      defectiveQuantity: row.defectiveQuantity,
       rateSnapshot,
       earningsAmount,
     });
@@ -321,6 +332,22 @@ const editProduction = async (id, data, userId) => {
     workerToUpdate.pendingBalance = workerToUpdate.totalEarnings - workerToUpdate.totalPaid;
     await workerToUpdate.save({ session });
 
+    const activeWarp = await Warp.findOne({
+      assignedMachineId: entry.machineId,
+      status: "active",
+    }).session(session);
+
+    if (activeWarp) {
+      const prevGood = previousRows.reduce((sum, r) => sum + r.goodQuantity, 0);
+      const prevDefective = previousRows.reduce((sum, r) => sum + r.defectiveQuantity, 0);
+      const newGood = newRows.reduce((sum, r) => sum + r.goodQuantity, 0);
+      const newDefective = newRows.reduce((sum, r) => sum + r.defectiveQuantity, 0);
+      
+      activeWarp.goodProduced = activeWarp.goodProduced - prevGood + newGood;
+      activeWarp.defectiveProduced = activeWarp.defectiveProduced - prevDefective + newDefective;
+      await activeWarp.save({ session });
+    }
+
     await session.commitTransaction();
     return getProductionEntryById(entry._id);
   } catch (error) {
@@ -386,6 +413,19 @@ const voidProduction = async (id, reason, userId) => {
     workerToUpdate.totalEarnings -= entry.totalEarningsAmount;
     workerToUpdate.pendingBalance = workerToUpdate.totalEarnings - workerToUpdate.totalPaid;
     await workerToUpdate.save({ session });
+
+    const activeWarp = await Warp.findOne({
+      assignedMachineId: entry.machineId,
+      status: "active",
+    }).session(session);
+
+    if (activeWarp) {
+      const voidGood = entry.rows.reduce((sum, r) => sum + r.goodQuantity, 0);
+      const voidDefective = entry.rows.reduce((sum, r) => sum + r.defectiveQuantity, 0);
+      activeWarp.goodProduced -= voidGood;
+      activeWarp.defectiveProduced -= voidDefective;
+      await activeWarp.save({ session });
+    }
 
     await session.commitTransaction();
     return getProductionEntryById(entry._id);

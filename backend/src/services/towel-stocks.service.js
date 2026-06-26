@@ -82,8 +82,67 @@ const getTowelStockMovements = async (id, pagination = { page: 1, limit: 50 }) =
   };
 };
 
+const createManualTowelStock = async (data, userId) => {
+  const { TowelType, Color } = require("../models");
+
+  const [towelType, color] = await Promise.all([
+    TowelType.findById(toObjectId(data.towelTypeId, "towelTypeId")),
+    Color.findById(toObjectId(data.colorId, "colorId")),
+  ]);
+  if (!towelType) throw new AppError("Towel type not found", 404);
+  if (!color) throw new AppError("Color not found", 404);
+
+  const stockKey = `${towelType._id}_${color._id}`;
+  let stock = await TowelStock.findOne({ towelTypeId: towelType._id, colorId: color._id });
+
+  const now = new Date();
+  if (stock) {
+    const stockBefore = stock.quantity;
+    const stockAfter = stockBefore + data.quantity;
+    stock.quantity = stockAfter;
+    stock.totalProduced += data.quantity;
+    stock.movements.push({
+      type: "manual_addition",
+      quantity: data.quantity,
+      referenceId: stock._id,
+      referenceType: "manual",
+      stockBefore,
+      stockAfter,
+      movementAt: now,
+      createdBy: userId,
+    });
+    await stock.save();
+  } else {
+    stock = await TowelStock.create({
+      stockKey,
+      towelTypeId: towelType._id,
+      towelTypeName: towelType.name,
+      colorId: color._id,
+      colorName: color.name,
+      quantity: data.quantity,
+      totalProduced: data.quantity,
+      totalInvoiced: 0,
+      movements: [{
+        type: "manual_addition",
+        quantity: data.quantity,
+        referenceId: new mongoose.Types.ObjectId(),
+        referenceType: "manual",
+        stockBefore: 0,
+        stockAfter: data.quantity,
+        movementAt: now,
+        createdBy: userId,
+      }],
+    });
+  }
+
+  return TowelStock.findById(stock._id, { movements: 0 })
+    .populate("towelTypeId", "name isActive")
+    .populate("colorId", "name isActive");
+};
+
 module.exports = {
   listTowelStocks,
   getTowelStockById,
   getTowelStockMovements,
+  createManualTowelStock,
 };

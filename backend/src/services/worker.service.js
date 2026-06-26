@@ -126,6 +126,7 @@ const createWorker = async (data, userId) => {
           name: data.name,
           capableTowelTypeIds: data.capableTowelTypeIds,
           notes: data.notes,
+          phone: data.phone || "",
           createdBy: userId,
           updatedBy: userId,
         },
@@ -170,6 +171,7 @@ const updateWorker = async (id, data, userId) => {
 
   if (data.name !== undefined) worker.name = data.name;
   if (data.notes !== undefined) worker.notes = data.notes;
+  if (data.phone !== undefined) worker.phone = data.phone;
   worker.updatedBy = userId;
 
   try {

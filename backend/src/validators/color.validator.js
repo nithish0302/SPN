@@ -16,12 +16,23 @@ const validateCreateColor = (body) => {
     errors.push(`colorType must be one of: ${enums.colorType.join(", ")}`);
   }
 
+  const validSubTypes = ['cotton', 'catlook', 'both'];
+  let colorSubType = 'both';
+  if (body.colorSubType !== undefined) {
+    const sub = trimString(body.colorSubType)?.toLowerCase();
+    if (!validSubTypes.includes(sub)) {
+      errors.push(`colorSubType must be one of: ${validSubTypes.join(", ")}`);
+    } else {
+      colorSubType = sub;
+    }
+  }
+
   const isActive = body.isActive !== undefined ? Boolean(body.isActive) : true;
 
   if (!errors.length) {
     return {
       valid: true,
-      value: { name, colorType, isActive },
+      value: { name, colorType, colorSubType, isActive },
     };
   }
 
@@ -41,6 +52,16 @@ const validateUpdateColor = (body) => {
 
   if (body.isActive !== undefined) {
     value.isActive = Boolean(body.isActive);
+  }
+
+  if (body.colorSubType !== undefined) {
+    const validSubTypes = ['cotton', 'catlook', 'both'];
+    const sub = trimString(body.colorSubType)?.toLowerCase();
+    if (!validSubTypes.includes(sub)) {
+      errors.push(`colorSubType must be one of: ${validSubTypes.join(", ")}`);
+    } else {
+      value.colorSubType = sub;
+    }
   }
 
   if (!Object.keys(value).length) {

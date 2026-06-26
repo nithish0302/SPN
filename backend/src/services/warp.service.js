@@ -1,4 +1,4 @@
-const { Warp, TowelType, Color, Worker, Machine } = require("../models");
+const { Warp, TowelType, Color, Worker, Machine, WrapStock } = require("../models");
 const AppError = require("../utils/AppError");
 const { toObjectId } = require("../utils/mongooseHelpers");
 const { resolveRequiresWarpNumber } = require("../utils/towelTypeRules");
@@ -171,6 +171,7 @@ const createWarp = async (data, userId) => {
     colorName: color.name,
     weight: data.weight,
     length: data.length,
+    targetTowels: data.targetTowels,
     notes: data.notes ?? "",
     status: "active",
     createdBy: userId,
@@ -204,6 +205,20 @@ const createWarp = async (data, userId) => {
 
   try {
     const warp = await Warp.create(payload);
+
+    // Link wrapStock if provided
+    if (data.wrapStockId) {
+      const wrapStock = await WrapStock.findById(toObjectId(data.wrapStockId, "wrapStockId"));
+      if (!wrapStock) throw new AppError("Wrap stock not found", 404);
+      if (wrapStock.status !== "available") {
+        throw new AppError("Selected wrap is not available", 400);
+      }
+      wrapStock.status = "in-use";
+      wrapStock.assignedWarpId = warp._id;
+      wrapStock.updatedBy = userId;
+      await wrapStock.save();
+    }
+
     const populated = await Warp.findById(warp._id).populate(warpPopulate);
     return formatWarpDetail(populated);
   } catch (error) {
@@ -276,6 +291,7 @@ const transferWarp = async (id, data, userId) => {
     toWorkerId: toWorker._id,
     toMachineId: toMachine._id,
     toMachineNumber: toMachine.machineNumber,
+    reason: data.reason,
     transferredAt,
     transferredBy: userId,
   });
@@ -298,6 +314,26 @@ const transferWarp = async (id, data, userId) => {
   return getWarpById(warp._id);
 };
 
+const updateWarp = async (id, data, userId) => {
+  const warp = await Warp.findById(toObjectId(id, "warp id"));
+  if (!warp) throw new AppError("Warp not found", 404);
+  if (warp.status === "completed") throw new AppError("Cannot edit a completed warp", 400);
+
+  if (data.colorId) {
+    const color = await resolveWarpColor(data.colorId);
+    warp.colorId = color._id;
+    warp.colorName = color.name;
+  }
+  if (data.targetTowels !== undefined) warp.targetTowels = data.targetTowels;
+  if (data.beamNumber !== undefined) warp.beamNumber = data.beamNumber;
+  if (data.length !== undefined) warp.length = data.length;
+  if (data.notes !== undefined) warp.notes = data.notes;
+  warp.updatedBy = userId;
+
+  await warp.save();
+  return getWarpById(warp._id);
+};
+
 const completeWarp = async (id, data, userId) => {
   const warp = await Warp.findById(toObjectId(id, "warp id"));
   if (!warp) throw new AppError("Warp not found", 404);
@@ -307,6 +343,8 @@ const completeWarp = async (id, data, userId) => {
 
   warp.status = "completed";
   warp.completedAt = data.completedDate;
+  if (data.completionReason) warp.completionReason = data.completionReason;
+  if (data.shortageQuantity !== undefined) warp.shortageQuantity = data.shortageQuantity;
   warp.completionNotes = data.notes ?? "";
   warp.assignedWorkerId = null;
   warp.assignedMachineId = null;
@@ -315,6 +353,13 @@ const completeWarp = async (id, data, userId) => {
   warp.updatedBy = userId;
 
   await warp.save();
+
+  // Mark linked wrap stock as consumed
+  await WrapStock.findOneAndUpdate(
+    { assignedWarpId: warp._id, status: "in-use" },
+    { status: "consumed", updatedBy: userId }
+  );
+
   return getWarpById(warp._id);
 };
 
@@ -322,6 +367,7 @@ module.exports = {
   listWarps,
   getWarpById,
   createWarp,
+  updateWarp,
   assignWarp,
   transferWarp,
   completeWarp,

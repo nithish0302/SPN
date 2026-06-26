@@ -72,6 +72,12 @@ const transferHistorySchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    reason: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 500,
+    },
     transferredAt: {
       type: Date,
       required: true,
@@ -121,6 +127,21 @@ const warpSchema = new mongoose.Schema(
       required: true,
       min: 0.0001,
     },
+    targetTowels: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+    goodProduced: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    defectiveProduced: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     status: {
       type: String,
       enum: enums.warpStatus,
@@ -149,6 +170,17 @@ const warpSchema = new mongoose.Schema(
     completedAt: {
       type: Date,
       default: null,
+    },
+    completionReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: null,
+    },
+    shortageQuantity: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
     completionNotes: {
       type: String,
