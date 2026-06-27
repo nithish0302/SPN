@@ -148,7 +148,7 @@ export default function AssignmentDetail() {
         const workerId = typeof warp.assignedWorkerId === 'object' ? warp.assignedWorkerId._id : warp.assignedWorkerId
         const towelTypeId = typeof warp.towelTypeId === 'object' ? warp.towelTypeId._id : warp.towelTypeId
         const res = await api.get(`/workers/${workerId}`)
-        const rates = res.data.data.rates || []
+        const rates = res.data.data.currentRates || res.data.data.rates || []
         const currentRateObj = rates.find(r => 
           r.towelTypeId?._id?.toString() === towelTypeId?.toString() ||
           r.towelTypeId?.toString() === towelTypeId?.toString() ||
