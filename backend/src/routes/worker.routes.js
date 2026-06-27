@@ -15,78 +15,25 @@ const {
 
 const router = express.Router();
 
-router.get(
-  "/",
-  validate(validateWorkerQuery, "query"),
-  workerController.listWorkers
-);
-
+// ── List / Get ────────────────────────────────────────────────────────
+router.get("/", validate(validateWorkerQuery, "query"), workerController.listWorkers);
 router.get("/:id", workerController.getWorker);
-
-router.post(
-  "/",
-  requireUser,
-  requireAdmin,
-  validate(validateCreateWorker, "body"),
-  workerController.createWorker
-);
-
-router.patch(
-  "/:id",
-  requireUser,
-  requireAdmin,
-  validate(validateUpdateWorker, "body"),
-  workerController.updateWorker
-);
-
-router.patch(
-  "/:id/status",
-  requireUser,
-  requireAdmin,
-  validate(validateStatusToggle, "body"),
-  workerController.setWorkerStatus
-);
-
+router.get("/:id/earnings", workerController.getWorkerEarnings);
 router.get("/:id/machines", workerController.listMachines);
-
-router.post(
-  "/:id/machines",
-  requireUser,
-  requireAdmin,
-  validate(validateCreateMachine, "body"),
-  workerController.createMachine
-);
-
-router.patch(
-  "/:id/machines/:machineId",
-  requireUser,
-  requireAdmin,
-  validate(validateUpdateMachine, "body"),
-  workerController.updateMachine
-);
-
 router.get("/:id/rates", workerController.listWorkerRates);
 
-router.post(
-  "/:id/rates",
-  requireUser,
-  requireAdmin,
-  validate(validateCreateWorkerRate, "body"),
-  workerController.addWorkerRate
-);
+// ── Create ────────────────────────────────────────────────────────────
+router.post("/", requireUser, requireAdmin, validate(validateCreateWorker, "body"), workerController.createWorker);
+router.post("/:id/machines", requireUser, requireAdmin, validate(validateCreateMachine, "body"), workerController.createMachine);
+router.post("/:id/rates", requireUser, requireAdmin, validate(validateCreateWorkerRate, "body"), workerController.addWorkerRate);
 
-router.delete(
-  "/:id",
-  requireUser,
-  requireAdmin,
-  workerController.deleteWorker
-);
+// ── Update ────────────────────────────────────────────────────────────
+router.patch("/:id", requireUser, requireAdmin, validate(validateUpdateWorker, "body"), workerController.updateWorker);
+router.patch("/:id/status", requireUser, requireAdmin, validate(validateStatusToggle, "body"), workerController.setWorkerStatus);
+router.patch("/:id/machines/:machineId", requireUser, requireAdmin, validate(validateUpdateMachine, "body"), workerController.updateMachine);
 
-router.delete(
-  "/:id/machines/:machineId",
-  requireUser,
-  requireAdmin,
-  workerController.deleteMachine
-);
+// ── Delete ────────────────────────────────────────────────────────────
+router.delete("/:id", requireUser, requireAdmin, workerController.deleteWorker);
+router.delete("/:id/machines/:machineId", requireUser, requireAdmin, workerController.deleteMachine);
 
 module.exports = router;

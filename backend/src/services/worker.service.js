@@ -348,6 +348,45 @@ const deleteMachine = async (workerId, machineId) => {
   await Machine.deleteOne({ _id: machineObjId });
 };
 
+const getWorkerEarnings = async (workerId) => {
+  const workerObjectId = toObjectId(workerId, "worker id");
+
+  const worker = await Worker.findById(workerObjectId);
+  if (!worker) throw new AppError("Worker not found", 404);
+
+  // Sum all production earnings for this worker
+  const [earningsAgg, paymentsAgg, entries] = await Promise.all([
+    ProductionEntry.aggregate([
+      { $match: { workerId: workerObjectId, status: "active" } },
+      { $group: { _id: null, total: { $sum: "$totalEarningsAmount" } } },
+    ]),
+    WorkerPayment.aggregate([
+      { $match: { workerId: workerObjectId, status: "active" } },
+      { $group: { _id: null, total: { $sum: "$amount" } } },
+    ]),
+    ProductionEntry.find({ workerId: workerObjectId, status: "active" })
+      .populate("warpId", "colorName towelTypeName beamNumber")
+      .lean(),
+  ]);
+
+  const totalEarned = earningsAgg[0]?.total ?? 0;
+  const totalPaid   = paymentsAgg[0]?.total ?? 0;
+  const balanceDue  = totalEarned - totalPaid;
+
+  // Build per-entry rate details
+  const rateDetails = entries.map((e) => ({
+    entryId:      e._id,
+    date:         e.recordedAt || e.createdAt,
+    towelType:    e.warpId?.towelTypeName || "Unknown",
+    goodQuantity: e.goodQuantity || 0,
+    defQuantity:  e.defectiveQuantity || 0,
+    ratePerTowel: e.rateSnapshot || 0,
+    entryEarned:  e.totalEarningsAmount || 0,
+  }));
+
+  return { totalEarned, totalPaid, balanceDue, rateDetails };
+};
+
 module.exports = {
   listWorkers,
   getWorkerById,
@@ -361,4 +400,5 @@ module.exports = {
   listWorkerRates,
   addWorkerRate,
   deleteWorker,
+  getWorkerEarnings,
 };

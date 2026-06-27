@@ -62,37 +62,53 @@ const Login = () => {
       </button>
 
       {/* Logo */}
-      <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-        <div style={{
-          width: '72px',
-          height: '72px',
-          borderRadius: '20px',
-          background: 'rgba(255,255,255,0.2)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          margin: '0 auto 16px',
-          backdropFilter: 'blur(10px)',
-          border: '1px solid rgba(255,255,255,0.3)',
-        }}>
-          <span style={{ fontSize: '32px' }}>🧵</span>
+      {/* Logo */}
+      <div style={{ marginBottom: '40px' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'center',
+            marginBottom: '5px',
+          }}
+        >
+          <img
+            src="/src/assets/Small_Logo_round.png"
+            alt="SPN TEX"
+            style={{
+              height: '90px',
+              width: '90px',
+              objectFit: 'contain',
+              borderRadius: '4px',
+            }}
+          />
         </div>
-        <h1 style={{
-          fontFamily: "'Poppins', sans-serif",
-          fontWeight: 700,
-          fontSize: '28px',
-          color: '#FFFFFF',
-          margin: '0 0 6px',
-          letterSpacing: '-0.5px',
-        }}>
+
+        <h1
+          style={{
+            fontFamily: "'Poppins', sans-serif",
+            fontWeight: 700,
+            fontSize: '28px',
+            color: '#FFFFFF',
+            margin: '0 0 6px',
+            letterSpacing: '-0.5px',
+            textAlign: 'center',
+          }}
+        >
           SPN TEX
         </h1>
-        <p style={{
-          color: 'rgba(255,255,255,0.75)',
-          fontFamily: lang === 'ta' ? "'Noto Sans Tamil', sans-serif" : "'Inter', sans-serif",
-          fontSize: '14px',
-          margin: 0,
-        }}>
+
+        <p
+          style={{
+            color: 'rgba(255,255,255,0.75)',
+            fontFamily:
+              lang === 'ta'
+                ? "'Noto Sans Tamil', sans-serif"
+                : "'Inter', sans-serif",
+            fontSize: '14px',
+            margin: 0,
+            textAlign: 'center',
+          }}
+        >
           {lang === 'ta' ? 'உற்பத்தி பட்டியல் ERP' : 'Production Tracking ERP'}
         </p>
       </div>

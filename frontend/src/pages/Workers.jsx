@@ -19,7 +19,7 @@ export default function Workers() {
   const [search, setSearch] = useState('')
   const [showAdd, setShowAdd] = useState(false)
   const [towelTypes, setTowelTypes] = useState([])
-  const [form, setForm] = useState({ name: '', phone: '', capableTypeIds: [] })
+  const [form, setForm] = useState({ name: '', phone: '', capableTypeIds: [], initialRate: '' })
   const [saving, setSaving] = useState(false)
 
   const fetchAll = async () => {
@@ -46,6 +46,7 @@ export default function Workers() {
 
   const handleAddWorker = async () => {
     if (!form.name.trim()) return toast.error(t('required'))
+    if (!form.initialRate || Number(form.initialRate) < 0) return toast.error('Valid initial rate is required')
     if (form.capableTypeIds.length === 0) return toast.error('Select at least one towel type')
     setSaving(true)
     try {
@@ -53,10 +54,11 @@ export default function Workers() {
         name: form.name.trim(),
         capableTowelTypeIds: form.capableTypeIds,
         phone: form.phone.trim(),
+        initialPerTowelRate: Number(form.initialRate)
       })
       toast.success('Worker added!')
       setShowAdd(false)
-      setForm({ name: '', phone: '', capableTypeIds: [] })
+      setForm({ name: '', phone: '', capableTypeIds: [], initialRate: '' })
       fetchAll()
     } catch (err) {
       toast.error(err.response?.data?.message || t('error'))
@@ -171,6 +173,18 @@ export default function Workers() {
               placeholder="9876543210"
               value={form.phone}
               onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
+            />
+          </div>
+
+          <div>
+            <label className="form-label">Initial Rate Per Towel (₹) *</label>
+            <input
+              className="form-input"
+              type="number"
+              min="0"
+              placeholder="e.g. 15"
+              value={form.initialRate}
+              onChange={e => setForm(f => ({ ...f, initialRate: e.target.value }))}
             />
           </div>
 
