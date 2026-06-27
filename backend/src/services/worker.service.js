@@ -268,12 +268,24 @@ const addWorkerRate = async (workerId, data, userId) => {
     }).session(session);
 
     if (currentRate) {
-      if (data.effectiveFrom <= currentRate.effectiveFrom) {
+      if (data.effectiveFrom < currentRate.effectiveFrom) {
         throw new AppError(
-          "effectiveFrom must be after the current rate's effectiveFrom",
+          "Cannot set a rate before current rate date",
           400
         );
       }
+      
+      if (data.effectiveFrom.getTime() === currentRate.effectiveFrom.getTime()) {
+        currentRate.perTowelRate = data.perTowelRate;
+        await currentRate.save({ session });
+        await session.commitTransaction();
+        
+        return WorkerRate.findById(currentRate._id).populate({
+          path: "createdBy",
+          select: "name username",
+        });
+      }
+
       currentRate.effectiveTo = data.effectiveFrom;
       await currentRate.save({ session });
     }

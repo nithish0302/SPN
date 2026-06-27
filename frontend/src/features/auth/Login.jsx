@@ -72,7 +72,7 @@ const Login = () => {
           }}
         >
           <img
-            src="/src/assets/Small_Logo_round.png"
+            src="/Small_Logo_round.png"
             alt="SPN TEX"
             style={{
               height: '90px',

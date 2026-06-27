@@ -83,11 +83,6 @@ const recordProduction = async (data, userId) => {
       throw new AppError(`Towel type ${row.towelTypeId} is invalid or inactive`, 400);
     }
 
-    const isCapable = worker.capableTowelTypeIds.some((tt) => tt._id.toString() === towelType._id.toString());
-    if (!isCapable) {
-      throw new AppError(`Worker is not capable of producing towel type: ${towelType.name}`, 400);
-    }
-
     const rate = await resolveWorkerRate(worker._id, data.productionDate, towelType._id);
     const rateSnapshot = {
       perTowelRate: rate.perTowelRate,
@@ -218,11 +213,6 @@ const editProduction = async (id, data, userId) => {
     const towelType = await TowelType.findById(toObjectId(row.towelTypeId, "towelTypeId"));
     if (!towelType || !towelType.isActive) {
       throw new AppError(`Towel type ${row.towelTypeId} is invalid or inactive`, 400);
-    }
-
-    const isCapable = worker.capableTowelTypeIds.some((tt) => tt._id.toString() === towelType._id.toString());
-    if (!isCapable) {
-      throw new AppError(`Worker is not capable of producing towel type: ${towelType.name}`, 400);
     }
 
     const rate = await resolveWorkerRate(worker._id, entry.productionDate, towelType._id);

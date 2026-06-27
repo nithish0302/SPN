@@ -4,7 +4,7 @@ import { Toaster } from 'react-hot-toast'
 import { useAuthStore } from './store/authStore'
 import api from './services/api'
 import { LangProvider } from './context/LangContext'
-import spnLogo from './assets/Small_Logo_round.png'
+
 
 // Auth
 import Login from './features/auth/Login'
@@ -46,7 +46,7 @@ function AppInit({ children }) {
         background: 'linear-gradient(160deg, #1B4332 0%, #40916C 60%, #F8F9FA 100%)',
         gap: '16px',
       }}>
-        <img src={spnLogo} alt="SPN Logo" style={{ width: '90px', height: '90px', borderRadius: '50%', boxShadow: '0 4px 24px rgba(0,0,0,0.25)' }} />
+        <img src="/Small_Logo_round.png" alt="SPN Logo" style={{ width: '90px', height: '90px', borderRadius: '50%', boxShadow: '0 4px 24px rgba(0,0,0,0.25)' }} />
         <div style={{
           fontFamily: "'Poppins', sans-serif",
           fontWeight: 600,

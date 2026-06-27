@@ -44,7 +44,7 @@ export default function TopBar({ title, showBack = false, rightContent, onBack }
           }}
         >
           {/* <img
-            src="/src/assets/SPN_LOGO.jpeg"
+            src="/SPN_LOGO.jpeg"
             alt="SPN TEX"
             style={{ height: '32px', width: '32px', objectFit: 'contain', borderRadius: '4px' }}
           /> */}
