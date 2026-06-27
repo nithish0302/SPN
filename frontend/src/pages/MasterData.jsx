@@ -1,15 +1,17 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Box, Palette, CreditCard, ChevronRight, Plus, Pencil, Trash2 } from 'lucide-react'
+import { Box, Palette, CreditCard, ChevronRight, Plus, Pencil, Trash2, LogOut } from 'lucide-react'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useLang } from '../context/LangContext'
+import { useAuthStore } from '../store/authStore'
 import MainLayout from '../layouts/MainLayout'
 import BottomSheet from '../components/BottomSheet'
 import { SkeletonList } from '../components/SkeletonLoader'
 
 export default function MasterData() {
-  const { t } = useLang()
+  const { t, lang } = useLang()
+  const { user, logout } = useAuthStore()
   const navigate = useNavigate()
   const [beams, setBeams] = useState([])
   const [wrapColors, setWrapColors] = useState([])
@@ -38,6 +40,7 @@ export default function MasterData() {
   const [editingConeColor, setEditingConeColor] = useState(null)
   const [editingWorker, setEditingWorker] = useState(null)
   const [showEditWorkerRate, setShowEditWorkerRate] = useState(false)
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
 
   // ── Forms ────────────────────────────────────────────────────────────
   const [beamForm, setBeamForm] = useState({ beamNumber: '', notes: '' })
@@ -388,6 +391,11 @@ export default function MasterData() {
     </div>
   )
 
+  const handleLogout = () => {
+    logout()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <MainLayout>
       <div className="page-content">
@@ -647,6 +655,37 @@ export default function MasterData() {
             </div>
           )}
         </div>
+
+        {/* ─── LOGOUT SECTION ─── */}
+        <hr style={{ border: 'none', borderTop: '1px solid #E5E7EB', margin: '32px 0 24px' }} />
+        <div style={{ paddingBottom: '24px' }}>
+          <button
+            onClick={() => setShowLogoutConfirm(true)}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              padding: '14px',
+              background: '#FFFFFF',
+              border: '1px solid #EF4444',
+              borderRadius: '12px',
+              color: '#EF4444',
+              fontSize: '15px',
+              fontWeight: 600,
+              cursor: 'pointer'
+            }}
+          >
+            <LogOut size={18} />
+            {lang === 'ta' ? 'வெளியேறு' : 'Logout'}
+          </button>
+          {user?.username && (
+            <p style={{ textAlign: 'center', fontSize: '13px', color: '#6B7280', marginTop: '12px' }}>
+              Logged in as: <span style={{ fontWeight: 600, color: '#374151' }}>{user.username}</span>
+            </p>
+          )}
+        </div>
       </div>
 
       {/* ══════════════════════════════════════════════════════════════════
@@ -882,6 +921,35 @@ export default function MasterData() {
           <div style={{ display: 'flex', gap: '10px' }}>
             <button className="btn-secondary" onClick={() => { setShowEditWorkerRate(false); setEditingWorker(null) }}>{t('cancel')}</button>
             <button className="btn-primary" onClick={handleAddWorkerRate} disabled={saving}>{saving ? t('loading') : t('save')}</button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* Logout Confirmation */}
+      <BottomSheet isOpen={showLogoutConfirm} onClose={() => setShowLogoutConfirm(false)} title="Logout">
+        <div style={{ padding: '8px 0 16px' }}>
+          <p style={{ margin: '0 0 20px', fontSize: '15px', color: '#374151' }}>
+            Are you sure you want to logout?
+          </p>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => setShowLogoutConfirm(false)}>
+              {t('cancel')}
+            </button>
+            <button
+              onClick={handleLogout}
+              style={{
+                flex: 1,
+                background: '#EF4444',
+                color: '#FFFFFF',
+                border: 'none',
+                borderRadius: '8px',
+                fontSize: '14px',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
+              {lang === 'ta' ? 'வெளியேறு' : 'Logout'}
+            </button>
           </div>
         </div>
       </BottomSheet>
