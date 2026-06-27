@@ -62,7 +62,6 @@ const towelStockSchema = new mongoose.Schema(
     stockKey: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
     },
     ...towelTypeRefFields,

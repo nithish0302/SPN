@@ -18,18 +18,13 @@ export default function Workers() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [showAdd, setShowAdd] = useState(false)
-  const [towelTypes, setTowelTypes] = useState([])
-  const [form, setForm] = useState({ name: '', phone: '', capableTypeIds: [], initialRate: '' })
+  const [form, setForm] = useState({ name: '', phone: '' })
   const [saving, setSaving] = useState(false)
 
   const fetchAll = async () => {
     try {
-      const [wRes, tRes] = await Promise.all([
-        api.get('/workers'),
-        api.get('/towel-types'),
-      ])
+      const wRes = await api.get('/workers')
       setWorkers(wRes.data.data)
-      setTowelTypes(tRes.data.data)
     } catch {
       toast.error(t('error'))
     } finally {
@@ -46,19 +41,15 @@ export default function Workers() {
 
   const handleAddWorker = async () => {
     if (!form.name.trim()) return toast.error(t('required'))
-    if (!form.initialRate || Number(form.initialRate) < 0) return toast.error('Valid initial rate is required')
-    if (form.capableTypeIds.length === 0) return toast.error('Select at least one towel type')
     setSaving(true)
     try {
       await api.post('/workers', {
         name: form.name.trim(),
-        capableTowelTypeIds: form.capableTypeIds,
         phone: form.phone.trim(),
-        initialPerTowelRate: Number(form.initialRate)
       })
-      toast.success('Worker added!')
+      toast.success('Worker added. Set their rates in Master Data.')
       setShowAdd(false)
-      setForm({ name: '', phone: '', capableTypeIds: [], initialRate: '' })
+      setForm({ name: '', phone: '' })
       fetchAll()
     } catch (err) {
       toast.error(err.response?.data?.message || t('error'))
@@ -67,14 +58,7 @@ export default function Workers() {
     }
   }
 
-  const toggleType = (id) => {
-    setForm(f => ({
-      ...f,
-      capableTypeIds: f.capableTypeIds.includes(id)
-        ? f.capableTypeIds.filter(x => x !== id)
-        : [...f.capableTypeIds, id],
-    }))
-  }
+
 
   return (
     <MainLayout
@@ -176,34 +160,7 @@ export default function Workers() {
             />
           </div>
 
-          <div>
-            <label className="form-label">Initial Rate Per Towel (₹) *</label>
-            <input
-              className="form-input"
-              type="number"
-              min="0"
-              placeholder="e.g. 15"
-              value={form.initialRate}
-              onChange={e => setForm(f => ({ ...f, initialRate: e.target.value }))}
-            />
-          </div>
 
-          <div>
-            <label className="form-label">{t('towelType')} * (select all capable)</label>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
-              {towelTypes.map(tt => (
-                <label key={tt._id} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={form.capableTypeIds.includes(tt._id)}
-                    onChange={() => toggleType(tt._id)}
-                    style={{ width: '18px', height: '18px', accentColor: '#1B4332' }}
-                  />
-                  <span style={{ fontSize: '14px', color: '#374151', fontWeight: 500 }}>{tt.name}</span>
-                </label>
-              ))}
-            </div>
-          </div>
 
           <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
             <button className="btn-secondary" onClick={() => setShowAdd(false)}>{t('cancel')}</button>

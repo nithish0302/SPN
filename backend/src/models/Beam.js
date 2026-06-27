@@ -5,7 +5,6 @@ const beamSchema = new mongoose.Schema(
     beamNumber: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
       maxlength: 50,
     },

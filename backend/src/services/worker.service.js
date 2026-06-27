@@ -134,18 +134,7 @@ const createWorker = async (data, userId) => {
       { session }
     );
 
-    await WorkerRate.create(
-      [
-        {
-          workerId: worker._id,
-          perTowelRate: data.initialPerTowelRate,
-          effectiveFrom: data.effectiveFrom,
-          effectiveTo: null,
-          createdBy: userId,
-        },
-      ],
-      { session }
-    );
+
 
     await session.commitTransaction();
     return getWorkerById(worker._id);

@@ -85,7 +85,6 @@ const coneStockSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Color",
       required: true,
-      unique: true,
     },
     colorName: {
       type: String,

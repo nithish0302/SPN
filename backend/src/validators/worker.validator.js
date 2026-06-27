@@ -39,20 +39,18 @@ const validateCreateWorker = (body) => {
   if (!name) errors.push("name is required");
   else if (name.length > 150) errors.push("name must be at most 150 characters");
 
-  const capableTowelTypeIds = validateObjectIdArray(
-    body.capableTowelTypeIds,
-    "capableTowelTypeIds",
-    errors
-  );
-
-  if (body.initialPerTowelRate !== undefined) {
-    const rate = Number(body.initialPerTowelRate);
-    if (Number.isNaN(rate) || rate < 0) {
-      errors.push("initialPerTowelRate must be a number >= 0");
-    }
-  } else {
-    errors.push("initialPerTowelRate is required");
+  let capableTowelTypeIds = [];
+  if (body.capableTowelTypeIds !== undefined) {
+    const parsed = validateObjectIdArray(
+      body.capableTowelTypeIds,
+      "capableTowelTypeIds",
+      errors,
+      { required: false }
+    );
+    if (parsed) capableTowelTypeIds = parsed;
   }
+
+
 
   if (body.notes !== undefined) {
     const notes = trimString(body.notes) ?? "";
@@ -75,7 +73,6 @@ const validateCreateWorker = (body) => {
     const value = {
       name,
       capableTowelTypeIds,
-      initialPerTowelRate: Number(body.initialPerTowelRate),
       notes: trimString(body.notes) ?? "",
       phone: trimString(body.phone) ?? "",
       effectiveFrom: body.effectiveFrom

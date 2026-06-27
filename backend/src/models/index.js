@@ -6,15 +6,13 @@ module.exports = {
   Worker: require("./Worker"),
   Machine: require("./Machine"),
   WorkerRate: require("./WorkerRate"),
-  Customer: require("./Customer"),
-  CustomerRate: require("./CustomerRate"),
+
   Warp: require("./Warp"),
   Beam: require("./Beam"),
   ConeStock: require("./ConeStock"),
   ProductionEntry: require("./ProductionEntry"),
   TowelStock: require("./TowelStock"),
   WrapStock: require("./WrapStock"),
-  Invoice: require("./Invoice"),
-  CustomerPayment: require("./CustomerPayment"),
+
   WorkerPayment: require("./WorkerPayment"),
 };
