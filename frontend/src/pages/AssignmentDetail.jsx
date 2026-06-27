@@ -43,6 +43,10 @@ export default function AssignmentDetail() {
   const [editForm, setEditForm] = useState({ targetTowels: '', colorId: '', beamNumber: '', length: '', notes: '' })
   const [editColors, setEditColors] = useState([])
 
+  // Inline rate
+  const [showInlineRateForm, setShowInlineRateForm] = useState(false)
+  const [inlineRateInput, setInlineRateInput] = useState('')
+
   // ─── Fetch warp detail ───────────────────────────────────────
   const fetchWarp = async () => {
     try {
@@ -137,15 +141,43 @@ export default function AssignmentDetail() {
 
   // ─── Record Production ───────────────────────────────────────
   const openRecord = async () => {
+    setShowInlineRateForm(false)
+    setInlineRateInput('')
     if (warp?.assignedWorkerId) {
       try {
         const workerId = typeof warp.assignedWorkerId === 'object' ? warp.assignedWorkerId._id : warp.assignedWorkerId
+        const towelTypeId = typeof warp.towelTypeId === 'object' ? warp.towelTypeId._id : warp.towelTypeId
         const res = await api.get(`/workers/${workerId}`)
         const rates = res.data.data.rates || []
-        setWorkerRate(rates.length > 0 ? rates[0].perTowelRate : 0)
+        const currentRateObj = rates.find(r => (r.towelTypeId?._id || r.towelTypeId) === towelTypeId)
+        setWorkerRate(currentRateObj ? currentRateObj.perTowelRate : 0)
       } catch { setWorkerRate(0) }
     }
     setShowRecord(true)
+  }
+
+  const handleSetRate = async () => {
+    if (!inlineRateInput || Number(inlineRateInput) <= 0) return toast.error('Enter a valid rate')
+    setSaving(true)
+    try {
+      const workerId = typeof warp.assignedWorkerId === 'object' ? warp.assignedWorkerId._id : warp.assignedWorkerId
+      const towelTypeId = typeof warp.towelTypeId === 'object' ? warp.towelTypeId._id : warp.towelTypeId
+      const towelTypeName = warp.towelTypeName || (typeof warp.towelTypeId === 'object' ? warp.towelTypeId.name : 'Unknown')
+
+      await api.post(`/workers/${workerId}/rates`, {
+        perTowelRate: Number(inlineRateInput),
+        towelTypeId,
+        towelTypeName,
+        effectiveFrom: new Date().toISOString().split('T')[0]
+      })
+      toast.success(`Rate updated to ₹${inlineRateInput}/towel`)
+      setWorkerRate(Number(inlineRateInput))
+      setShowInlineRateForm(false)
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally {
+      setSaving(false)
+    }
   }
 
   // Backend expects: machineId, productionDate, rows[{towelTypeId, goodQuantity, defectiveQuantity}]
@@ -502,17 +534,60 @@ export default function AssignmentDetail() {
       <BottomSheet isOpen={showRecord} onClose={() => setShowRecord(false)} title={t('recordProduction')}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {/* Read-only Context Card */}
-          <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '8px', padding: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <p style={{ fontSize: '12px', color: '#166534', margin: '0 0 2px', fontWeight: 600 }}>Current Rate</p>
-              <p style={{ fontSize: '15px', fontWeight: 700, color: '#14532D', margin: 0 }}>₹{workerRate} <span style={{ fontSize: '12px', fontWeight: 500 }}>/ {t('towels').slice(0,-1).toLowerCase()}</span></p>
+          <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '8px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <div>
+                <p style={{ fontSize: '12px', color: '#166534', margin: '0 0 2px', fontWeight: 600 }}>Current Rate</p>
+                {workerRate > 0 ? (
+                  <p style={{ fontSize: '15px', fontWeight: 700, color: '#14532D', margin: 0 }}>
+                    ₹{workerRate} <span style={{ fontSize: '12px', fontWeight: 500 }}>/ {t('towels').slice(0,-1).toLowerCase()}</span>
+                  </p>
+                ) : (
+                  <p style={{ fontSize: '14px', fontWeight: 600, color: '#991B1B', margin: 0, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <AlertCircle size={14} /> ⚠️ Not set
+                  </p>
+                )}
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <p style={{ fontSize: '12px', color: '#166534', margin: '0 0 2px', fontWeight: 600 }}>Est. Earnings</p>
+                <p style={{ fontSize: '15px', fontWeight: 700, color: '#14532D', margin: 0 }}>
+                  ₹{((Number(recordForm.quantity) || 0) * workerRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </p>
+              </div>
             </div>
-            <div style={{ textAlign: 'right' }}>
-              <p style={{ fontSize: '12px', color: '#166534', margin: '0 0 2px', fontWeight: 600 }}>Est. Earnings</p>
-              <p style={{ fontSize: '15px', fontWeight: 700, color: '#14532D', margin: 0 }}>
-                ₹{((Number(recordForm.quantity) || 0) * workerRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </p>
-            </div>
+            
+            {!showInlineRateForm ? (
+              <div style={{ display: 'flex', justifyContent: workerRate > 0 ? 'flex-end' : 'flex-start' }}>
+                <button 
+                  onClick={() => {
+                    setInlineRateInput(workerRate > 0 ? String(workerRate) : '')
+                    setShowInlineRateForm(true)
+                  }}
+                  style={{ background: 'none', border: '1px solid #22C55E', color: '#166534', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  {workerRate > 0 ? 'Change Rate' : `Set ${warp?.towelTypeName || ''} Rate`}
+                </button>
+              </div>
+            ) : (
+              <div style={{ background: '#FFF', padding: '10px', borderRadius: '6px', border: '1px solid #E5E7EB', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <label style={{ fontSize: '12px', fontWeight: 600, color: '#374151' }}>Rate Per Towel (₹) *</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  style={{ padding: '6px 8px', border: '1px solid #D1D5DB', borderRadius: '4px', fontSize: '13px' }}
+                  value={inlineRateInput}
+                  onChange={e => setInlineRateInput(e.target.value)}
+                  placeholder="e.g. 2.50"
+                  autoFocus
+                />
+                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '4px' }}>
+                  <button onClick={() => setShowInlineRateForm(false)} style={{ background: 'none', border: 'none', color: '#6B7280', fontSize: '12px', cursor: 'pointer', fontWeight: 500 }}>Cancel</button>
+                  <button onClick={handleSetRate} disabled={saving} style={{ background: '#16A34A', color: 'white', border: 'none', padding: '4px 10px', borderRadius: '4px', fontSize: '12px', cursor: 'pointer', fontWeight: 600 }}>
+                    {saving ? 'Saving...' : 'Save Rate'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
           <div>
             <label className="form-label">{t('quantity')} (good towels) *</label>

@@ -89,21 +89,26 @@ export default function Assignments() {
   useEffect(() => {
     const params = new URLSearchParams(location.search)
     if (params.get('new') === 'true') {
-      openNew(params.get('workerId'), params.get('machineNumber'))
+      const preWorkerId = params.get('workerId')
+      const preWorkerName = params.get('workerName')
+      const preMachineId = params.get('machineId')
+      const preMachineLabel = params.get('machineLabel')
+      
+      openNew(preWorkerId, preMachineId)
       navigate('/assignments', { replace: true })
     }
   }, [location.search])
 
-  const openNew = (initWorkerId, initMachineNumber) => {
+  const openNew = (initWorkerId, initMachineId) => {
     fetchMasters()
     setWrapStocks([])
     setForm({
-      towelTypeId: '', colorId: '', targetTowels: '', workerId: initWorkerId || '', machineNumber: initMachineNumber || '',
+      towelTypeId: '', colorId: '', targetTowels: '', workerId: initWorkerId || '', machineId: initMachineId || '',
       wrapStockId: '',
     })
 
     if (initWorkerId) {
-      handleWorkerChange(initWorkerId, initMachineNumber)
+      handleWorkerChange(initWorkerId, initMachineId)
     }
 
     setShowNew(true)
@@ -129,21 +134,21 @@ export default function Assignments() {
     }))
   }
 
-  const handleWorkerChange = async (workerId, presetMachine = '') => {
-    setForm(f => ({ ...f, workerId, machineNumber: presetMachine }))
+  const handleWorkerChange = async (workerId, presetMachineId = '') => {
+    setForm(f => ({ ...f, workerId, machineId: presetMachineId }))
     if (!workerId) { setWorkerMachines([]); return }
     try {
       const res = await api.get(`/workers/${workerId}/machines`)
       setWorkerMachines(res.data.data)
-      if (presetMachine) {
-        setForm(f => ({ ...f, machineNumber: presetMachine }))
+      if (presetMachineId) {
+        setForm(f => ({ ...f, machineId: presetMachineId }))
       }
     } catch { setWorkerMachines([]) }
   }
 
   const handleCreate = async () => {
-    const { towelTypeId, colorId, targetTowels, workerId, machineNumber } = form
-    if (!towelTypeId || !colorId || !targetTowels || !workerId || !machineNumber) {
+    const { towelTypeId, colorId, targetTowels, workerId, machineId } = form
+    if (!towelTypeId || !colorId || !targetTowels || !workerId || !machineId) {
       return toast.error(t('required') + ' — all fields are mandatory')
     }
     if (isCotton && !form.wrapStockId) {
@@ -166,7 +171,11 @@ export default function Assignments() {
       }
       const warpRes = await api.post('/warps', warpPayload)
       const warpId = warpRes.data.data._id
-      await api.post(`/warps/${warpId}/assign`, { workerId, machineNumber })
+      
+      const machine = workerMachines.find(m => m._id === machineId)
+      const submitMachineNumber = machine ? machine.machineNumber : machineId
+      
+      await api.post(`/warps/${warpId}/assign`, { workerId, machineNumber: submitMachineNumber })
       toast.success('Assignment created!')
       setShowNew(false)
       fetchWarps()
@@ -414,11 +423,11 @@ export default function Assignments() {
           {form.workerId && (
             <div>
               <label className="form-label">{t('assignMachine')} *</label>
-              <select className="form-select" value={form.machineNumber} onChange={e => setForm(f => ({ ...f, machineNumber: e.target.value }))}>
+              <select className="form-select" value={form.machineId} onChange={e => setForm(f => ({ ...f, machineId: e.target.value }))}>
                 <option value="">{t('selectMachine')}</option>
                 {workerMachines
                   .filter(m => !warps.some(w => w.status === 'active' && w.currentAssignment?.machineNumber === m.machineNumber && w.currentAssignment?.workerId?._id === form.workerId))
-                  .map(m => <option key={m._id} value={m.machineNumber}>{m.machineNumber}</option>)}
+                  .map(m => <option key={m._id} value={m._id}>{m.machineNumber}</option>)}
               </select>
             </div>
           )}
