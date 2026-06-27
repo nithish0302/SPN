@@ -16,11 +16,7 @@ const workerSchema = new mongoose.Schema(
           ref: "TowelType",
         },
       ],
-      required: true,
-      validate: {
-        validator: (ids) => Array.isArray(ids) && ids.length >= 1,
-        message: "at least one capable towel type is required",
-      },
+      default: [],
     },
     isActive: {
       type: Boolean,

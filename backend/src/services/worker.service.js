@@ -114,7 +114,6 @@ const getWorkerById = async (id) => {
 };
 
 const createWorker = async (data, userId) => {
-  await validateTowelTypes(data.capableTowelTypeIds);
 
   const session = await mongoose.startSession();
   session.startTransaction();
@@ -124,8 +123,8 @@ const createWorker = async (data, userId) => {
       [
         {
           name: data.name,
-          capableTowelTypeIds: data.capableTowelTypeIds,
-          notes: data.notes,
+          capableTowelTypeIds: [],
+          notes: "",
           phone: data.phone || "",
           createdBy: userId,
           updatedBy: userId,

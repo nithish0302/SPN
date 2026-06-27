@@ -39,45 +39,19 @@ const validateCreateWorker = (body) => {
   if (!name) errors.push("name is required");
   else if (name.length > 150) errors.push("name must be at most 150 characters");
 
-  let capableTowelTypeIds = [];
-  if (body.capableTowelTypeIds !== undefined) {
-    const parsed = validateObjectIdArray(
-      body.capableTowelTypeIds,
-      "capableTowelTypeIds",
-      errors,
-      { required: false }
-    );
-    if (parsed) capableTowelTypeIds = parsed;
-  }
 
-
-
-  if (body.notes !== undefined) {
-    const notes = trimString(body.notes) ?? "";
-    if (notes.length > 500) errors.push("notes must be at most 500 characters");
-  }
 
   if (body.phone !== undefined) {
     const phone = trimString(body.phone) ?? "";
     if (phone.length > 20) errors.push("phone must be at most 20 characters");
   }
 
-  if (body.effectiveFrom !== undefined) {
-    const effectiveFrom = new Date(body.effectiveFrom);
-    if (Number.isNaN(effectiveFrom.getTime())) {
-      errors.push("effectiveFrom must be a valid date");
-    }
-  }
+
 
   if (!errors.length) {
     const value = {
       name,
-      capableTowelTypeIds,
-      notes: trimString(body.notes) ?? "",
       phone: trimString(body.phone) ?? "",
-      effectiveFrom: body.effectiveFrom
-        ? new Date(body.effectiveFrom)
-        : new Date(),
     };
     return { valid: true, value };
   }
