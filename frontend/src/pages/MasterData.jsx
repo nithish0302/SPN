@@ -15,6 +15,7 @@ export default function MasterData() {
   const [wrapColors, setWrapColors] = useState([])
   const [coneColors, setConeColors] = useState([])
   const [towelTypes, setTowelTypes] = useState([])
+  const [workers, setWorkers] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
@@ -35,6 +36,8 @@ export default function MasterData() {
   const [editingTowelType, setEditingTowelType] = useState(null)
   const [editingWrapColor, setEditingWrapColor] = useState(null)
   const [editingConeColor, setEditingConeColor] = useState(null)
+  const [editingWorker, setEditingWorker] = useState(null)
+  const [showEditWorkerRate, setShowEditWorkerRate] = useState(false)
 
   // ── Forms ────────────────────────────────────────────────────────────
   const [beamForm, setBeamForm] = useState({ beamNumber: '', notes: '' })
@@ -47,20 +50,23 @@ export default function MasterData() {
   const [editTowelTypeForm, setEditTowelTypeForm] = useState({ name: '', requiresWarpNumber: false })
   const [editWrapColorForm, setEditWrapColorForm] = useState({ name: '', colorSubType: 'both' })
   const [editConeColorForm, setEditConeColorForm] = useState({ name: '' })
+  const [workerRateForm, setWorkerRateForm] = useState({})
 
   const fetchAll = async () => {
     try {
       setLoading(true)
-      const [bRes, wcRes, ccRes, ttRes] = await Promise.all([
+      const [bRes, wcRes, ccRes, ttRes, wRes] = await Promise.all([
         api.get('/beams'),
         api.get('/colors?colorType=warp'),
         api.get('/colors?colorType=cone'),
         api.get('/towel-types'),
+        api.get('/workers?isActive=true'),
       ])
       setBeams(bRes.data.data)
       setWrapColors(wcRes.data.data)
       setConeColors(ccRes.data.data)
       setTowelTypes(ttRes.data.data)
+      setWorkers(wRes.data.data)
     } catch {
       toast.error(t('error'))
     } finally {
@@ -221,6 +227,53 @@ export default function MasterData() {
     } finally { setSaving(false) }
   }
 
+  const openEditWorkerRate = (worker) => {
+    setEditingWorker(worker)
+    const initialRates = {}
+    if (worker.currentRates) {
+      worker.currentRates.forEach(r => {
+        if (r.towelTypeId) initialRates[r.towelTypeId] = r.perTowelRate
+      })
+    }
+    setWorkerRateForm(initialRates)
+    setShowEditWorkerRate(true)
+  }
+
+  const handleAddWorkerRate = async () => {
+    const activeTypes = towelTypes.filter(tt => tt.isActive);
+    let updatedAny = false;
+    
+    setSaving(true)
+    try {
+      const promises = activeTypes.map(tt => {
+        const rate = workerRateForm[tt._id];
+        if (rate !== undefined && rate !== '') {
+          updatedAny = true;
+          return api.post(`/workers/${editingWorker._id}/rates`, {
+            towelTypeId: tt._id,
+            perTowelRate: Number(rate),
+            effectiveFrom: new Date().toISOString().split('T')[0],
+          });
+        }
+        return Promise.resolve();
+      });
+
+      if (!updatedAny) {
+        toast.error('Please enter at least one rate');
+        setSaving(false);
+        return;
+      }
+
+      await Promise.all(promises);
+      toast.success('Rates updated!')
+      setShowEditWorkerRate(false)
+      setEditingWorker(null)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally { setSaving(false) }
+  }
+
   // ── DELETE handlers ──────────────────────────────────────────────────
   const handleDeleteTowelType = async (tt) => {
     const ok = window.confirm(`Delete "${tt.name}" permanently? This cannot be undone.`)
@@ -356,6 +409,45 @@ export default function MasterData() {
             <span style={{ flex: 1, fontWeight: 500, fontSize: '15px', color: '#1A1A1A' }}>{t('workerPayments')}</span>
             <ChevronRight size={16} color="#9CA3AF" />
           </div>
+        </div>
+
+        {/* ─── WORKER RATES ─── */}
+        <div style={{ marginBottom: '24px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+            <p className="section-title">Worker Rates ({workers.length})</p>
+          </div>
+          {loading ? <SkeletonList count={2} /> : (
+            <div style={{ display: 'grid', gap: '8px' }}>
+              {workers.map(worker => (
+                <div key={worker._id} className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ flex: 1 }}>
+                    <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: '15px', color: '#1A1A1A', margin: '0 0 4px' }}>
+                      {worker.name}
+                    </p>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      {towelTypes.filter(tt => tt.isActive).map(tt => {
+                        const rate = worker.currentRates?.find(r => r.towelTypeId === tt._id);
+                        return (
+                          <span key={tt._id} style={{ fontSize: '12px', color: rate ? '#166534' : '#6B7280', background: rate ? '#DCFCE7' : '#F3F4F6', padding: '2px 6px', borderRadius: '4px', fontWeight: 500 }}>
+                            {tt.name}: {rate ? `₹${rate.perTowelRate}` : 'Not set'}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => openEditWorkerRate(worker)}
+                    style={{ background: '#F3F4F6', border: 'none', borderRadius: '8px', padding: '6px 12px', fontSize: '12px', fontWeight: 600, color: '#4B5563', cursor: 'pointer' }}
+                  >
+                    Update Rate
+                  </button>
+                </div>
+              ))}
+              {workers.length === 0 && (
+                <p style={{ fontSize: '13px', color: '#9CA3AF', textAlign: 'center', padding: '16px' }}>No active workers</p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* ─── TOWEL TYPES ─── */}
@@ -767,6 +859,29 @@ export default function MasterData() {
           <div style={{ display: 'flex', gap: '10px' }}>
             <button className="btn-secondary" onClick={() => { setShowEditConeColor(false); setEditingConeColor(null) }}>{t('cancel')}</button>
             <button className="btn-primary" onClick={handleEditConeColor} disabled={saving}>{saving ? t('loading') : t('save')}</button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* Edit Worker Rate */}
+      <BottomSheet isOpen={showEditWorkerRate} onClose={() => { setShowEditWorkerRate(false); setEditingWorker(null) }} title={`Update Rate: ${editingWorker?.name}`}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {towelTypes.filter(tt => tt.isActive).map(tt => (
+            <div key={tt._id}>
+              <label className="form-label">{tt.name} Rate (₹)</label>
+              <input
+                className="form-input"
+                type="number"
+                step="0.01"
+                value={workerRateForm[tt._id] || ''}
+                onChange={e => setWorkerRateForm(f => ({ ...f, [tt._id]: e.target.value }))}
+                placeholder="e.g. 2.50"
+              />
+            </div>
+          ))}
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => { setShowEditWorkerRate(false); setEditingWorker(null) }}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleAddWorkerRate} disabled={saving}>{saving ? t('loading') : t('save')}</button>
           </div>
         </div>
       </BottomSheet>

@@ -20,6 +20,15 @@ const workerRateSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    towelTypeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "TowelType",
+      default: null,
+    },
+    towelTypeName: {
+      type: String,
+      default: null,
+    },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -32,9 +41,9 @@ const workerRateSchema = new mongoose.Schema(
   }
 );
 
-workerRateSchema.index({ workerId: 1, effectiveFrom: -1 });
+workerRateSchema.index({ workerId: 1, towelTypeId: 1, effectiveFrom: -1 });
 workerRateSchema.index(
-  { workerId: 1, effectiveTo: 1 },
+  { workerId: 1, towelTypeId: 1, effectiveTo: 1 },
   { sparse: true }
 );
 

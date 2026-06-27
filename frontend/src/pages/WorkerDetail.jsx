@@ -39,7 +39,7 @@ export default function WorkerDetail() {
 
   const [editName, setEditName] = useState('')
   const [machineLabel, setMachineLabel] = useState('')
-  const [rateForm, setRateForm] = useState({ perTowelRate: '', effectiveFrom: new Date().toISOString().split('T')[0] })
+  const [rateForm, setRateForm] = useState({}) // { [towelTypeId]: 'rate' }
   const [paymentForm, setPaymentForm] = useState({ amount: '', paymentDate: new Date().toISOString().split('T')[0], notes: '' })
   const [saving, setSaving] = useState(false)
 
@@ -123,14 +123,32 @@ export default function WorkerDetail() {
   }
 
   const handleAddRate = async () => {
-    if (!rateForm.perTowelRate) return toast.error(t('required'))
+    const activeTypes = towelTypes.filter(tt => tt.isActive);
+    let updatedAny = false;
+    
     setSaving(true)
     try {
-      await api.post(`/workers/${id}/rates`, {
-        perTowelRate: Number(rateForm.perTowelRate),
-        effectiveFrom: rateForm.effectiveFrom,
-      })
-      toast.success('Rate saved!')
+      const promises = activeTypes.map(tt => {
+        const rate = rateForm[tt._id];
+        if (rate !== undefined && rate !== '') {
+          updatedAny = true;
+          return api.post(`/workers/${id}/rates`, {
+            towelTypeId: tt._id,
+            perTowelRate: Number(rate),
+            effectiveFrom: new Date().toISOString().split('T')[0],
+          });
+        }
+        return Promise.resolve();
+      });
+
+      if (!updatedAny) {
+        toast.error('Please enter at least one rate');
+        setSaving(false);
+        return;
+      }
+
+      await Promise.all(promises);
+      toast.success('Rates updated!')
       setShowAddRate(false)
       fetchAll()
     } catch (err) {
@@ -337,10 +355,10 @@ export default function WorkerDetail() {
                       ) : (
                         <button
                           className="btn-secondary"
-                          style={{ marginTop: '4px', padding: '8px', fontSize: '13px' }}
-                          onClick={(e) => { e.stopPropagation(); navigate('/assignments') }}
+                          style={{ marginTop: '4px', padding: '8px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', justifyContent: 'center', width: '100%', background: '#F3F4F6', color: '#4B5563', border: '1px dashed #D1D5DB' }}
+                          onClick={(e) => { e.stopPropagation(); navigate(`/assignments?new=true&workerId=${worker._id}&workerName=${encodeURIComponent(worker.name)}&machineNumber=${encodeURIComponent(machine.machineNumber || machine.label)}`) }}
                         >
-                          {t('newAssignment')}
+                          <Plus size={14} /> Assign Work
                         </button>
                       )}
                     </div>
@@ -360,36 +378,45 @@ export default function WorkerDetail() {
             {/* ─── EARNINGS TAB ─── */}
             {activeTab === 'earnings' && (
               <div>
-                {/* Rates */}
-                <div className="card" style={{ marginBottom: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                    <p className="section-title" style={{ margin: 0 }}>{t('workerRates')}</p>
-                    <button
-                      style={{ background: 'none', border: 'none', color: '#40916C', fontSize: '13px', cursor: 'pointer', fontWeight: 500 }}
-                      onClick={() => setShowAddRate(true)}
+                {/* Current Rate Card */}
+                <div className="card" style={{ marginBottom: '16px', background: '#DCFCE7', border: '1px solid #22C55E' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div style={{ flex: 1 }}>
+                      <p style={{ fontSize: '12px', color: '#166534', margin: '0 0 8px', fontWeight: 700, letterSpacing: '0.05em' }}>CURRENT RATES</p>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '8px' }}>
+                        {towelTypes.filter(tt => tt.isActive).map(tt => {
+                          const rate = worker?.currentRates?.find(r => r.towelTypeId === tt._id);
+                          return (
+                            <div key={tt._id} style={{ background: 'rgba(255,255,255,0.6)', padding: '6px 10px', borderRadius: '8px' }}>
+                              <p style={{ fontSize: '12px', color: '#166534', margin: '0 0 2px', fontWeight: 600 }}>{tt.name}</p>
+                              <p style={{ fontSize: '15px', fontWeight: 700, color: '#14532D', margin: 0 }}>
+                                {rate ? `₹${rate.perTowelRate}` : 'Not set'}
+                              </p>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                    <button 
+                      onClick={() => {
+                        const initialRates = {}
+                        if (worker?.currentRates) {
+                          worker.currentRates.forEach(r => {
+                            if (r.towelTypeId) initialRates[r.towelTypeId] = r.perTowelRate
+                          })
+                        }
+                        setRateForm(initialRates)
+                        setShowAddRate(true)
+                      }}
+                      style={{ background: '#16A34A', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', fontSize: '13px', marginLeft: '12px', flexShrink: 0 }}
                     >
-                      + {t('edit')}
+                      Update
                     </button>
                   </div>
-                  {rates.length === 0 ? (
-                    <p style={{ fontSize: '13px', color: '#9CA3AF' }}>No rates set yet</p>
-                  ) : (
-                    rates.slice(0, 5).map(rate => (
-                      <div key={rate._id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #F3F4F6' }}>
-                        <span style={{ fontSize: '14px', color: '#374151' }}>
-                          From {new Date(rate.effectiveFrom).toLocaleDateString()}
-                          {!rate.effectiveTo && <span style={{ fontSize: '11px', background: '#DCFCE7', color: '#15803D', borderRadius: '8px', padding: '1px 6px', marginLeft: '6px' }}>Current</span>}
-                        </span>
-                        <span style={{ fontSize: '14px', fontWeight: 600, color: '#1B4332' }}>
-                          ₹{rate.perTowelRate}/{t('towels').slice(0, -1)}
-                        </span>
-                      </div>
-                    ))
-                  )}
                 </div>
 
                 {/* Totals */}
-                <div className="card">
+                <div className="card" style={{ marginBottom: '16px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid #F3F4F6' }}>
                     <span style={{ fontSize: '14px', color: '#6B7280' }}>{t('totalEarned')}</span>
                     <span style={{ fontSize: '14px', fontWeight: 600, color: '#1A1A1A' }}>₹{(worker?.totalEarnings || 0).toLocaleString()}</span>
@@ -403,6 +430,28 @@ export default function WorkerDetail() {
                     <span style={{ fontSize: '15px', fontWeight: 700, color: '#C05621' }}>₹{(worker?.pendingBalance || 0).toLocaleString()}</span>
                   </div>
                 </div>
+
+                {/* Rate History */}
+                {rates.length > 0 && (
+                  <div className="card" style={{ marginBottom: '12px' }}>
+                    <p className="section-title" style={{ margin: '0 0 12px 0' }}>Rate History</p>
+                    {rates.map(rate => (
+                      <div key={rate._id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #F3F4F6' }}>
+                        <div>
+                          <span style={{ fontSize: '14px', fontWeight: 500, color: '#1A1A1A', display: 'block' }}>
+                            {rate.towelTypeName || 'All'}
+                          </span>
+                          <span style={{ fontSize: '12px', color: '#6B7280' }}>
+                            From {new Date(rate.effectiveFrom).toLocaleDateString()}
+                          </span>
+                        </div>
+                        <span style={{ fontSize: '14px', fontWeight: 500, color: '#4B5563' }}>
+                          ₹{rate.perTowelRate}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -475,14 +524,20 @@ export default function WorkerDetail() {
       {/* Add Rate Sheet */}
       <BottomSheet isOpen={showAddRate} onClose={() => setShowAddRate(false)} title={t('workerRates')}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div>
-            <label className="form-label">{t('ratePerTowel')} (₹) *</label>
-            <input className="form-input" type="number" step="0.01" value={rateForm.perTowelRate} onChange={e => setRateForm(f => ({ ...f, perTowelRate: e.target.value }))} placeholder="2.50" />
-          </div>
-          <div>
-            <label className="form-label">Effective From *</label>
-            <input className="form-input" type="date" value={rateForm.effectiveFrom} onChange={e => setRateForm(f => ({ ...f, effectiveFrom: e.target.value }))} />
-          </div>
+          {towelTypes.filter(tt => tt.isActive).map(tt => (
+            <div key={tt._id}>
+              <label className="form-label">{tt.name} Rate (₹)</label>
+              <input
+                className="form-input"
+                type="number"
+                step="0.01"
+                value={rateForm[tt._id] || ''}
+                onChange={e => setRateForm(f => ({ ...f, [tt._id]: e.target.value }))}
+                placeholder="e.g. 2.50"
+              />
+            </div>
+          ))}
+
           <div style={{ display: 'flex', gap: '10px' }}>
             <button className="btn-secondary" onClick={() => setShowAddRate(false)}>{t('cancel')}</button>
             <button className="btn-primary" onClick={handleAddRate} disabled={saving}>{saving ? t('loading') : t('save')}</button>

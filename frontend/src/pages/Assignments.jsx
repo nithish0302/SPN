@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { Plus, ClipboardList, ChevronRight, Search } from 'lucide-react'
 import api from '../services/api'
 import toast from 'react-hot-toast'
@@ -13,6 +13,7 @@ import { SkeletonList } from '../components/SkeletonLoader'
 export default function Assignments() {
   const { t } = useLang()
   const navigate = useNavigate()
+  const location = useLocation()
   const [warps, setWarps] = useState([])
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState('active')
@@ -22,14 +23,14 @@ export default function Assignments() {
   // Create assignment form
   const [towelTypes, setTowelTypes] = useState([])
   const [colors, setColors] = useState([])
+  const [allWrapSummaries, setAllWrapSummaries] = useState([])
   const [workers, setWorkers] = useState([])
   const [workerMachines, setWorkerMachines] = useState([])
   const [beams, setBeams] = useState([])
   const [wrapStocks, setWrapStocks] = useState([])   // available wrap stocks for selected type+color
   const [loadingWraps, setLoadingWraps] = useState(false)
   const [form, setForm] = useState({
-    towelTypeId: '', colorId: '', beamNumber: '', warpNumber: '',
-    length: '', targetTowels: '', workerId: '', machineNumber: '',
+    towelTypeId: '', colorId: '', targetTowels: '', workerId: '', machineNumber: '',
     wrapStockId: '',
   })
   const [saving, setSaving] = useState(false)
@@ -51,16 +52,18 @@ export default function Assignments() {
 
   const fetchMasters = async () => {
     try {
-      const [ttRes, cRes, wRes, bRes] = await Promise.all([
+      const [ttRes, cRes, wRes, bRes, wsRes] = await Promise.all([
         api.get('/towel-types'),
         api.get('/colors?colorType=warp'),
         api.get('/workers?isActive=true'),
         api.get('/beams/available'),
+        api.get('/wrap-stocks/summary'),
       ])
       setTowelTypes(ttRes.data.data)
       setColors(cRes.data.data)
       setWorkers(wRes.data.data)
       setBeams(bRes.data.data)
+      setAllWrapSummaries(wsRes.data.data || [])
     } catch { /* silent */ }
   }
 
@@ -83,45 +86,58 @@ export default function Assignments() {
 
   useEffect(() => { fetchWarps() }, [statusFilter])
 
-  const openNew = () => {
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    if (params.get('new') === 'true') {
+      openNew(params.get('workerId'), params.get('machineNumber'))
+      navigate('/assignments', { replace: true })
+    }
+  }, [location.search])
+
+  const openNew = (initWorkerId, initMachineNumber) => {
     fetchMasters()
     setWrapStocks([])
     setForm({
-      towelTypeId: '', colorId: '', beamNumber: '', warpNumber: '',
-      length: '', targetTowels: '', workerId: '', machineNumber: '',
+      towelTypeId: '', colorId: '', targetTowels: '', workerId: initWorkerId || '', machineNumber: initMachineNumber || '',
       wrapStockId: '',
     })
+
+    if (initWorkerId) {
+      handleWorkerChange(initWorkerId, initMachineNumber)
+    }
+
     setShowNew(true)
   }
 
   // When towel type changes, reset color/wrap fields and clear wraps
   const handleTowelTypeChange = (ttId) => {
-    setForm(f => ({ ...f, towelTypeId: ttId, colorId: '', beamNumber: '', warpNumber: '', length: '', wrapStockId: '' }))
+    setForm(f => ({ ...f, towelTypeId: ttId, colorId: '', wrapStockId: '' }))
     setWrapStocks([])
   }
 
   // When color changes, fetch wraps for that type+color combo
   const handleColorChange = (colorId) => {
-    setForm(f => ({ ...f, colorId, wrapStockId: '', length: '' }))
+    setForm(f => ({ ...f, colorId, wrapStockId: '' }))
     fetchAvailableWraps(form.towelTypeId, colorId)
   }
 
   // When wrap is selected, auto-fill meter/length
   const handleWrapSelect = (wrapStockId) => {
-    const selected = wrapStocks.find(w => w._id.toString() === wrapStockId)
     setForm(f => ({
       ...f,
       wrapStockId,
-      length: selected ? String(selected.meter) : f.length,
     }))
   }
 
-  const handleWorkerChange = async (workerId) => {
-    setForm(f => ({ ...f, workerId, machineNumber: '' }))
+  const handleWorkerChange = async (workerId, presetMachine = '') => {
+    setForm(f => ({ ...f, workerId, machineNumber: presetMachine }))
     if (!workerId) { setWorkerMachines([]); return }
     try {
       const res = await api.get(`/workers/${workerId}/machines`)
       setWorkerMachines(res.data.data)
+      if (presetMachine) {
+        setForm(f => ({ ...f, machineNumber: presetMachine }))
+      }
     } catch { setWorkerMachines([]) }
   }
 
@@ -130,22 +146,22 @@ export default function Assignments() {
     if (!towelTypeId || !colorId || !targetTowels || !workerId || !machineNumber) {
       return toast.error(t('required') + ' — all fields are mandatory')
     }
-    if (isCotton && (!form.beamNumber || !form.warpNumber || !form.length)) {
-      return toast.error('Beam number, warp number and meter are required for Cotton')
+    if (isCotton && !form.wrapStockId) {
+      return toast.error('Please select a wrap from stock')
     }
+
     // Require wrap selection if available wraps exist for this type+color
-    if (wrapStocks.length > 0 && !form.wrapStockId) {
+    if (!isCotton && wrapStocks.length > 0 && !form.wrapStockId) {
       return toast.error('Please select a wrap from stock, or add a new wrap to inventory first')
     }
+
     setSaving(true)
     try {
       const warpPayload = {
         towelTypeId,
         colorId,
         weight: 1,
-        length: isCotton ? Number(form.length) : (form.length ? Number(form.length) : 1),
         targetTowels: Number(targetTowels),
-        ...(isCotton && { beamNumber: form.beamNumber, warpNumber: form.warpNumber }),
         ...(form.wrapStockId && { wrapStockId: form.wrapStockId }),
       }
       const warpRes = await api.post('/warps', warpPayload)
@@ -262,9 +278,13 @@ export default function Assignments() {
                       <span style={{ fontSize: '13px', color: '#6B7280' }}>· {warp.colorName}</span>
                     </div>
                     {warp.currentAssignment?.workerId && (
+                      <p style={{ fontSize: '13px', fontWeight: 500, color: '#4B5563', margin: '0 0 2px' }}>
+                        {warp.currentAssignment.workerId.name} → Machine {warp.currentAssignment.machineNumber}
+                      </p>
+                    )}
+                    {warp.beamNumber && (
                       <p style={{ fontSize: '12px', color: '#6B7280', margin: '0 0 2px' }}>
-                        {warp.currentAssignment.workerId.name} · {warp.currentAssignment.machineNumber}
-                        {warp.beamNumber && ` · ${warp.beamNumber}`}
+                        Beam: {warp.beamNumber}
                       </p>
                     )}
                   </div>
@@ -308,14 +328,35 @@ export default function Assignments() {
           {/* Color */}
           <div>
             <label className="form-label">{t('color')} *</label>
-            <select
-              className="form-select"
-              value={form.colorId}
-              onChange={e => handleColorChange(e.target.value)}
-            >
-              <option value="">Select color</option>
-              {colors.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
-            </select>
+            {!form.towelTypeId ? (
+              <select className="form-select" disabled>
+                <option>Select towel type first</option>
+              </select>
+            ) : (() => {
+              const summary = allWrapSummaries.find(s => s.towelTypeId === form.towelTypeId || s.towelTypeId?._id === form.towelTypeId)
+              const availableColors = summary?.colors?.filter(c => c.totalAvailable > 0) || []
+
+              if (availableColors.length === 0) {
+                return (
+                  <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '8px', padding: '10px 12px', fontSize: '12px', color: '#991B1B' }}>
+                    ⚠️ No wrap stock available for this towel type. Add wraps in Inventory → Wrap Stock first.
+                  </div>
+                )
+              }
+
+              return (
+                <select
+                  className="form-select"
+                  value={form.colorId}
+                  onChange={e => handleColorChange(e.target.value)}
+                >
+                  <option value="">Select color</option>
+                  {availableColors.map(c => (
+                    <option key={c.colorId} value={c.colorId}>{c.colorName} ({c.totalAvailable} wraps available)</option>
+                  ))}
+                </select>
+              )
+            })()}
           </div>
 
           {/* Wrap Stock selection — shown when type+color both selected */}
@@ -355,37 +396,7 @@ export default function Assignments() {
             </div>
           )}
 
-          {/* Cotton-only fields */}
-          {isCotton && (
-            <>
-              <div>
-                <label className="form-label">{t('beamNumber')} *</label>
-                <select className="form-select" value={form.beamNumber} onChange={e => setForm(f => ({ ...f, beamNumber: e.target.value }))}>
-                  <option value="">Select beam</option>
-                  {beams.map(b => <option key={b._id} value={b.beamNumber}>{b.beamNumber}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="form-label">Warp Number *</label>
-                <input className="form-input" value={form.warpNumber} onChange={e => setForm(f => ({ ...f, warpNumber: e.target.value }))} placeholder="WP-001" />
-              </div>
-              <div>
-                <label className="form-label">{t('meter')} *</label>
-                <input
-                  className="form-input"
-                  type="number"
-                  value={form.length}
-                  onChange={e => setForm(f => ({ ...f, length: e.target.value }))}
-                  placeholder="1200"
-                />
-                {form.wrapStockId && (
-                  <p style={{ fontSize: '11px', color: '#6B7280', marginTop: '3px' }}>
-                    Auto-filled from selected wrap. You can edit this value.
-                  </p>
-                )}
-              </div>
-            </>
-          )}
+
 
           <div>
             <label className="form-label">{t('targetTowels')} *</label>
@@ -405,7 +416,9 @@ export default function Assignments() {
               <label className="form-label">{t('assignMachine')} *</label>
               <select className="form-select" value={form.machineNumber} onChange={e => setForm(f => ({ ...f, machineNumber: e.target.value }))}>
                 <option value="">{t('selectMachine')}</option>
-                {workerMachines.map(m => <option key={m._id} value={m.machineNumber}>{m.machineNumber}</option>)}
+                {workerMachines
+                  .filter(m => !warps.some(w => w.status === 'active' && w.currentAssignment?.machineNumber === m.machineNumber && w.currentAssignment?.workerId?._id === form.workerId))
+                  .map(m => <option key={m._id} value={m.machineNumber}>{m.machineNumber}</option>)}
               </select>
             </div>
           )}

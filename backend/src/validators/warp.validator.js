@@ -33,8 +33,8 @@ const validateCreateWarp = (body) => {
   const errors = [];
   const towelTypeId = validateObjectIdField(body.towelTypeId, "towelTypeId", errors);
   const colorId = validateObjectIdField(body.colorId, "colorId", errors);
-  const weight = validatePositiveNumber(body.weight, "weight", errors);
-  const length = validatePositiveNumber(body.length, "length", errors);
+  const weight = validatePositiveNumber(body.weight, "weight", errors, { required: false });
+  const length = validatePositiveNumber(body.length, "length", errors, { required: false });
   const targetTowels = validatePositiveNumber(body.targetTowels, "targetTowels", errors);
 
   const value = {};

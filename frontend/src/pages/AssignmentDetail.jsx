@@ -20,6 +20,7 @@ export default function AssignmentDetail() {
 
   // Sheet states
   const [showRecord, setShowRecord] = useState(false)
+  const [workerRate, setWorkerRate] = useState(0)
   const [showTransfer, setShowTransfer] = useState(false)
   const [showComplete, setShowComplete] = useState(false)
   const [workers, setWorkers] = useState([])
@@ -135,6 +136,18 @@ export default function AssignmentDetail() {
   }
 
   // ─── Record Production ───────────────────────────────────────
+  const openRecord = async () => {
+    if (warp?.assignedWorkerId) {
+      try {
+        const workerId = typeof warp.assignedWorkerId === 'object' ? warp.assignedWorkerId._id : warp.assignedWorkerId
+        const res = await api.get(`/workers/${workerId}`)
+        const rates = res.data.data.rates || []
+        setWorkerRate(rates.length > 0 ? rates[0].perTowelRate : 0)
+      } catch { setWorkerRate(0) }
+    }
+    setShowRecord(true)
+  }
+
   // Backend expects: machineId, productionDate, rows[{towelTypeId, goodQuantity, defectiveQuantity}]
   const handleRecord = async () => {
     const qty = Number(recordForm.quantity)
@@ -305,7 +318,7 @@ export default function AssignmentDetail() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
                 {isAssigned ? (
                   <>
-                    <button className="btn-primary" onClick={() => setShowRecord(true)}>
+                    <button className="btn-primary" onClick={openRecord}>
                       <Plus size={16} /> {t('recordProduction')}
                     </button>
                     <div style={{ display: 'flex', gap: '10px' }}>
@@ -488,6 +501,19 @@ export default function AssignmentDetail() {
       {/* ─── Record Production Sheet ─────────────────────────────── */}
       <BottomSheet isOpen={showRecord} onClose={() => setShowRecord(false)} title={t('recordProduction')}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {/* Read-only Context Card */}
+          <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '8px', padding: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <p style={{ fontSize: '12px', color: '#166534', margin: '0 0 2px', fontWeight: 600 }}>Current Rate</p>
+              <p style={{ fontSize: '15px', fontWeight: 700, color: '#14532D', margin: 0 }}>₹{workerRate} <span style={{ fontSize: '12px', fontWeight: 500 }}>/ {t('towels').slice(0,-1).toLowerCase()}</span></p>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <p style={{ fontSize: '12px', color: '#166534', margin: '0 0 2px', fontWeight: 600 }}>Est. Earnings</p>
+              <p style={{ fontSize: '15px', fontWeight: 700, color: '#14532D', margin: 0 }}>
+                ₹{((Number(recordForm.quantity) || 0) * workerRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
+            </div>
+          </div>
           <div>
             <label className="form-label">{t('quantity')} (good towels) *</label>
             <input

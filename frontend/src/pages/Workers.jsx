@@ -43,16 +43,22 @@ export default function Workers() {
     if (!form.name.trim()) return toast.error(t('required'))
     setSaving(true)
     try {
-      await api.post('/workers', {
+      const res = await api.post('/workers', {
         name: form.name.trim(),
         phone: form.phone.trim(),
       })
+      
       toast.success('Worker added. Set their rates in Master Data.')
+
       setShowAdd(false)
       setForm({ name: '', phone: '' })
       fetchAll()
     } catch (err) {
-      toast.error(err.response?.data?.message || t('error'))
+      if (err.response?.status === 401) {
+        toast.error('Session expired. Please login again.')
+      } else {
+        toast.error(err.response?.data?.message || t('error'))
+      }
     } finally {
       setSaving(false)
     }

@@ -74,15 +74,6 @@ const resolveWorkerMachine = async (workerId, machineNumber) => {
   return { worker, machine };
 };
 
-const assertWorkerSupportsTowelType = (worker, towelTypeId) => {
-  const supported = worker.capableTowelTypeIds.some(
-    (id) => id.toString() === towelTypeId.toString()
-  );
-
-  if (!supported) {
-    throw new AppError("Worker is not capable of handling this towel type", 400);
-  }
-};
 
 const assertMachineAvailable = async (machineId, excludeWarpId = null) => {
   const query = {
@@ -164,13 +155,22 @@ const createWarp = async (data, userId) => {
     resolveWarpColor(data.colorId),
   ]);
 
+  let wrapStock = null;
+  if (data.wrapStockId) {
+    wrapStock = await WrapStock.findById(toObjectId(data.wrapStockId, "wrapStockId"));
+    if (!wrapStock) throw new AppError("Wrap stock not found", 404);
+    if (wrapStock.status !== "available") {
+      throw new AppError("Selected wrap is not available", 400);
+    }
+  }
+
   const payload = {
     towelTypeId: towelType._id,
     towelTypeName: towelType.name,
     colorId: color._id,
     colorName: color.name,
-    weight: data.weight,
-    length: data.length,
+    weight: data.weight || (wrapStock ? wrapStock.weight : null),
+    length: data.length || (wrapStock ? wrapStock.meter : null),
     targetTowels: data.targetTowels,
     notes: data.notes ?? "",
     status: "active",
@@ -178,41 +178,30 @@ const createWarp = async (data, userId) => {
     updatedBy: userId,
   };
 
+  if (wrapStock) {
+    payload.beamNumber = wrapStock.beamNumber || null;
+    payload.warpNumber = wrapStock.beamNumber || null;
+  } else {
+    payload.beamNumber = null;
+    payload.warpNumber = null;
+  }
+
   const requiresWarpNumber = resolveRequiresWarpNumber(towelType);
 
   if (requiresWarpNumber) {
-    const warpNumber = trimMachineNumber(data.warpNumber);
-    const beamNumber = trimMachineNumber(data.beamNumber);
-
-    if (!warpNumber) {
-      throw new AppError("warpNumber is required for cotton towel type", 400);
+    if (!data.wrapStockId) {
+      throw new AppError("Wrap stock is required for this towel type", 400);
     }
-    if (!beamNumber) {
-      throw new AppError("beamNumber is required for cotton towel type", 400);
-    }
-
-    payload.warpNumber = warpNumber;
-    payload.beamNumber = beamNumber;
-  } else {
-    if (data.warpNumber) {
-      throw new AppError("warpNumber must not be set for this towel type", 400);
-    }
-    payload.warpNumber = null;
-    payload.beamNumber = data.beamNumber
-      ? trimMachineNumber(data.beamNumber)
-      : null;
+  }
+  
+  if (!payload.length) {
+    throw new AppError("length is required", 400);
   }
 
   try {
     const warp = await Warp.create(payload);
 
-    // Link wrapStock if provided
-    if (data.wrapStockId) {
-      const wrapStock = await WrapStock.findById(toObjectId(data.wrapStockId, "wrapStockId"));
-      if (!wrapStock) throw new AppError("Wrap stock not found", 404);
-      if (wrapStock.status !== "available") {
-        throw new AppError("Selected wrap is not available", 400);
-      }
+    if (wrapStock) {
       wrapStock.status = "in-use";
       wrapStock.assignedWarpId = warp._id;
       wrapStock.updatedBy = userId;
@@ -243,7 +232,6 @@ const assignWarp = async (id, data, userId) => {
     data.workerId,
     data.machineNumber
   );
-  assertWorkerSupportsTowelType(worker, warp.towelTypeId);
   await assertMachineAvailable(machine._id);
 
   const assignedAt = new Date();
@@ -279,7 +267,6 @@ const transferWarp = async (id, data, userId) => {
     data.toWorkerId,
     data.toMachineNumber
   );
-  assertWorkerSupportsTowelType(toWorker, warp.towelTypeId);
   await assertMachineAvailable(toMachine._id, warp._id);
 
   const transferredAt = new Date();

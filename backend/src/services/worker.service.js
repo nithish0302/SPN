@@ -50,8 +50,8 @@ const getPendingBalance = async (workerId) => {
   return totalEarnings - totalPaid;
 };
 
-const getCurrentRate = async (workerId) => {
-  return WorkerRate.findOne({
+const getCurrentRates = async (workerId) => {
+  return WorkerRate.find({
     workerId,
     effectiveTo: null,
   })
@@ -60,15 +60,15 @@ const getCurrentRate = async (workerId) => {
 };
 
 const enrichWorker = async (worker, { includeMachines = false } = {}) => {
-  const [pendingBalance, currentRate, machineCount] = await Promise.all([
+  const [pendingBalance, currentRates, machineCount] = await Promise.all([
     getPendingBalance(worker._id),
-    getCurrentRate(worker._id),
+    getCurrentRates(worker._id),
     Machine.countDocuments({ workerId: worker._id }),
   ]);
 
   const result = worker.toObject();
   result.pendingBalance = pendingBalance;
-  result.currentRate = currentRate;
+  result.currentRates = currentRates;
   result.machineCount = machineCount;
 
   if (includeMachines) {
@@ -248,12 +248,22 @@ const addWorkerRate = async (workerId, data, userId) => {
   const worker = await Worker.findById(workerObjectId);
   if (!worker) throw new AppError("Worker not found", 404);
 
+  let towelTypeName = null;
+  let towelTypeObjId = null;
+  if (data.towelTypeId) {
+    towelTypeObjId = toObjectId(data.towelTypeId, "towel type id");
+    const tt = await TowelType.findById(towelTypeObjId);
+    if (!tt) throw new AppError("Towel Type not found", 404);
+    towelTypeName = tt.name;
+  }
+
   const session = await mongoose.startSession();
   session.startTransaction();
 
   try {
     const currentRate = await WorkerRate.findOne({
       workerId: workerObjectId,
+      towelTypeId: towelTypeObjId,
       effectiveTo: null,
     }).session(session);
 
@@ -272,6 +282,8 @@ const addWorkerRate = async (workerId, data, userId) => {
       [
         {
           workerId: workerObjectId,
+          towelTypeId: towelTypeObjId,
+          towelTypeName,
           perTowelRate: data.perTowelRate,
           effectiveFrom: data.effectiveFrom,
           effectiveTo: null,

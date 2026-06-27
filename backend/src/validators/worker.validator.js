@@ -184,6 +184,8 @@ const validateCreateWorkerRate = (body) => {
   if (Number.isNaN(perTowelRate) || perTowelRate < 0) {
     errors.push("perTowelRate must be a number >= 0");
   }
+  
+  const value = { perTowelRate };
 
   if (!body.effectiveFrom) {
     errors.push("effectiveFrom is required");
@@ -191,15 +193,20 @@ const validateCreateWorkerRate = (body) => {
     const effectiveFrom = new Date(body.effectiveFrom);
     if (Number.isNaN(effectiveFrom.getTime())) {
       errors.push("effectiveFrom must be a valid date");
-    } else if (!errors.length) {
-      return {
-        valid: true,
-        value: { perTowelRate, effectiveFrom },
-      };
+    } else {
+      value.effectiveFrom = effectiveFrom;
     }
   }
 
-  return { valid: false, errors };
+  if (body.towelTypeId !== undefined) {
+    if (!isValidObjectId(body.towelTypeId)) {
+      errors.push("towelTypeId must be a valid id");
+    } else {
+      value.towelTypeId = new mongoose.Types.ObjectId(body.towelTypeId);
+    }
+  }
+
+  return errors.length ? { valid: false, errors } : { valid: true, value };
 };
 
 const validateStatusToggle = (body) => {

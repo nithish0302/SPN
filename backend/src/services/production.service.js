@@ -13,9 +13,10 @@ const { toObjectId } = require("../utils/mongooseHelpers");
 
 const populateAudit = { path: "createdBy updatedBy", select: "name username" };
 
-const resolveWorkerRate = async (workerId, productionDate) => {
+const resolveWorkerRate = async (workerId, productionDate, towelTypeId) => {
   const rate = await WorkerRate.findOne({
     workerId: toObjectId(workerId, "worker id"),
+    towelTypeId: toObjectId(towelTypeId, "towel type id"),
     effectiveFrom: { $lte: productionDate },
     $or: [{ effectiveTo: null }, { effectiveTo: { $gt: productionDate } }],
   });
@@ -72,14 +73,6 @@ const recordProduction = async (data, userId) => {
   const inheritedColorId = activeWarp.colorId._id;
   const inheritedColorName = activeWarp.colorId.name;
 
-  const rate = await resolveWorkerRate(worker._id, data.productionDate);
-
-  const rateSnapshot = {
-    perTowelRate: rate.perTowelRate,
-    workerRateId: rate._id,
-    effectiveFrom: rate.effectiveFrom,
-  };
-
   const processedRows = [];
   let totalQuantity = 0;
   let totalEarningsAmount = 0;
@@ -94,6 +87,13 @@ const recordProduction = async (data, userId) => {
     if (!isCapable) {
       throw new AppError(`Worker is not capable of producing towel type: ${towelType.name}`, 400);
     }
+
+    const rate = await resolveWorkerRate(worker._id, data.productionDate, towelType._id);
+    const rateSnapshot = {
+      perTowelRate: rate.perTowelRate,
+      workerRateId: rate._id,
+      effectiveFrom: rate.effectiveFrom,
+    };
 
     const earningsAmount = row.goodQuantity * rateSnapshot.perTowelRate;
 
@@ -207,7 +207,6 @@ const editProduction = async (id, data, userId) => {
 
   const entryColorId = entry.rows[0].colorId;
   const entryColorName = entry.rows[0].colorName;
-  const rateSnapshot = entry.rows[0].rateSnapshot; 
 
   const worker = await Worker.findById(entry.workerId).populate("capableTowelTypeIds");
 
@@ -225,6 +224,13 @@ const editProduction = async (id, data, userId) => {
     if (!isCapable) {
       throw new AppError(`Worker is not capable of producing towel type: ${towelType.name}`, 400);
     }
+
+    const rate = await resolveWorkerRate(worker._id, entry.productionDate, towelType._id);
+    const rateSnapshot = {
+      perTowelRate: rate.perTowelRate,
+      workerRateId: rate._id,
+      effectiveFrom: rate.effectiveFrom,
+    };
 
     const earningsAmount = row.goodQuantity * rateSnapshot.perTowelRate;
 
