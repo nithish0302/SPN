@@ -83,9 +83,12 @@ const setTowelTypeStatus = async (id, isActive, userId) => {
 const deleteTowelType = async (id) => {
   const towelType = await getTowelTypeById(id);
 
-  const warpCount = await Warp.countDocuments({ towelTypeId: towelType._id });
+  const warpCount = await Warp.countDocuments({ 
+    towelTypeId: towelType._id,
+    status: 'active'
+  });
   if (warpCount > 0) {
-    throw new AppError("Cannot delete towel type that has assignments.", 400);
+    throw new AppError("Cannot delete towel type with active assignments. Complete all assignments first.", 400);
   }
 
   await TowelType.deleteOne({ _id: towelType._id });

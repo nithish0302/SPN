@@ -46,21 +46,19 @@ export default function WorkerDetail() {
   const fetchAll = async () => {
     try {
       setLoading(true)
-      const [wRes, mRes, warpsRes, ratesRes, payRes, ttRes] = await Promise.all([
+      const [wRes, mRes, warpsRes, ratesRes, payRes] = await Promise.all([
         api.get(`/workers/${id}`),
         api.get(`/workers/${id}/machines`),
         api.get(`/warps?workerId=${id}&status=active`),
         api.get(`/workers/${id}/rates`),
         api.get(`/worker-payments?workerId=${id}`),
-        api.get('/towel-types'),
       ])
       setWorker(wRes.data.data)
-      setMachines(mRes.data.data)
-      setActiveWarps(warpsRes.data.data)
-      setRates(ratesRes.data.data)
+      setMachines(mRes.data.data || [])
+      setActiveWarps(warpsRes.data.data || [])
+      setRates(ratesRes.data.data || [])
       const payData = payRes.data.data
       setPayments(Array.isArray(payData) ? payData : (payData?.payments || []))
-      setTowelTypes(ttRes.data.data)
     } catch {
       toast.error(t('error'))
     } finally {
@@ -68,7 +66,21 @@ export default function WorkerDetail() {
     }
   }
 
-  useEffect(() => { fetchAll() }, [id])
+  // Fetch towel types separately so it never blocks the main worker data from loading
+  const fetchTowelTypes = async () => {
+    try {
+      const res = await api.get('/towel-types')
+      const types = res.data.data
+      setTowelTypes(Array.isArray(types) ? types : [])
+    } catch {
+      console.error('Failed to fetch towel types')
+    }
+  }
+
+  useEffect(() => { 
+    fetchAll()
+    fetchTowelTypes()
+  }, [id])
 
   const getWarpForMachine = (machineId) =>
     activeWarps.find(w => w.assignedMachineId?._id === machineId || w.assignedMachineId === machineId)
@@ -123,31 +135,25 @@ export default function WorkerDetail() {
   }
 
   const handleAddRate = async () => {
-    const activeTypes = towelTypes.filter(tt => tt.isActive);
-    let updatedAny = false;
-    
+    let updatedAny = false
     setSaving(true)
     try {
-      const promises = activeTypes.map(tt => {
-        const rate = rateForm[tt._id];
-        if (rate !== undefined && rate !== '') {
-          updatedAny = true;
-          return api.post(`/workers/${id}/rates`, {
-            towelTypeId: tt._id,
-            perTowelRate: Number(rate),
-            effectiveFrom: new Date().toISOString().split('T')[0],
-          });
-        }
-        return Promise.resolve();
-      });
-
-      if (!updatedAny) {
-        toast.error('Please enter at least one rate');
-        setSaving(false);
-        return;
+      for (const [towelTypeId, rate] of Object.entries(rateForm)) {
+        if (!rate) continue
+        updatedAny = true
+        const towelType = towelTypes.find(t => t._id.toString() === towelTypeId)
+        await api.post(`/workers/${id}/rates`, {
+          perTowelRate: Number(rate),
+          towelTypeId,
+          towelTypeName: towelType?.name,
+          effectiveFrom: new Date().toISOString().split('T')[0]
+        })
       }
-
-      await Promise.all(promises);
+      if (!updatedAny) {
+        toast.error('Please enter at least one rate')
+        setSaving(false)
+        return
+      }
       toast.success('Rates updated!')
       setShowAddRate(false)
       fetchAll()
@@ -398,15 +404,24 @@ export default function WorkerDetail() {
                       </div>
                     </div>
                     <button 
-                      onClick={() => {
-                        const initialRates = {}
-                        if (worker?.currentRates) {
-                          worker.currentRates.forEach(r => {
-                            if (r.towelTypeId) initialRates[r.towelTypeId] = r.perTowelRate
+                      onClick={async () => {
+                        console.log('towelTypes:', towelTypes)
+                        console.log('active:', towelTypes.filter(t => t.isActive))
+                        
+                        try {
+                          const res = await api.get(`/workers/${id}/rates`)
+                          const fetchedRates = res.data.data || []
+                          const initialForm = {}
+                          fetchedRates.forEach(r => {
+                            if (r.towelTypeId) {
+                              initialForm[r.towelTypeId._id || r.towelTypeId] = r.perTowelRate
+                            }
                           })
+                          setRateForm(initialForm)
+                          setShowAddRate(true)
+                        } catch (err) {
+                          toast.error('Failed to load rates')
                         }
-                        setRateForm(initialRates)
-                        setShowAddRate(true)
                       }}
                       style={{ background: '#16A34A', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', fontSize: '13px', marginLeft: '12px', flexShrink: 0 }}
                     >
@@ -538,9 +553,44 @@ export default function WorkerDetail() {
             </div>
           ))}
 
+          {towelTypes.filter(tt => tt.isActive).length === 0 && (
+            <div style={{ 
+              padding: '16px', 
+              background: '#FEF3C7', 
+              borderRadius: '8px',
+              textAlign: 'center'
+            }}>
+              <p style={{ color: '#92400E', margin: 0 }}>
+                No active towel types found.
+              </p>
+              <p style={{ color: '#92400E', fontSize: '13px' }}>
+                Add towel types in Master Data first.
+              </p>
+              <button 
+                onClick={() => {
+                  setShowAddRate(false)
+                  navigate('/more')
+                }}
+                style={{ 
+                  marginTop: '8px',
+                  background: '#1B4332',
+                  color: 'white',
+                  border: 'none',
+                  padding: '8px 16px',
+                  borderRadius: '8px',
+                  cursor: 'pointer'
+                }}
+              >
+                Go to Master Data
+              </button>
+            </div>
+          )}
+
           <div style={{ display: 'flex', gap: '10px' }}>
             <button className="btn-secondary" onClick={() => setShowAddRate(false)}>{t('cancel')}</button>
-            <button className="btn-primary" onClick={handleAddRate} disabled={saving}>{saving ? t('loading') : t('save')}</button>
+            <button className="btn-primary" onClick={handleAddRate} disabled={saving || towelTypes.filter(tt => tt.isActive).length === 0}>
+              {saving ? t('loading') : t('save')}
+            </button>
           </div>
         </div>
       </BottomSheet>

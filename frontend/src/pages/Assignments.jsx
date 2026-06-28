@@ -31,12 +31,21 @@ export default function Assignments() {
   const [loadingWraps, setLoadingWraps] = useState(false)
   const [form, setForm] = useState({
     towelTypeId: '', colorId: '', targetTowels: '', workerId: '', machineNumber: '',
-    wrapStockId: '',
+    wrapStockId: '', length: '',
   })
   const [saving, setSaving] = useState(false)
 
   const selectedTT = towelTypes.find(tt => tt._id === form.towelTypeId)
   const isCotton = selectedTT?.requiresWarpNumber === true
+
+  const calcTargetTowels = (meter, typeName) => {
+    if (!meter || !typeName) return ''
+    const m = Number(meter)
+    const n = typeName.toLowerCase()
+    if (n === 'cotton') return Math.floor(m / 1.74)
+    if (n === 'catlook' || n === 'cotlook') return Math.floor(m / 1.60)
+    return ''
+  }
 
   const fetchWarps = async () => {
     try {
@@ -104,7 +113,7 @@ export default function Assignments() {
     setWrapStocks([])
     setForm({
       towelTypeId: '', colorId: '', targetTowels: '', workerId: initWorkerId || '', machineId: initMachineId || '',
-      wrapStockId: '',
+      wrapStockId: '', length: '',
     })
 
     if (initWorkerId) {
@@ -128,9 +137,14 @@ export default function Assignments() {
 
   // When wrap is selected, auto-fill meter/length
   const handleWrapSelect = (wrapStockId) => {
+    const wrap = wrapStocks.find(w => w._id === wrapStockId)
+    const meterVal = wrap ? wrap.meter : ''
+    const suggested = calcTargetTowels(meterVal, selectedTT?.name)
     setForm(f => ({
       ...f,
       wrapStockId,
+      length: meterVal,
+      targetTowels: suggested || f.targetTowels,
     }))
   }
 
@@ -167,6 +181,7 @@ export default function Assignments() {
         colorId,
         weight: 1,
         targetTowels: Number(targetTowels),
+        ...(form.length && { length: Number(form.length) }),
         ...(form.wrapStockId && { wrapStockId: form.wrapStockId }),
       }
       const warpRes = await api.post('/warps', warpPayload)
@@ -316,23 +331,51 @@ export default function Assignments() {
 
       {/* New Assignment Sheet */}
       <BottomSheet isOpen={showNew} onClose={() => setShowNew(false)} title={t('newAssignment')}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {(() => {
+          const activeTowelTypes = towelTypes.filter(t => t.isActive)
+          
+          if (activeTowelTypes.length === 0) {
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '10px', padding: '16px' }}>
+                  <p style={{ fontWeight: 600, fontSize: '14px', color: '#991B1B', margin: '0 0 8px' }}>⚠️ No Towel Types Found</p>
+                  <p style={{ fontSize: '13px', color: '#7F1D1D', margin: '0 0 16px' }}>
+                    Add towel types in Master Data before creating assignments.
+                  </p>
+                  <button 
+                    className="btn-primary" 
+                    style={{ background: '#16A34A', width: '100%' }}
+                    onClick={() => { setShowNew(false); navigate('/more') }}
+                  >
+                    Go to Master Data
+                  </button>
+                </div>
+                <div style={{ display: 'flex', gap: '10px', paddingTop: '4px' }}>
+                  <button className="btn-secondary" onClick={() => setShowNew(false)}>{t('cancel')}</button>
+                  <button className="btn-primary" disabled={true}>{t('save')}</button>
+                </div>
+              </div>
+            )
+          }
 
-          {/* Towel Type toggle */}
-          <div>
-            <label className="form-label">{t('towelType')} *</label>
-            <div className="toggle-group">
-              {towelTypes.map(tt => (
-                <button
-                  key={tt._id}
-                  className={`toggle-btn ${form.towelTypeId === tt._id ? 'active' : ''}`}
-                  onClick={() => handleTowelTypeChange(tt._id)}
-                >
-                  {tt.name}
-                </button>
-              ))}
-            </div>
-          </div>
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+
+              {/* Towel Type toggle */}
+              <div>
+                <label className="form-label">{t('towelType')} *</label>
+                <div className="toggle-group">
+                  {activeTowelTypes.map(tt => (
+                    <button
+                      key={tt._id}
+                      className={`toggle-btn ${form.towelTypeId === tt._id ? 'active' : ''}`}
+                      onClick={() => handleTowelTypeChange(tt._id)}
+                    >
+                      {tt.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
           {/* Color */}
           <div>
@@ -407,9 +450,35 @@ export default function Assignments() {
 
 
 
+          {!isCotton && (
+            <div>
+              <label className="form-label">Meter (Length) *</label>
+              <input 
+                className="form-input" 
+                type="number" 
+                value={form.length} 
+                onChange={e => {
+                  const val = e.target.value
+                  const suggested = calcTargetTowels(val, selectedTT?.name)
+                  setForm(f => ({
+                    ...f,
+                    length: val,
+                    targetTowels: suggested || f.targetTowels
+                  }))
+                }} 
+                placeholder="1200" 
+              />
+            </div>
+          )}
+
           <div>
             <label className="form-label">{t('targetTowels')} *</label>
             <input className="form-input" type="number" value={form.targetTowels} onChange={e => setForm(f => ({ ...f, targetTowels: e.target.value }))} placeholder="5000" />
+            {form.length && selectedTT?.name && (
+              <p style={{ fontSize: '11px', color: '#9CA3AF', margin: '4px 0 0' }}>
+                Auto-calculated from {form.length}m
+              </p>
+            )}
           </div>
 
           <div>
@@ -439,6 +508,8 @@ export default function Assignments() {
             </button>
           </div>
         </div>
+        )
+        })()}
       </BottomSheet>
     </MainLayout>
   )
