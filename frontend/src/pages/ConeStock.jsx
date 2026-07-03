@@ -7,6 +7,7 @@ import MainLayout from '../layouts/MainLayout'
 import BottomSheet from '../components/BottomSheet'
 import EmptyState from '../components/EmptyState'
 import { SkeletonList } from '../components/SkeletonLoader'
+import { formatWeight } from '../utils/format'
 
 export default function ConeStock() {
   const { t } = useLang()
@@ -19,11 +20,10 @@ export default function ConeStock() {
   const [selectedColor, setSelectedColor] = useState(null)
   const [coneColors, setConeColors] = useState([])
   // Issue form: backend expects workerId + netWeight
-  const [issueForm, setIssueForm] = useState({ workerId: '', netWeight: '', override: false, overrideReason: '' })
-  // Receive form: backend expects grossWeight + cardboardWeight
-  const [receiveForm, setReceiveForm] = useState({ grossWeight: '', cardboardWeight: '' })
+  const [issueForm, setIssueForm] = useState({ workerId: '', totalWeight: '', numCones: '', cardboardType: 'small', netWeight: 0, override: false, overrideReason: '' })
+  const [receiveForm, setReceiveForm] = useState({ netWeight: '' })
   // Add new cone stock form
-  const [addNewForm, setAddNewForm] = useState({ colorId: '', grossWeight: '', cardboardWeight: '' })
+  const [addNewForm, setAddNewForm] = useState({ colorId: '', netWeight: '' })
   const [saving, setSaving] = useState(false)
   const [expandedId, setExpandedId] = useState(null)
 
@@ -47,20 +47,35 @@ export default function ConeStock() {
     fetchWorkers()
   }, [])
 
+  useEffect(() => {
+    const calcNet = (totalStr, numStr, type) => {
+      const total = Number(totalStr)
+      const num = Number(numStr)
+      if (isNaN(total) || isNaN(num)) return 0
+      const cardboardKg = type === 'small' ? 0.030 : 0.050
+      return Math.max(0, total - (cardboardKg * num))
+    }
+    
+    setIssueForm(f => ({
+      ...f,
+      netWeight: calcNet(f.totalWeight, f.numCones, f.cardboardType)
+    }))
+  }, [issueForm.totalWeight, issueForm.numCones, issueForm.cardboardType])
+
   const openIssue = (stock) => {
     setSelectedColor(stock)
-    setIssueForm({ workerId: '', netWeight: '', override: false, overrideReason: '' })
+    setIssueForm({ workerId: '', totalWeight: '', numCones: '', cardboardType: 'small', netWeight: 0, override: false, overrideReason: '' })
     setShowIssue(true)
   }
 
   const openReceive = (stock) => {
     setSelectedColor(stock)
-    setReceiveForm({ grossWeight: '', cardboardWeight: '' })
+    setReceiveForm({ netWeight: '' })
     setShowReceive(true)
   }
 
   const openAddNew = async () => {
-    setAddNewForm({ colorId: '', grossWeight: '', cardboardWeight: '' })
+    setAddNewForm({ colorId: '', netWeight: '' })
     try {
       const res = await api.get('/colors?colorType=cone')
       setConeColors(res.data.data || [])
@@ -107,16 +122,11 @@ export default function ConeStock() {
     }
   }
 
-  // Receive: POST /cone-stocks/:colorId/receipt  { grossWeight, cardboardWeight }
   const handleReceive = async () => {
-    if (!receiveForm.grossWeight || Number(receiveForm.grossWeight) <= 0) {
-      return toast.error('Enter gross weight (kg)')
+    if (!receiveForm.netWeight || Number(receiveForm.netWeight) <= 0) {
+      return toast.error('Enter net weight (kg)')
     }
-    const grossWeight = Number(receiveForm.grossWeight)
-    const cardboardWeight = Number(receiveForm.cardboardWeight || 0)
-    if (cardboardWeight >= grossWeight) {
-      return toast.error('Cardboard weight must be less than gross weight')
-    }
+    const netWeight = Number(receiveForm.netWeight)
     setSaving(true)
     try {
       const colorId = typeof selectedColor.colorId === 'object'
@@ -124,8 +134,7 @@ export default function ConeStock() {
         : selectedColor.colorId
 
       await api.post(`/cone-stocks/${colorId}/receipt`, {
-        grossWeight,
-        cardboardWeight,
+        netWeight,
       })
       toast.success('Cones received! Stock updated.')
       setShowReceive(false)
@@ -140,23 +149,18 @@ export default function ConeStock() {
   // Add new stock for a color with no existing record
   const handleAddNew = async () => {
     if (!addNewForm.colorId) return toast.error('Please select a color')
-    if (!addNewForm.grossWeight || Number(addNewForm.grossWeight) <= 0) {
-      return toast.error('Enter gross weight (kg)')
+    if (!addNewForm.netWeight || Number(addNewForm.netWeight) <= 0) {
+      return toast.error('Enter net weight (kg)')
     }
-    const grossWeight = Number(addNewForm.grossWeight)
-    const cardboardWeight = Number(addNewForm.cardboardWeight || 0)
-    if (cardboardWeight >= grossWeight) {
-      return toast.error('Cardboard weight must be less than gross weight')
-    }
+    const netWeight = Number(addNewForm.netWeight)
     setSaving(true)
     try {
       await api.post(`/cone-stocks/${addNewForm.colorId}/receipt`, {
-        grossWeight,
-        cardboardWeight,
+        netWeight,
       })
       toast.success('Cone stock added!')
       setShowAddNew(false)
-      setAddNewForm({ colorId: '', grossWeight: '', cardboardWeight: '' })
+      setAddNewForm({ colorId: '', netWeight: '' })
       fetchStocks()
     } catch (err) {
       toast.error(err.response?.data?.message || t('error'))
@@ -164,8 +168,6 @@ export default function ConeStock() {
       setSaving(false)
     }
   }
-
-  const addNewNet = Math.max(0, Number(addNewForm.grossWeight || 0) - Number(addNewForm.cardboardWeight || 0))
 
   const lowStocks = stocks.filter(s => s.netWeightOnHand < LOW_STOCK)
   const normalStocks = stocks.filter(s => s.netWeightOnHand >= LOW_STOCK)
@@ -234,31 +236,18 @@ export default function ConeStock() {
           </div>
 
           <div>
-            <label className="form-label">{t('grossWeight')} (kg) *</label>
+            <label className="form-label">Net Weight (KG) *</label>
             <input
               className="form-input"
               type="number"
               step="0.1"
               min="0.1"
-              value={addNewForm.grossWeight}
-              onChange={e => setAddNewForm(f => ({ ...f, grossWeight: e.target.value }))}
+              value={addNewForm.netWeight}
+              onChange={e => setAddNewForm(f => ({ ...f, netWeight: e.target.value }))}
               placeholder="25.0"
             />
-          </div>
-
-          <div>
-            <label className="form-label">{t('cardboardWeight')} (kg)</label>
-            <input
-              className="form-input"
-              type="number"
-              step="0.1"
-              min="0"
-              value={addNewForm.cardboardWeight}
-              onChange={e => setAddNewForm(f => ({ ...f, cardboardWeight: e.target.value }))}
-              placeholder="1.5"
-            />
             <p style={{ fontSize: '11px', color: '#6B7280', margin: '4px 0 0' }}>
-              Net weight added: <strong>{addNewNet.toFixed(2)} kg</strong>
+              Enter actual cone thread weight (weighed without cardboard)
             </p>
           </div>
 
@@ -283,7 +272,7 @@ export default function ConeStock() {
             <div style={{ background: '#F1F3F0', borderRadius: '10px', padding: '10px 14px' }}>
               <p style={{ fontSize: '12px', color: '#6B7280', margin: '0 0 2px' }}>Current Stock</p>
               <p style={{ fontWeight: 700, fontSize: '20px', color: '#1B4332', margin: 0 }}>
-                {selectedColor.netWeightOnHand?.toFixed(2)} kg
+                {formatWeight(selectedColor.netWeightOnHand)}
               </p>
             </div>
           )}
@@ -303,18 +292,48 @@ export default function ConeStock() {
           </div>
 
           <div>
-            <label className="form-label">Net Weight (kg) *</label>
+            <label className="form-label">Total Weight (KG) *</label>
             <input
               className="form-input"
               type="number"
               step="0.1"
               min="0.1"
-              value={issueForm.netWeight}
-              onChange={e => setIssueForm(f => ({ ...f, netWeight: e.target.value }))}
-              placeholder="15.5"
+              value={issueForm.totalWeight}
+              onChange={e => setIssueForm(f => ({ ...f, totalWeight: e.target.value }))}
             />
-            <p style={{ fontSize: '11px', color: '#9CA3AF', margin: '4px 0 0' }}>
-              Net weight = Gross weight − Cardboard weight (enter final net)
+          </div>
+          <div>
+            <label className="form-label">Number of Cones *</label>
+            <input
+              className="form-input"
+              type="number"
+              min="1"
+              value={issueForm.numCones}
+              onChange={e => setIssueForm(f => ({ ...f, numCones: e.target.value }))}
+            />
+          </div>
+          <div>
+            <label className="form-label">Cardboard Type *</label>
+            <div className="toggle-group" style={{ display: 'flex', gap: '8px' }}>
+              <button 
+                className={`toggle-btn ${issueForm.cardboardType === 'small' ? 'active' : ''}`} 
+                onClick={() => setIssueForm(f => ({ ...f, cardboardType: 'small' }))}
+                style={{ flex: 1, padding: '8px', border: '1px solid #E5E7EB', borderRadius: '6px', background: issueForm.cardboardType === 'small' ? '#E0F2FE' : 'white' }}
+              >
+                Small 30g
+              </button>
+              <button 
+                className={`toggle-btn ${issueForm.cardboardType === 'large' ? 'active' : ''}`} 
+                onClick={() => setIssueForm(f => ({ ...f, cardboardType: 'large' }))}
+                style={{ flex: 1, padding: '8px', border: '1px solid #E5E7EB', borderRadius: '6px', background: issueForm.cardboardType === 'large' ? '#E0F2FE' : 'white' }}
+              >
+                Large 50g
+              </button>
+            </div>
+          </div>
+          <div>
+            <p style={{ fontSize: '14px', margin: 0, color: '#16A34A', fontWeight: 600 }}>
+              Net Weight: {formatWeight(issueForm.netWeight)}
             </p>
           </div>
 
@@ -351,30 +370,18 @@ export default function ConeStock() {
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
-            <label className="form-label">{t('grossWeight')} (kg) *</label>
+            <label className="form-label">Net Weight (KG) *</label>
             <input
               className="form-input"
               type="number"
               step="0.1"
               min="0.1"
-              value={receiveForm.grossWeight}
-              onChange={e => setReceiveForm(f => ({ ...f, grossWeight: e.target.value }))}
+              value={receiveForm.netWeight}
+              onChange={e => setReceiveForm(f => ({ ...f, netWeight: e.target.value }))}
               placeholder="25.0"
             />
-          </div>
-          <div>
-            <label className="form-label">{t('cardboardWeight')} (kg)</label>
-            <input
-              className="form-input"
-              type="number"
-              step="0.1"
-              min="0"
-              value={receiveForm.cardboardWeight}
-              onChange={e => setReceiveForm(f => ({ ...f, cardboardWeight: e.target.value }))}
-              placeholder="1.5"
-            />
             <p style={{ fontSize: '11px', color: '#6B7280', margin: '4px 0 0' }}>
-              Net added = {Math.max(0, Number(receiveForm.grossWeight || 0) - Number(receiveForm.cardboardWeight || 0)).toFixed(2)} kg
+              Enter actual cone thread weight (weighed without cardboard)
             </p>
           </div>
           <div style={{ display: 'flex', gap: '10px' }}>
@@ -409,19 +416,18 @@ export default function ConeStock() {
               color: isLow ? '#C05621' : '#1B4332',
               margin: 0,
             }}>
-              {stock.netWeightOnHand.toFixed(2)}
+              {formatWeight(stock.netWeightOnHand)}
             </p>
-            <p style={{ fontSize: '11px', color: '#9CA3AF', margin: 0 }}>{t('kg')}</p>
           </div>
         </div>
 
         {/* Stock detail row */}
         <div style={{ display: 'flex', gap: '16px', marginTop: '8px', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '11px', color: '#6B7280' }}>
-            Total received: {stock.totalNetReceived?.toFixed(2)} kg
+            Total received: {formatWeight(stock.totalNetReceived)}
           </span>
           <span style={{ fontSize: '11px', color: '#6B7280' }}>
-            Total issued: {stock.totalNetIssued?.toFixed(2)} kg
+            Total issued: {formatWeight(stock.totalNetIssued)}
           </span>
         </div>
 
@@ -478,7 +484,7 @@ export default function ConeStock() {
                       {m.type === 'receipt' ? '↑ Received' : '↓ Issued'}
                     </span>
                     <span style={{ color: '#374151', fontWeight: 600 }}>
-                      {(m.netWeight ?? m.grossWeight)?.toFixed(2)} kg
+                      {formatWeight(m.netWeight ?? m.grossWeight)}
                     </span>
                     <span style={{ color: '#9CA3AF' }}>
                       {new Date(m.movementAt).toLocaleDateString()}

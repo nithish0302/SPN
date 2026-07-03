@@ -43,13 +43,23 @@ const validateObjectIdField = (value, fieldName, errors, { required = true } = {
 
 const validateConeReceipt = (body) => {
   const errors = [];
-  const grossWeight = validatePositiveNumber(body.grossWeight, "grossWeight", errors);
-  const cardboardWeight = validateNonNegativeNumber(body.cardboardWeight, "cardboardWeight", errors);
+  const netWeight = validatePositiveNumber(body.netWeight, "netWeight", errors);
+
+  const value = { netWeight };
+
+  if (body.notes !== undefined) {
+    const notes = trimString(body.notes) || "";
+    if (notes.length > 500) {
+      errors.push("notes must be at most 500 characters");
+    } else {
+      value.notes = notes;
+    }
+  }
 
   if (!errors.length) {
     return {
       valid: true,
-      value: { grossWeight, cardboardWeight },
+      value,
     };
   }
 
@@ -60,8 +70,19 @@ const validateConeIssue = (body) => {
   const errors = [];
   const workerId = validateObjectIdField(body.workerId, "workerId", errors);
   const netWeight = validatePositiveNumber(body.netWeight, "netWeight", errors);
+  const warpId = validateObjectIdField(body.warpId, "warpId", errors, { required: false });
 
   const value = { workerId, netWeight };
+  if (warpId) value.warpId = warpId;
+
+  if (body.notes !== undefined) {
+    const notes = trimString(body.notes) || "";
+    if (notes.length > 500) {
+      errors.push("notes must be at most 500 characters");
+    } else {
+      value.notes = notes;
+    }
+  }
 
   if (body.override) {
     const overrideReason = trimString(body.override.reason) || "";

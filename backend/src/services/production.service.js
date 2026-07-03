@@ -21,7 +21,7 @@ const resolveWorkerRate = async (workerId, productionDate, towelTypeId) => {
     $or: [{ effectiveTo: null }, { effectiveTo: { $gt: productionDate } }],
   });
   if (!rate) {
-    throw new AppError("No active worker rate found for the selected production date", 400);
+    return null;
   }
   return rate;
 };
@@ -57,7 +57,7 @@ const recordProduction = async (data, userId) => {
   if (!machine) throw new AppError("Machine not found", 404);
   if (!machine.isActive) throw new AppError("Cannot record production on an inactive machine", 400);
 
-  const worker = await Worker.findById(machine.workerId).populate("capableTowelTypeIds");
+  const worker = await Worker.findById(machine.workerId);
   if (!worker) throw new AppError("Worker not found for this machine", 404);
   if (!worker.isActive) throw new AppError("Cannot record production for an inactive worker", 400);
 
@@ -84,10 +84,14 @@ const recordProduction = async (data, userId) => {
     }
 
     const rate = await resolveWorkerRate(worker._id, data.productionDate, towelType._id);
-    const rateSnapshot = {
+    const rateSnapshot = rate ? {
       perTowelRate: rate.perTowelRate,
       workerRateId: rate._id,
       effectiveFrom: rate.effectiveFrom,
+    } : {
+      perTowelRate: 0,
+      workerRateId: null,
+      effectiveFrom: null,
     };
 
     const earningsAmount = row.goodQuantity * rateSnapshot.perTowelRate;
@@ -97,14 +101,14 @@ const recordProduction = async (data, userId) => {
       towelTypeName: towelType.name,
       colorId: inheritedColorId,
       colorName: inheritedColorName,
-      quantity: row.quantity,
+      quantity: row.goodQuantity,
       goodQuantity: row.goodQuantity,
-      defectiveQuantity: row.defectiveQuantity,
+      defectiveQuantity: row.defectiveQuantity || 0,
       rateSnapshot,
       earningsAmount,
     });
 
-    totalQuantity += row.quantity;
+    totalQuantity += row.goodQuantity;
     totalEarningsAmount += earningsAmount;
   }
 
@@ -203,7 +207,7 @@ const editProduction = async (id, data, userId) => {
   const entryColorId = entry.rows[0].colorId;
   const entryColorName = entry.rows[0].colorName;
 
-  const worker = await Worker.findById(entry.workerId).populate("capableTowelTypeIds");
+  const worker = await Worker.findById(entry.workerId);
 
   const newRows = [];
   let newTotalQuantity = 0;
@@ -216,10 +220,14 @@ const editProduction = async (id, data, userId) => {
     }
 
     const rate = await resolveWorkerRate(worker._id, entry.productionDate, towelType._id);
-    const rateSnapshot = {
+    const rateSnapshot = rate ? {
       perTowelRate: rate.perTowelRate,
       workerRateId: rate._id,
       effectiveFrom: rate.effectiveFrom,
+    } : {
+      perTowelRate: 0,
+      workerRateId: null,
+      effectiveFrom: null,
     };
 
     const earningsAmount = row.goodQuantity * rateSnapshot.perTowelRate;
@@ -229,14 +237,14 @@ const editProduction = async (id, data, userId) => {
       towelTypeName: towelType.name,
       colorId: entryColorId,
       colorName: entryColorName,
-      quantity: row.quantity,
+      quantity: row.goodQuantity,
       goodQuantity: row.goodQuantity,
-      defectiveQuantity: row.defectiveQuantity,
+      defectiveQuantity: row.defectiveQuantity || 0,
       rateSnapshot,
       earningsAmount,
     });
 
-    newTotalQuantity += row.quantity;
+    newTotalQuantity += row.goodQuantity;
     newTotalEarnings += earningsAmount;
   }
 

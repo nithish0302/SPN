@@ -7,6 +7,7 @@ const { validateConeReceipt, validateConeIssue } = require("../validators/cone.v
 const router = express.Router();
 
 router.get("/", coneController.getConeStocks);
+router.get("/issued-for-warp/:warpId", coneController.getConeIssuedForWarp);
 router.get("/:colorId", coneController.getConeStockByColorId);
 
 router.post(

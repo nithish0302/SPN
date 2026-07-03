@@ -314,15 +314,12 @@ export default function WorkerDetail() {
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: warp ? '8px' : '0' }}>
                         <div
-                          style={{ flex: 1, cursor: warp ? 'pointer' : 'default' }}
+                          style={{ flex: 1, cursor: warp ? 'pointer' : 'default', display: 'flex', alignItems: 'center' }}
                           onClick={() => warp && navigate(`/assignments/${warp._id}`)}
                         >
                           <span style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: '15px', color: '#1A1A1A' }}>
-                            {machine.machineNumber}
+                            {machine.machineNumber || machine.label} {warp ? `· ${warp.towelTypeName || warp.towelTypeId?.name}` : ''}
                           </span>
-                          {machine.label && machine.label !== machine.machineNumber && (
-                            <span style={{ fontSize: '12px', color: '#6B7280', marginLeft: '6px' }}>({machine.label})</span>
-                          )}
                         </div>
                         {/* Machine action buttons */}
                         <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>

@@ -19,6 +19,26 @@ const towelTypeSchema = new mongoose.Schema(
       default: true,
       required: true,
     },
+    usesTwoConColors: {
+      type: Boolean,
+      default: false,
+    },
+    coneColorGramsPerTowel: {
+      type: Number,
+      default: null,
+    },
+    secondaryConeColorName: {
+      type: String,
+      default: null,
+    },
+    secondaryConeGramsPerTowel: {
+      type: Number,
+      default: null,
+    },
+    meterPerTowel: {
+      type: Number,
+      default: null,
+    },
     ...auditFields,
   },
   {

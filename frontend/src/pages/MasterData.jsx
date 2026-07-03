@@ -46,11 +46,15 @@ export default function MasterData() {
   const [beamForm, setBeamForm] = useState({ beamNumber: '', notes: '' })
   const [wrapColorForm, setWrapColorForm] = useState({ name: '', colorSubType: 'both' })
   const [coneColorForm, setConeColorForm] = useState({ name: '' })
-  const [towelTypeForm, setTowelTypeForm] = useState({ name: '', requiresWarpNumber: false })
+  const [towelTypeForm, setTowelTypeForm] = useState({ 
+    name: '', requiresWarpNumber: false, usesTwoConColors: false, coneColorGramsPerTowel: '', secondaryConeColorName: 'White', secondaryConeGramsPerTowel: '', meterPerTowel: '' 
+  })
 
   // Edit forms
   const [editBeamForm, setEditBeamForm] = useState({ beamNumber: '' })
-  const [editTowelTypeForm, setEditTowelTypeForm] = useState({ name: '', requiresWarpNumber: false })
+  const [editTowelTypeForm, setEditTowelTypeForm] = useState({ 
+    name: '', requiresWarpNumber: false, usesTwoConColors: false, coneColorGramsPerTowel: '', secondaryConeColorName: 'White', secondaryConeGramsPerTowel: '', meterPerTowel: '' 
+  })
   const [editWrapColorForm, setEditWrapColorForm] = useState({ name: '', colorSubType: 'both' })
   const [editConeColorForm, setEditConeColorForm] = useState({ name: '' })
   const [workerRateForm, setWorkerRateForm] = useState({})
@@ -161,15 +165,26 @@ export default function MasterData() {
 
   const handleAddTowelType = async () => {
     if (!towelTypeForm.name.trim()) return toast.error('Name is required')
+    if (!towelTypeForm.meterPerTowel) return toast.error('Meter per Towel is required')
+    if (!towelTypeForm.coneColorGramsPerTowel) return toast.error('Primary Cone Grams is required')
+    if (towelTypeForm.usesTwoConColors && (!towelTypeForm.secondaryConeColorName || !towelTypeForm.secondaryConeGramsPerTowel)) {
+      return toast.error('Secondary Cone fields are required if using two colors')
+    }
+
     setSaving(true)
     try {
       await api.post('/towel-types', {
         name: towelTypeForm.name.trim(),
         requiresWarpNumber: towelTypeForm.requiresWarpNumber,
+        usesTwoConColors: towelTypeForm.usesTwoConColors,
+        coneColorGramsPerTowel: Number(towelTypeForm.coneColorGramsPerTowel),
+        secondaryConeColorName: towelTypeForm.usesTwoConColors ? towelTypeForm.secondaryConeColorName.trim() : null,
+        secondaryConeGramsPerTowel: towelTypeForm.usesTwoConColors ? Number(towelTypeForm.secondaryConeGramsPerTowel) : null,
+        meterPerTowel: Number(towelTypeForm.meterPerTowel),
       })
       toast.success('Towel type added!')
       setShowAddTowelType(false)
-      setTowelTypeForm({ name: '', requiresWarpNumber: false })
+      setTowelTypeForm({ name: '', requiresWarpNumber: false, usesTwoConColors: false, coneColorGramsPerTowel: '', secondaryConeColorName: 'White', secondaryConeGramsPerTowel: '', meterPerTowel: '' })
       fetchAll()
     } catch (err) {
       toast.error(err.response?.data?.message || t('error'))
@@ -199,17 +214,36 @@ export default function MasterData() {
 
   const openEditTowelType = (tt) => {
     setEditingTowelType(tt)
-    setEditTowelTypeForm({ name: tt.name, requiresWarpNumber: tt.requiresWarpNumber })
+    setEditTowelTypeForm({ 
+      name: tt.name, 
+      requiresWarpNumber: tt.requiresWarpNumber,
+      usesTwoConColors: tt.usesTwoConColors ?? false,
+      coneColorGramsPerTowel: tt.coneColorGramsPerTowel ?? '',
+      secondaryConeColorName: tt.secondaryConeColorName ?? 'White',
+      secondaryConeGramsPerTowel: tt.secondaryConeGramsPerTowel ?? '',
+      meterPerTowel: tt.meterPerTowel ?? ''
+    })
     setShowEditTowelType(true)
   }
 
   const handleEditTowelType = async () => {
     if (!editTowelTypeForm.name.trim() || !editingTowelType) return toast.error(t('required'))
+    if (!editTowelTypeForm.meterPerTowel) return toast.error('Meter per Towel is required')
+    if (!editTowelTypeForm.coneColorGramsPerTowel) return toast.error('Primary Cone Grams is required')
+    if (editTowelTypeForm.usesTwoConColors && (!editTowelTypeForm.secondaryConeColorName || !editTowelTypeForm.secondaryConeGramsPerTowel)) {
+      return toast.error('Secondary Cone fields are required if using two colors')
+    }
+
     setSaving(true)
     try {
       await api.patch(`/towel-types/${editingTowelType._id}`, {
         name: editTowelTypeForm.name.trim(),
         requiresWarpNumber: editTowelTypeForm.requiresWarpNumber,
+        usesTwoConColors: editTowelTypeForm.usesTwoConColors,
+        coneColorGramsPerTowel: Number(editTowelTypeForm.coneColorGramsPerTowel),
+        secondaryConeColorName: editTowelTypeForm.usesTwoConColors ? editTowelTypeForm.secondaryConeColorName.trim() : null,
+        secondaryConeGramsPerTowel: editTowelTypeForm.usesTwoConColors ? Number(editTowelTypeForm.secondaryConeGramsPerTowel) : null,
+        meterPerTowel: Number(editTowelTypeForm.meterPerTowel),
       })
       toast.success('Towel type updated!')
       setShowEditTowelType(false)
@@ -748,11 +782,28 @@ export default function MasterData() {
       <BottomSheet isOpen={showAddTowelType} onClose={() => setShowAddTowelType(false)} title="Add Towel Type">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
-            <label className="form-label">Type Name * (e.g. Cotton, Catlook, Microfiber)</label>
+            <label className="form-label">Type Name * (e.g. Cotton, Catlook)</label>
             <input
               className="form-input"
               value={towelTypeForm.name}
-              onChange={e => setTowelTypeForm(f => ({ ...f, name: e.target.value }))}
+              onChange={e => {
+                const name = e.target.value;
+                setTowelTypeForm(f => {
+                  let updates = { name };
+                  if (name.toLowerCase() === 'cotton') {
+                    updates.meterPerTowel = 1.74;
+                    updates.usesTwoConColors = true;
+                    updates.coneColorGramsPerTowel = 30;
+                    updates.secondaryConeColorName = 'White';
+                    updates.secondaryConeGramsPerTowel = 35;
+                  } else if (name.toLowerCase() === 'catlook' || name.toLowerCase() === 'cotlook') {
+                    updates.meterPerTowel = 1.60;
+                    updates.usesTwoConColors = false;
+                    updates.coneColorGramsPerTowel = 65;
+                  }
+                  return { ...f, ...updates };
+                });
+              }}
               placeholder="Cotton"
             />
           </div>
@@ -770,6 +821,42 @@ export default function MasterData() {
               ))}
             </div>
           </div>
+
+          <div>
+            <label className="form-label">Meter per Towel *</label>
+            <input className="form-input" type="number" step="0.01" value={towelTypeForm.meterPerTowel} onChange={e => setTowelTypeForm(f => ({ ...f, meterPerTowel: e.target.value }))} />
+            <p style={{ fontSize: '11px', color: '#6B7280', margin: '4px 0 0' }}>Wrap meters consumed per towel</p>
+          </div>
+
+          <div>
+            <label className="form-label">Uses Two Cone Colors?</label>
+            <div className="toggle-group">
+              <button className={`toggle-btn ${towelTypeForm.usesTwoConColors === false ? 'active' : ''}`} onClick={() => setTowelTypeForm(f => ({ ...f, usesTwoConColors: false }))}>No - Single Color</button>
+              <button className={`toggle-btn ${towelTypeForm.usesTwoConColors === true ? 'active' : ''}`} onClick={() => setTowelTypeForm(f => ({ ...f, usesTwoConColors: true }))}>Yes - Two Colors</button>
+            </div>
+          </div>
+
+          <div>
+            <label className="form-label">Primary Cone (grams per towel) *</label>
+            <input className="form-input" type="number" step="0.1" value={towelTypeForm.coneColorGramsPerTowel} onChange={e => setTowelTypeForm(f => ({ ...f, coneColorGramsPerTowel: e.target.value }))} />
+            <p style={{ fontSize: '11px', color: '#6B7280', margin: '4px 0 0' }}>Grams of wrap color cone per towel</p>
+          </div>
+
+          {towelTypeForm.usesTwoConColors && (
+            <>
+              <div>
+                <label className="form-label">Secondary Cone Color Name *</label>
+                <input className="form-input" value={towelTypeForm.secondaryConeColorName} onChange={e => setTowelTypeForm(f => ({ ...f, secondaryConeColorName: e.target.value }))} placeholder="White" />
+                <p style={{ fontSize: '11px', color: '#6B7280', margin: '4px 0 0' }}>Name of the second cone color (e.g. White, Black, Grey)</p>
+              </div>
+              <div>
+                <label className="form-label">Secondary Cone (grams per towel) *</label>
+                <input className="form-input" type="number" step="0.1" value={towelTypeForm.secondaryConeGramsPerTowel} onChange={e => setTowelTypeForm(f => ({ ...f, secondaryConeGramsPerTowel: e.target.value }))} />
+                <p style={{ fontSize: '11px', color: '#6B7280', margin: '4px 0 0' }}>Grams of secondary cone per towel</p>
+              </div>
+            </>
+          )}
+
           <div style={{ display: 'flex', gap: '10px' }}>
             <button className="btn-secondary" onClick={() => setShowAddTowelType(false)}>{t('cancel')}</button>
             <button className="btn-primary" onClick={handleAddTowelType} disabled={saving}>{saving ? t('loading') : t('save')}</button>
@@ -878,6 +965,42 @@ export default function MasterData() {
               ))}
             </div>
           </div>
+
+          <div>
+            <label className="form-label">Meter per Towel *</label>
+            <input className="form-input" type="number" step="0.01" value={editTowelTypeForm.meterPerTowel} onChange={e => setEditTowelTypeForm(f => ({ ...f, meterPerTowel: e.target.value }))} />
+            <p style={{ fontSize: '11px', color: '#6B7280', margin: '4px 0 0' }}>Wrap meters consumed per towel</p>
+          </div>
+
+          <div>
+            <label className="form-label">Uses Two Cone Colors?</label>
+            <div className="toggle-group">
+              <button className={`toggle-btn ${editTowelTypeForm.usesTwoConColors === false ? 'active' : ''}`} onClick={() => setEditTowelTypeForm(f => ({ ...f, usesTwoConColors: false }))}>No - Single Color</button>
+              <button className={`toggle-btn ${editTowelTypeForm.usesTwoConColors === true ? 'active' : ''}`} onClick={() => setEditTowelTypeForm(f => ({ ...f, usesTwoConColors: true }))}>Yes - Two Colors</button>
+            </div>
+          </div>
+
+          <div>
+            <label className="form-label">Primary Cone (grams per towel) *</label>
+            <input className="form-input" type="number" step="0.1" value={editTowelTypeForm.coneColorGramsPerTowel} onChange={e => setEditTowelTypeForm(f => ({ ...f, coneColorGramsPerTowel: e.target.value }))} />
+            <p style={{ fontSize: '11px', color: '#6B7280', margin: '4px 0 0' }}>Grams of wrap color cone per towel</p>
+          </div>
+
+          {editTowelTypeForm.usesTwoConColors && (
+            <>
+              <div>
+                <label className="form-label">Secondary Cone Color Name *</label>
+                <input className="form-input" value={editTowelTypeForm.secondaryConeColorName} onChange={e => setEditTowelTypeForm(f => ({ ...f, secondaryConeColorName: e.target.value }))} placeholder="White" />
+                <p style={{ fontSize: '11px', color: '#6B7280', margin: '4px 0 0' }}>Name of the second cone color (e.g. White, Black, Grey)</p>
+              </div>
+              <div>
+                <label className="form-label">Secondary Cone (grams per towel) *</label>
+                <input className="form-input" type="number" step="0.1" value={editTowelTypeForm.secondaryConeGramsPerTowel} onChange={e => setEditTowelTypeForm(f => ({ ...f, secondaryConeGramsPerTowel: e.target.value }))} />
+                <p style={{ fontSize: '11px', color: '#6B7280', margin: '4px 0 0' }}>Grams of secondary cone per towel</p>
+              </div>
+            </>
+          )}
+
           <div style={{ display: 'flex', gap: '10px' }}>
             <button className="btn-secondary" onClick={() => { setShowEditTowelType(false); setEditingTowelType(null) }}>{t('cancel')}</button>
             <button className="btn-primary" onClick={handleEditTowelType} disabled={saving}>{saving ? t('loading') : t('save')}</button>

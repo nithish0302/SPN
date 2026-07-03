@@ -31,6 +31,11 @@ const validateCreateTowelType = (body) => {
   if (body.isActive !== undefined) {
     value.isActive = Boolean(body.isActive);
   }
+  if (body.usesTwoConColors !== undefined) value.usesTwoConColors = Boolean(body.usesTwoConColors);
+  if (body.coneColorGramsPerTowel !== undefined) value.coneColorGramsPerTowel = Number(body.coneColorGramsPerTowel) || null;
+  if (body.secondaryConeColorName !== undefined) value.secondaryConeColorName = trimString(body.secondaryConeColorName) || null;
+  if (body.secondaryConeGramsPerTowel !== undefined) value.secondaryConeGramsPerTowel = Number(body.secondaryConeGramsPerTowel) || null;
+  if (body.meterPerTowel !== undefined) value.meterPerTowel = Number(body.meterPerTowel) || null;
 
   return errors.length ? { valid: false, errors } : { valid: true, value };
 };
@@ -61,6 +66,12 @@ const validateUpdateTowelType = (body) => {
     );
     if (ruleError) errors.push(ruleError);
   }
+
+  if (body.usesTwoConColors !== undefined) value.usesTwoConColors = Boolean(body.usesTwoConColors);
+  if (body.coneColorGramsPerTowel !== undefined) value.coneColorGramsPerTowel = Number(body.coneColorGramsPerTowel) || null;
+  if (body.secondaryConeColorName !== undefined) value.secondaryConeColorName = trimString(body.secondaryConeColorName) || null;
+  if (body.secondaryConeGramsPerTowel !== undefined) value.secondaryConeGramsPerTowel = Number(body.secondaryConeGramsPerTowel) || null;
+  if (body.meterPerTowel !== undefined) value.meterPerTowel = Number(body.meterPerTowel) || null;
 
   if (!Object.keys(value).length) {
     errors.push("at least one field must be provided");

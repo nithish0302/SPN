@@ -37,6 +37,11 @@ const createTowelType = async (data, userId) => {
         data.requiresWarpNumber
       ),
       isActive: data.isActive ?? true,
+      usesTwoConColors: data.usesTwoConColors ?? false,
+      coneColorGramsPerTowel: data.coneColorGramsPerTowel ?? null,
+      secondaryConeColorName: data.secondaryConeColorName ?? null,
+      secondaryConeGramsPerTowel: data.secondaryConeGramsPerTowel ?? null,
+      meterPerTowel: data.meterPerTowel ?? null,
       createdBy: userId,
       updatedBy: userId,
     });
@@ -59,6 +64,11 @@ const updateTowelType = async (id, data, userId) => {
       data.requiresWarpNumber
     );
   }
+  if (data.usesTwoConColors !== undefined) towelType.usesTwoConColors = data.usesTwoConColors;
+  if (data.coneColorGramsPerTowel !== undefined) towelType.coneColorGramsPerTowel = data.coneColorGramsPerTowel;
+  if (data.secondaryConeColorName !== undefined) towelType.secondaryConeColorName = data.secondaryConeColorName;
+  if (data.secondaryConeGramsPerTowel !== undefined) towelType.secondaryConeGramsPerTowel = data.secondaryConeGramsPerTowel;
+  if (data.meterPerTowel !== undefined) towelType.meterPerTowel = data.meterPerTowel;
   towelType.updatedBy = userId;
 
   try {

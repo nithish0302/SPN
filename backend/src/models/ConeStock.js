@@ -49,9 +49,27 @@ const coneMovementSchema = new mongoose.Schema(
       required: true,
       min: 0.0001,
     },
+    notes: {
+      type: String,
+      maxlength: 500,
+      default: "",
+    },
     workerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Worker",
+      default: null,
+    },
+    warpId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Warp",
+      default: null,
+    },
+    warpColorName: {
+      type: String,
+      default: null,
+    },
+    warpTowelTypeName: {
+      type: String,
       default: null,
     },
     stockBefore: {
@@ -126,24 +144,7 @@ coneStockSchema.index({ netWeightOnHand: 1 });
 coneStockSchema.index({ "movements.movementAt": -1 });
 
 coneMovementSchema.pre("validate", function () {
-  if (this.type === "receipt") {
-    if (this.grossWeight == null || this.grossWeight <= 0) {
-      this.invalidate("grossWeight", "grossWeight is required for receipt movements");
-    }
-    if (this.cardboardWeight == null || this.cardboardWeight < 0) {
-      this.invalidate(
-        "cardboardWeight",
-        "cardboardWeight is required for receipt movements"
-      );
-    }
-    const expectedNet = this.grossWeight - this.cardboardWeight;
-    if (Math.abs(this.netWeight - expectedNet) > 0.0001) {
-      this.invalidate(
-        "netWeight",
-        "netWeight must equal grossWeight minus cardboardWeight for receipts"
-      );
-    }
-  } else if (this.type === "issue") {
+  if (this.type === "issue") {
     if (!this.workerId) {
       this.invalidate("workerId", "workerId is required for issue movements");
     }

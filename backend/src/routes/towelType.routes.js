@@ -18,6 +18,11 @@ router.get(
   towelTypeController.listTowelTypes
 );
 
+router.get(
+  "/:id",
+  towelTypeController.getTowelTypeById
+);
+
 router.post(
   "/",
   requireUser,

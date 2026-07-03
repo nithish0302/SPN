@@ -6,6 +6,11 @@ const listTowelTypes = asyncHandler(async (req, res) => {
   res.json({ success: true, data: towelTypes });
 });
 
+const getTowelTypeById = asyncHandler(async (req, res) => {
+  const towelType = await towelTypeService.getTowelTypeById(req.params.id);
+  res.json({ success: true, data: towelType });
+});
+
 const createTowelType = asyncHandler(async (req, res) => {
   const towelType = await towelTypeService.createTowelType(
     req.validated.body,
@@ -39,6 +44,7 @@ const deleteTowelType = asyncHandler(async (req, res) => {
 
 module.exports = {
   listTowelTypes,
+  getTowelTypeById,
   createTowelType,
   updateTowelType,
   setTowelTypeStatus,

@@ -38,10 +38,13 @@ export default function Assignments() {
   const selectedTT = towelTypes.find(tt => tt._id === form.towelTypeId)
   const isCotton = selectedTT?.requiresWarpNumber === true
 
-  const calcTargetTowels = (meter, typeName) => {
-    if (!meter || !typeName) return ''
+  const calcTargetTowels = (meter, tt) => {
+    if (!meter || !tt) return ''
     const m = Number(meter)
-    const n = typeName.toLowerCase()
+    if (tt.meterPerTowel && tt.meterPerTowel > 0) {
+      return Math.floor(m / tt.meterPerTowel)
+    }
+    const n = tt.name?.toLowerCase() || ''
     if (n === 'cotton') return Math.floor(m / 1.74)
     if (n === 'catlook' || n === 'cotlook') return Math.floor(m / 1.60)
     return ''
@@ -139,7 +142,7 @@ export default function Assignments() {
   const handleWrapSelect = (wrapStockId) => {
     const wrap = wrapStocks.find(w => w._id === wrapStockId)
     const meterVal = wrap ? wrap.meter : ''
-    const suggested = calcTargetTowels(meterVal, selectedTT?.name)
+    const suggested = calcTargetTowels(meterVal, selectedTT)
     setForm(f => ({
       ...f,
       wrapStockId,
@@ -459,7 +462,7 @@ export default function Assignments() {
                 value={form.length} 
                 onChange={e => {
                   const val = e.target.value
-                  const suggested = calcTargetTowels(val, selectedTT?.name)
+                  const suggested = calcTargetTowels(val, selectedTT)
                   setForm(f => ({
                     ...f,
                     length: val,

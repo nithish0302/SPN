@@ -9,6 +9,7 @@ import ProgressBar from '../components/ProgressBar'
 import StatusBadge from '../components/StatusBadge'
 import BottomSheet from '../components/BottomSheet'
 import { SkeletonList } from '../components/SkeletonLoader'
+import { formatWeight } from '../utils/format'
 
 export default function AssignmentDetail() {
   const { id } = useParams()
@@ -53,9 +54,17 @@ export default function AssignmentDetail() {
     whiteTotalWeight: '', whiteNumCones: '', whiteCardboardType: 'small', whiteNetWeight: 0,
     colorTotalWeight: '', colorNumCones: '', colorCardboardType: 'small', colorNetWeight: 0,
   })
-  const [whiteConeColorId, setWhiteConeColorId] = useState(null)
+  const [usesTwoColors, setUsesTwoColors] = useState(false)
+  const [secondaryColorName, setSecondaryColorName] = useState('White')
+  const [primaryGrams, setPrimaryGrams] = useState(65)
+  const [secondaryGrams, setSecondaryGrams] = useState(35)
+  const [secondaryConeColorId, setSecondaryConeColorId] = useState(null)
   const [wrapConeColorId, setWrapConeColorId] = useState(null)
   const [issuingCones, setIssuingCones] = useState(false)
+  const [primaryIssuedSoFar, setPrimaryIssuedSoFar] = useState(0)
+  const [secondaryIssuedSoFar, setSecondaryIssuedSoFar] = useState(0)
+  const [coneMovements, setConeMovements] = useState([])
+  const [historyTab, setHistoryTab] = useState('production') // 'production' | 'cone'
 
   // ─── Fetch warp detail ───────────────────────────────────────
   const fetchWarp = async () => {
@@ -81,10 +90,49 @@ export default function AssignmentDetail() {
 
   useEffect(() => { fetchWarp() }, [id])
 
-  // When warp loads, fetch production by warpId
+  // When warp loads, fetch production and issued cones
   useEffect(() => {
     if (warp?._id) {
       fetchProduction(warp._id)
+      
+      const fetchTowelDetailsAndIssued = async () => {
+        let towelTypeObj = typeof warp?.towelTypeId === 'object' ? warp.towelTypeId : null
+        if (!towelTypeObj || towelTypeObj.usesTwoConColors === undefined) {
+          try {
+            const ttRes = await api.get(`/towel-types/${warp.towelTypeId?._id || warp.towelTypeId}`)
+            towelTypeObj = ttRes.data.data
+          } catch { return }
+        }
+        
+        const usesTwo = towelTypeObj?.usesTwoConColors ?? false
+        const secName = towelTypeObj?.secondaryConeColorName || 'White'
+        setUsesTwoColors(usesTwo)
+        setSecondaryColorName(secName)
+        setPrimaryGrams(towelTypeObj?.coneColorGramsPerTowel ?? (usesTwo ? 30 : 65))
+        setSecondaryGrams(towelTypeObj?.secondaryConeGramsPerTowel ?? 35)
+
+        try {
+          const res = await api.get(`/cone-stocks/issued-for-warp/${warp._id}`)
+          const issuedSummary = res.data.data?.summary || []
+          setConeMovements(res.data.data?.movements || [])
+          
+          const primaryIssued = issuedSummary.find(i =>
+            i.colorName?.toLowerCase() === warp.colorName?.toLowerCase()
+          )?.totalIssuedKg || 0
+          
+          const secondaryIssued = usesTwo ? (
+            issuedSummary.find(i =>
+              i.colorName?.toLowerCase() === secName.toLowerCase()
+            )?.totalIssuedKg || 0
+          ) : 0
+          
+          setPrimaryIssuedSoFar(primaryIssued)
+          setSecondaryIssuedSoFar(secondaryIssued)
+        } catch (err) {
+           console.error(err)
+        }
+      }
+      fetchTowelDetailsAndIssued()
     }
   }, [warp?._id])
 
@@ -240,22 +288,51 @@ export default function AssignmentDetail() {
   // ─── Issue Cone ──────────────────────────────────────────────
   const openIssueCone = async () => {
     try {
-      const res = await api.get('/cone-stocks')
-      const stocks = res.data.data || []
+      if (!warp || !warp._id) {
+        toast.error("Warp data is not fully loaded");
+        return;
+      }
       
-      const whiteCone = stocks.find(s => s.colorName?.toLowerCase() === 'white')
-      setWhiteConeColorId(whiteCone?.colorId?._id || whiteCone?.colorId || null)
+      const res = await api.get('/cone-stocks')
+      const stocksData = res?.data?.data || res?.data || []
+      const stocks = Array.isArray(stocksData) ? stocksData : []
 
-      const wrapCone = stocks.find(s => s.colorName?.toLowerCase() === warp?.colorName?.toLowerCase())
+      if (usesTwoColors) {
+        const secondaryStock = stocks.find(s => s?.colorName?.toLowerCase() === secondaryColorName?.toLowerCase())
+        setSecondaryConeColorId(secondaryStock?.colorId?._id || secondaryStock?.colorId || null)
+      } else {
+        setSecondaryConeColorId(null)
+      }
+
+      const wrapCone = stocks.find(s => s?.colorName?.toLowerCase() === warp?.colorName?.toLowerCase())
       setWrapConeColorId(wrapCone?.colorId?._id || wrapCone?.colorId || null)
+
+      // Re-fetch issued limit just to be absolutely up to date when the sheet opens
+      const issuedRes = await api.get(`/cone-stocks/issued-for-warp/${warp._id}`)
+      const summaryData = issuedRes?.data?.data?.summary;
+      const issuedSummary = Array.isArray(summaryData) ? summaryData : []
+      
+      const primaryIssued = issuedSummary.find(i =>
+        i?.colorName?.toLowerCase() === warp?.colorName?.toLowerCase()
+      )?.totalIssuedKg || 0
+      
+      const secondaryIssued = usesTwoColors ? (
+        issuedSummary.find(i =>
+          i?.colorName?.toLowerCase() === secondaryColorName?.toLowerCase()
+        )?.totalIssuedKg || 0
+      ) : 0
+      
+      setPrimaryIssuedSoFar(primaryIssued)
+      setSecondaryIssuedSoFar(secondaryIssued)
 
       setIssueConeForm({
         whiteTotalWeight: '', whiteNumCones: '', whiteCardboardType: 'small', whiteNetWeight: 0,
         colorTotalWeight: '', colorNumCones: '', colorCardboardType: 'small', colorNetWeight: 0,
       })
       setShowIssueCone(true)
-    } catch {
-      toast.error('Failed to fetch cone stocks')
+    } catch (err) {
+      console.error("openIssueCone error:", err)
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to fetch cone stocks')
     }
   }
 
@@ -280,15 +357,14 @@ export default function AssignmentDetail() {
   ])
 
   const handleIssueCone = async () => {
-    const isCotton = warp?.towelTypeId?.name?.toLowerCase() === 'cotton'
     const workerId = typeof warp?.assignedWorkerId === 'object' ? warp.assignedWorkerId._id : warp.assignedWorkerId
 
-    if (isCotton) {
+    if (usesTwoColors) {
       if (!issueConeForm.whiteNetWeight || issueConeForm.whiteNetWeight <= 0) {
-        return toast.error('White cone net weight must be > 0')
+        return toast.error(`${secondaryColorName} cone net weight must be > 0`)
       }
-      if (!whiteConeColorId) {
-        return toast.error('White cone stock not found in inventory')
+      if (!secondaryConeColorId) {
+        return toast.error(`${secondaryColorName} cone stock not found in inventory`)
       }
     }
     
@@ -298,26 +374,41 @@ export default function AssignmentDetail() {
     if (!wrapConeColorId) {
       return toast.error(`${warp?.colorName} cone stock not found in inventory`)
     }
+    if (isBlocked) {
+      return toast.error('Cannot issue cones: cumulative maximum buffer exceeded')
+    }
 
     setIssuingCones(true)
     try {
-      if (isCotton) {
-        await api.post(`/cone-stocks/${whiteConeColorId}/issue`, {
+      if (usesTwoColors) {
+        await api.post(`/cone-stocks/${secondaryConeColorId}/issue`, {
           workerId,
           netWeight: issueConeForm.whiteNetWeight,
-          notes: `White cone for ${warp?.colorName} Cotton`
+          warpId: warp._id,
+          notes: `${secondaryColorName} cone for ${warp?.colorName} ${warp?.towelTypeName}`
         })
       }
       
       await api.post(`/cone-stocks/${wrapConeColorId}/issue`, {
         workerId,
         netWeight: issueConeForm.colorNetWeight,
+        warpId: warp._id,
         notes: `${warp?.colorName} cone for ${warp?.towelTypeName} assignment`
       })
 
-      toast.success(isCotton ? 'Issued White + Color cones successfully' : 'Issued Color cone successfully')
+      toast.success(usesTwoColors ? `Issued ${secondaryColorName} + Color cones successfully` : 'Issued Color cone successfully')
       setShowIssueCone(false)
-      fetchWarp() // Refresh warp data
+      
+      // Refresh warp and re-fetch issued limits
+      fetchWarp()
+      const issuedRes = await api.get(`/cone-stocks/issued-for-warp/${warp._id}`)
+      const issuedSummary = issuedRes.data?.data?.summary || []
+      setConeMovements(issuedRes.data?.data?.movements || [])
+
+      setPrimaryIssuedSoFar(issuedSummary.find(i => i.colorName?.toLowerCase() === warp?.colorName?.toLowerCase())?.totalIssuedKg || 0)
+      if (usesTwoColors) {
+        setSecondaryIssuedSoFar(issuedSummary.find(i => i.colorName?.toLowerCase() === secondaryColorName.toLowerCase())?.totalIssuedKg || 0)
+      }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Error issuing cones')
     } finally {
@@ -387,6 +478,22 @@ export default function AssignmentDetail() {
     : warp?.towelTypeName
   const isActive = warp?.status === 'active'
   const isAssigned = isActive && warp?.assignedWorkerId && warp?.assignedMachineId
+
+  const primaryLimitKg = ((warp?.targetTowels || 0) * primaryGrams) / 1000
+  const secondaryLimitKg = usesTwoColors ? (((warp?.targetTowels || 0) * secondaryGrams) / 1000) : 0
+  const primaryRemaining = Math.max(0, primaryLimitKg - primaryIssuedSoFar)
+  const secondaryRemaining = Math.max(0, secondaryLimitKg - secondaryIssuedSoFar)
+  
+  const bufferKg = usesTwoColors ? 3 : 5
+  const primaryHardCapKg = primaryLimitKg + bufferKg
+  const secondaryHardCapKg = secondaryLimitKg + bufferKg
+
+  const newPrimaryTotalKg = primaryIssuedSoFar + issueConeForm.colorNetWeight
+  const newSecondaryTotalKg = secondaryIssuedSoFar + issueConeForm.whiteNetWeight
+
+  const primaryBlocked = newPrimaryTotalKg > primaryHardCapKg
+  const secondaryBlocked = usesTwoColors && newSecondaryTotalKg > secondaryHardCapKg
+  const isBlocked = primaryBlocked || secondaryBlocked
 
   return (
     <MainLayout
@@ -482,34 +589,117 @@ export default function AssignmentDetail() {
               </div>
             )}
 
-            {/* Production History */}
-            {production.length > 0 && (
-              <div style={{ marginBottom: '16px' }}>
-                <p className="section-title">{t('productionHistory')} ({production.length})</p>
-                {production.slice(0, 10).map(entry => (
-                  <div key={entry._id} className="card" style={{ marginBottom: '8px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div>
-                        <p style={{ fontWeight: 600, fontSize: '14px', color: '#1B4332', margin: '0 0 2px' }}>
-                          +{entry.totalQuantity?.toLocaleString()} towels
-                        </p>
-                        <p style={{ fontSize: '12px', color: '#9CA3AF', margin: 0 }}>
-                          {new Date(entry.productionDate).toLocaleDateString()}
-                        </p>
-                      </div>
-                      <div style={{ textAlign: 'right' }}>
-                        <p style={{ fontSize: '13px', fontWeight: 600, color: '#1B4332', margin: '0 0 2px' }}>
-                          ₹{entry.totalEarningsAmount?.toLocaleString(undefined, { minimumFractionDigits: 0 })}
-                        </p>
-                        {entry.notes && (
-                          <p style={{ fontSize: '11px', color: '#9CA3AF', margin: 0 }}>"{entry.notes}"</p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
+            {/* Tabbed History Section */}
+            <div style={{ marginTop: '20px', marginBottom: '16px' }}>
+              <div style={{ display: 'flex', borderBottom: '1px solid #E5E7EB', marginBottom: '16px' }}>
+                <button
+                  style={{
+                    flex: 1,
+                    background: 'none',
+                    border: 'none',
+                    borderBottom: historyTab === 'production' ? '2px solid #16A34A' : '2px solid transparent',
+                    color: historyTab === 'production' ? '#16A34A' : '#6B7280',
+                    fontWeight: historyTab === 'production' ? 600 : 500,
+                    padding: '10px',
+                    fontSize: '14px',
+                    cursor: 'pointer'
+                  }}
+                  onClick={() => setHistoryTab('production')}
+                >
+                  Production ({production.length})
+                </button>
+                <button
+                  style={{
+                    flex: 1,
+                    background: 'none',
+                    border: 'none',
+                    borderBottom: historyTab === 'cone' ? '2px solid #16A34A' : '2px solid transparent',
+                    color: historyTab === 'cone' ? '#16A34A' : '#6B7280',
+                    fontWeight: historyTab === 'cone' ? 600 : 500,
+                    padding: '10px',
+                    fontSize: '14px',
+                    cursor: 'pointer'
+                  }}
+                  onClick={() => setHistoryTab('cone')}
+                >
+                  Cone Issue ({coneMovements.length})
+                </button>
               </div>
-            )}
+
+              {historyTab === 'production' && (
+                <div>
+                  {production.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '20px', color: '#9CA3AF', fontSize: '13px' }}>
+                      No production records yet
+                    </div>
+                  ) : (
+                    production.slice(0, 10).map(entry => (
+                      <div key={entry._id} className="card" style={{ marginBottom: '8px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <div>
+                            <p style={{ fontWeight: 600, fontSize: '14px', color: '#1B4332', margin: '0 0 2px' }}>
+                              +{entry.totalQuantity?.toLocaleString()} towels
+                            </p>
+                            <p style={{ fontSize: '12px', color: '#9CA3AF', margin: 0 }}>
+                              {new Date(entry.productionDate).toLocaleDateString()}
+                            </p>
+                          </div>
+                          <div style={{ textAlign: 'right' }}>
+                            <p style={{ fontSize: '13px', fontWeight: 600, color: '#1B4332', margin: '0 0 2px' }}>
+                              ₹{entry.totalEarningsAmount?.toLocaleString(undefined, { minimumFractionDigits: 0 })}
+                            </p>
+                            {entry.notes && (
+                              <p style={{ fontSize: '11px', color: '#9CA3AF', margin: 0 }}>"{entry.notes}"</p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {historyTab === 'cone' && (
+                <div>
+                  {/* Summary Cards */}
+                  {usesTwoColors && renderConeSummaryCard(secondaryColorName, secondaryLimitKg, secondaryIssuedSoFar)}
+                  {renderConeSummaryCard(warp.colorName, primaryLimitKg, primaryIssuedSoFar)}
+
+                  {/* Issue Movements */}
+                  {coneMovements.length > 0 && (
+                    <div style={{ marginTop: '16px' }}>
+                      <p style={{ fontSize: '13px', fontWeight: 600, color: '#374151', margin: '0 0 8px' }}>Recent Issues</p>
+                      {coneMovements.slice(0, 10).map((entry, i) => (
+                        <div key={i} className="card" style={{ marginBottom: '8px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <div style={{
+                                width: '12px', height: '12px', borderRadius: '50%',
+                                background: entry.colorName?.toLowerCase() === 'white' ? '#FFF' : '#10B981',
+                                border: '1px solid #D1D5DB'
+                              }} />
+                              <div>
+                                <p style={{ fontWeight: 600, fontSize: '14px', color: '#1B4332', margin: '0 0 2px' }}>
+                                  {formatWeight(entry.quantity)}
+                                </p>
+                                <p style={{ fontSize: '12px', color: '#9CA3AF', margin: 0 }}>
+                                  {new Date(entry.date).toLocaleDateString()}
+                                </p>
+                              </div>
+                            </div>
+                            <div style={{ textAlign: 'right' }}>
+                              <span style={{ fontSize: '12px', background: '#F3F4F6', color: '#4B5563', padding: '2px 8px', borderRadius: '10px', fontWeight: 500 }}>
+                                {entry.colorName}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
             {/* Transfer History */}
             {warp.transferHistory?.length > 0 && (
@@ -842,26 +1032,28 @@ export default function AssignmentDetail() {
         isOpen={showIssueCone} 
         onClose={() => setShowIssueCone(false)} 
         title="Issue Cones" 
-        subtitle={warp ? `${warp.assignedWorkerId?.name || ''} · ${warp.assignedMachineNumber || ''} · ${warp.colorName || ''} ${warp.towelTypeName || ''}` : ''}
+        subtitle={warp ? `${warp.assignedWorkerId?.name || ''} · Machine ${warp.assignedMachineNumber || ''} · ${warp.colorName || ''} ${warp.towelTypeName || ''}` : ''}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {warp?.towelTypeName?.toLowerCase() === 'cotton' ? (
-            <div style={{ background: '#F3F4F6', borderRadius: '10px', padding: '12px', border: '1px solid #E5E7EB' }}>
-              <p style={{ fontWeight: 600, fontSize: '13px', margin: '0 0 6px' }}>Recommended Cone Limit</p>
-              <p style={{ fontSize: '13px', color: '#4B5563', margin: '0 0 4px' }}>White: {((warp.targetTowels || 0) * 0.035).toFixed(3)} KG ({Math.ceil(((warp.targetTowels || 0) * 0.035) / 1)} cones approx)</p>
-              <p style={{ fontSize: '13px', color: '#4B5563', margin: '0 0 4px' }}>{warp.colorName}: {((warp.targetTowels || 0) * 0.030).toFixed(3)} KG</p>
-              <p style={{ fontSize: '13px', color: '#1A1A1A', margin: 0, fontWeight: 600 }}>Total: {((warp.targetTowels || 0) * 0.065).toFixed(3)} KG</p>
+          <div style={{ background: '#F3F4F6', borderRadius: '10px', padding: '12px', border: '1px solid #E5E7EB' }}>
+            <p style={{ fontWeight: 600, fontSize: '13px', margin: '0 0 6px' }}>Recommended Cone Limit</p>
+            {usesTwoColors && (
+              <div style={{ marginBottom: '6px' }}>
+                <p style={{ fontSize: '13px', color: '#1A1A1A', margin: '0 0 2px', fontWeight: 500 }}>{secondaryColorName}: {secondaryLimitKg.toFixed(3)} KG limit</p>
+                <p style={{ fontSize: '12px', color: '#4B5563', margin: '0 0 2px', paddingLeft: '8px' }}>Issued so far: {secondaryIssuedSoFar.toFixed(3)} KG</p>
+                <p style={{ fontSize: '12px', color: '#4B5563', margin: 0, paddingLeft: '8px' }}>Remaining: {secondaryRemaining.toFixed(3)} KG</p>
+              </div>
+            )}
+            <div>
+              <p style={{ fontSize: '13px', color: '#1A1A1A', margin: '0 0 2px', fontWeight: 500 }}>{warp?.colorName}: {primaryLimitKg.toFixed(3)} KG limit</p>
+              <p style={{ fontSize: '12px', color: '#4B5563', margin: '0 0 2px', paddingLeft: '8px' }}>Issued so far: {primaryIssuedSoFar.toFixed(3)} KG</p>
+              <p style={{ fontSize: '12px', color: '#4B5563', margin: 0, paddingLeft: '8px' }}>Remaining: {primaryRemaining.toFixed(3)} KG</p>
             </div>
-          ) : (
-            <div style={{ background: '#F3F4F6', borderRadius: '10px', padding: '12px', border: '1px solid #E5E7EB' }}>
-              <p style={{ fontWeight: 600, fontSize: '13px', margin: '0 0 6px' }}>Recommended Cone Limit</p>
-              <p style={{ fontSize: '13px', color: '#4B5563', margin: 0 }}>{warp?.colorName}: {((warp?.targetTowels || 0) * 0.065).toFixed(3)} KG</p>
-            </div>
-          )}
+          </div>
 
-          {warp?.towelTypeName?.toLowerCase() === 'cotton' && (
+          {usesTwoColors && (
             <div style={{ borderTop: '1px solid #E5E7EB', paddingTop: '14px' }}>
-              <p style={{ fontWeight: 600, fontSize: '14px', margin: '0 0 10px' }}>White Cone</p>
+              <p style={{ fontWeight: 600, fontSize: '14px', margin: '0 0 10px' }}>{secondaryColorName} Cone</p>
               <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
                 <div style={{ flex: 1 }}>
                   <label className="form-label">Total Weight (KG) *</label>
@@ -879,16 +1071,23 @@ export default function AssignmentDetail() {
                   <button className={`toggle-btn ${issueConeForm.whiteCardboardType === 'large' ? 'active' : ''}`} onClick={() => setIssueConeForm(f => ({ ...f, whiteCardboardType: 'large' }))}>Large 50g</button>
                 </div>
               </div>
-              <p style={{ fontSize: '14px', margin: 0, color: issueConeForm.whiteNetWeight > ((warp?.targetTowels || 0) * 0.035) ? '#D97706' : '#16A34A', fontWeight: 600 }}>
-                Net Weight: {issueConeForm.whiteNetWeight.toFixed(3)} KG
+              <p style={{ fontSize: '14px', margin: 0, color: newSecondaryTotalKg > secondaryHardCapKg ? '#DC2626' : (newSecondaryTotalKg > secondaryLimitKg ? '#D97706' : '#16A34A'), fontWeight: 600 }}>
+                Net Weight: {formatWeight(issueConeForm.whiteNetWeight)}
               </p>
-              {issueConeForm.whiteNetWeight > ((warp?.targetTowels || 0) * 0.035) && (
-                <p style={{ fontSize: '12px', color: '#D97706', margin: '4px 0 0' }}>⚠️ Exceeds limit of {((warp?.targetTowels || 0) * 0.035).toFixed(3)} KG</p>
+              {newSecondaryTotalKg > secondaryLimitKg && newSecondaryTotalKg <= secondaryHardCapKg && (
+                <p style={{ fontSize: '12px', color: '#D97706', margin: '4px 0 0' }}>
+                  ⚠️ This will bring total issued to {formatWeight(newSecondaryTotalKg)}, exceeding the {formatWeight(secondaryLimitKg)} limit by {formatWeight(newSecondaryTotalKg - secondaryLimitKg)} (within allowed buffer of {formatWeight(bufferKg)})
+                </p>
+              )}
+              {newSecondaryTotalKg > secondaryHardCapKg && (
+                <p style={{ fontSize: '12px', color: '#DC2626', margin: '4px 0 0', fontWeight: 500 }}>
+                  ❌ This would bring total issued to {formatWeight(newSecondaryTotalKg)}, exceeding the maximum allowed ({formatWeight(secondaryHardCapKg)}). You can issue at most {formatWeight(Math.max(secondaryHardCapKg - secondaryIssuedSoFar, 0))} more right now.
+                </p>
               )}
             </div>
           )}
 
-          <div style={{ borderTop: warp?.towelTypeName?.toLowerCase() === 'cotton' ? '1px solid #E5E7EB' : 'none', paddingTop: warp?.towelTypeName?.toLowerCase() === 'cotton' ? '14px' : '0' }}>
+          <div style={{ borderTop: usesTwoColors ? '1px solid #E5E7EB' : 'none', paddingTop: usesTwoColors ? '14px' : '0' }}>
             <p style={{ fontWeight: 600, fontSize: '14px', margin: '0 0 10px' }}>{warp?.colorName} Cone</p>
             <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
               <div style={{ flex: 1 }}>
@@ -907,22 +1106,115 @@ export default function AssignmentDetail() {
                 <button className={`toggle-btn ${issueConeForm.colorCardboardType === 'large' ? 'active' : ''}`} onClick={() => setIssueConeForm(f => ({ ...f, colorCardboardType: 'large' }))}>Large 50g</button>
               </div>
             </div>
-            <p style={{ fontSize: '14px', margin: 0, color: issueConeForm.colorNetWeight > (warp?.towelTypeName?.toLowerCase() === 'cotton' ? (warp?.targetTowels || 0) * 0.030 : (warp?.targetTowels || 0) * 0.065) ? '#D97706' : '#16A34A', fontWeight: 600 }}>
-              Net Weight: {issueConeForm.colorNetWeight.toFixed(3)} KG
+            <p style={{ fontSize: '14px', margin: 0, color: newPrimaryTotalKg > primaryHardCapKg ? '#DC2626' : (newPrimaryTotalKg > primaryLimitKg ? '#D97706' : '#16A34A'), fontWeight: 600 }}>
+              Net Weight: {formatWeight(issueConeForm.colorNetWeight)}
             </p>
-            {issueConeForm.colorNetWeight > (warp?.towelTypeName?.toLowerCase() === 'cotton' ? (warp?.targetTowels || 0) * 0.030 : (warp?.targetTowels || 0) * 0.065) && (
-              <p style={{ fontSize: '12px', color: '#D97706', margin: '4px 0 0' }}>⚠️ Exceeds limit of {((warp?.towelTypeName?.toLowerCase() === 'cotton' ? (warp?.targetTowels || 0) * 0.030 : (warp?.targetTowels || 0) * 0.065)).toFixed(3)} KG</p>
+            {newPrimaryTotalKg > primaryLimitKg && newPrimaryTotalKg <= primaryHardCapKg && (
+              <p style={{ fontSize: '12px', color: '#D97706', margin: '4px 0 0' }}>
+                ⚠️ This will bring total issued to {formatWeight(newPrimaryTotalKg)}, exceeding the {formatWeight(primaryLimitKg)} limit by {formatWeight(newPrimaryTotalKg - primaryLimitKg)} (within allowed buffer of {formatWeight(bufferKg)})
+              </p>
+            )}
+            {newPrimaryTotalKg > primaryHardCapKg && (
+              <p style={{ fontSize: '12px', color: '#DC2626', margin: '4px 0 0', fontWeight: 500 }}>
+                ❌ This would bring total issued to {formatWeight(newPrimaryTotalKg)}, exceeding the maximum allowed ({formatWeight(primaryHardCapKg)}). You can issue at most {formatWeight(Math.max(primaryHardCapKg - primaryIssuedSoFar, 0))} more right now.
+              </p>
             )}
           </div>
           
           <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
             <button className="btn-secondary" onClick={() => setShowIssueCone(false)}>{t('cancel')}</button>
-            <button className="btn-primary" onClick={handleIssueCone} disabled={issuingCones}>
-              {issuingCones ? t('loading') : (warp?.towelTypeName?.toLowerCase() === 'cotton' ? 'Issue Both Cones' : 'Issue Cone')}
+            <button className="btn-primary" onClick={handleIssueCone} disabled={issuingCones || isBlocked}>
+              {issuingCones ? t('loading') : (usesTwoColors ? 'Issue Both Cones' : 'Issue Cone')}
             </button>
           </div>
         </div>
       </BottomSheet>
     </MainLayout>
   )
+
+  function renderConeSummaryCard(colorName, limitKg, issuedKg) {
+    const diff = issuedKg - limitKg;
+    let badgeText = '';
+    let badgeColor = '';
+    let badgeBg = '';
+
+    const buffer = usesTwoColors ? 3 : 5;
+
+    if (Math.abs(diff) <= 0.001) {
+      badgeText = "✓ Fully Issued";
+      badgeColor = "#15803D";
+      badgeBg = "#DCFCE7";
+    } else if (diff < -0.001) {
+      badgeText = `Remaining: ${formatWeight(Math.abs(diff))}`;
+      badgeColor = "#1D4ED8";
+      badgeBg = "#DBEAFE";
+    } else {
+      badgeText = `Extra: +${formatWeight(diff)}`;
+      if (diff <= buffer) {
+        badgeColor = "#B45309";
+        badgeBg = "#FEF3C7";
+      } else {
+        badgeColor = "#B91C1C";
+        badgeBg = "#FEE2E2";
+      }
+    }
+
+    const percent = limitKg > 0 ? Math.min((issuedKg / limitKg) * 100, 999) : 0;
+    const barFill = Math.min(percent, 100);
+    
+    let barColor = "#22C55E";
+    if (diff > 0.001) {
+      if (diff <= buffer) {
+        barColor = "#F59E0B";
+      } else {
+        barColor = "#EF4444";
+      }
+    }
+
+    return (
+      <div className="card" style={{ marginBottom: '12px' }}>
+        <p style={{ fontWeight: 600, fontSize: '15px', color: '#1A1A1A', margin: '0 0 10px' }}>{colorName}</p>
+        
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+          <div>
+            <p style={{ fontSize: '12px', color: '#6B7280', margin: '0 0 2px' }}>Limit</p>
+            <p style={{ fontWeight: 600, fontSize: '14px', color: '#374151', margin: 0 }}>{formatWeight(limitKg)}</p>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <p style={{ fontSize: '12px', color: '#6B7280', margin: '0 0 2px' }}>Issued</p>
+            <p style={{ fontWeight: 600, fontSize: '14px', color: '#374151', margin: 0 }}>{formatWeight(issuedKg)}</p>
+          </div>
+        </div>
+        
+        <div style={{ marginBottom: '12px' }}>
+          <span style={{ 
+            display: 'inline-block', 
+            padding: '4px 8px', 
+            borderRadius: '12px', 
+            fontSize: '11px', 
+            fontWeight: 600, 
+            color: badgeColor, 
+            background: badgeBg 
+          }}>
+            {badgeText}
+          </span>
+        </div>
+        
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ flex: 1, height: '8px', background: '#F3F4F6', borderRadius: '4px', overflow: 'hidden' }}>
+            <div style={{ 
+              width: `${barFill}%`, 
+              height: '100%', 
+              background: barColor, 
+              borderRadius: '4px',
+              transition: 'width 0.3s ease'
+            }} />
+          </div>
+          <span style={{ fontSize: '12px', fontWeight: 600, color: '#4B5563', width: '36px', textAlign: 'right' }}>
+            {Math.round(percent)}%
+          </span>
+        </div>
+      </div>
+    )
+  }
 }

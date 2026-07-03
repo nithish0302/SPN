@@ -28,9 +28,16 @@ const recordIssue = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: stock });
 });
 
+const getConeIssuedForWarp = asyncHandler(async (req, res) => {
+  const { warpId } = req.params;
+  const data = await coneService.getConeIssuedForWarp(warpId);
+  res.json({ success: true, data });
+});
+
 module.exports = {
   getConeStocks,
   getConeStockByColorId,
   recordReceipt,
   recordIssue,
+  getConeIssuedForWarp,
 };
