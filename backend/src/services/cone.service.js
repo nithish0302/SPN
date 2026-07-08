@@ -176,8 +176,8 @@ const getConeIssuedForWarp = async (warpId) => {
     { $unwind: "$movements" },
     { 
       $match: { 
-        "movements.type": "issue", 
-        "movements.warpId": warpObjId 
+        "movements.warpId": warpObjId,
+        "movements.type": { $in: ["issue", "return", "reassign_in"] }
       } 
     },
     {
@@ -186,7 +186,15 @@ const getConeIssuedForWarp = async (warpId) => {
           {
             $group: {
               _id: "$colorName",
-              totalIssuedKg: { $sum: "$movements.netWeight" }
+              totalIssuedKg: { 
+                $sum: { 
+                  $cond: [
+                    { $eq: ["$movements.type", "return"] }, 
+                    { $multiply: ["$movements.netWeight", -1] }, 
+                    "$movements.netWeight"
+                  ] 
+                } 
+              }
             }
           },
           {
@@ -203,7 +211,14 @@ const getConeIssuedForWarp = async (warpId) => {
             $project: {
               _id: 0,
               colorName: "$colorName",
-              quantity: "$movements.netWeight",
+              type: "$movements.type",
+              quantity: {
+                $cond: [
+                  { $eq: ["$movements.type", "return"] },
+                  { $multiply: ["$movements.netWeight", -1] },
+                  "$movements.netWeight"
+                ]
+              },
               date: "$movements.movementAt"
             }
           }
@@ -215,10 +230,78 @@ const getConeIssuedForWarp = async (warpId) => {
   return results[0] || { summary: [], movements: [] };
 };
 
+const returnConeForWarp = async (data, userId) => {
+  const { warpId, colorName, quantityKg, movementDate } = data;
+  const warpObjId = toObjectId(warpId, "warpId");
+
+  const stock = await ConeStock.findOne({ colorName: new RegExp(`^${colorName}$`, "i") });
+  if (!stock) {
+    throw new AppError(`Cone stock not found for color ${colorName}`, 404);
+  }
+
+  const warp = await Warp.findById(warpObjId).populate("towelTypeId");
+  if (!warp) {
+    throw new AppError("Warp not found", 404);
+  }
+
+  const movement = {
+    type: "return",
+    netWeight: quantityKg,
+    warpId: warp._id,
+    warpColorName: warp.colorName,
+    warpTowelTypeName: warp.towelTypeId?.name || null,
+    notes: "Returned/reassigned from warp",
+    stockBefore: stock.netWeightOnHand, // physical stock unchanged by this movement alone
+    stockAfter: stock.netWeightOnHand,
+    movementAt: movementDate || new Date(),
+    createdBy: userId,
+  };
+
+  stock.movements.push(movement);
+  await stock.save();
+
+  return stock;
+};
+
+const addConeForWarp = async (data, userId) => {
+  const { warpId, colorName, quantityKg, movementDate } = data;
+  const warpObjId = toObjectId(warpId, "warpId");
+
+  const stock = await ConeStock.findOne({ colorName: new RegExp(`^${colorName}$`, "i") });
+  if (!stock) {
+    throw new AppError(`Cone stock not found for color ${colorName}`, 404);
+  }
+
+  const warp = await Warp.findById(warpObjId).populate("towelTypeId");
+  if (!warp) {
+    throw new AppError("Target warp not found", 404);
+  }
+
+  const movement = {
+    type: "reassign_in",
+    netWeight: quantityKg,
+    warpId: warp._id,
+    warpColorName: warp.colorName,
+    warpTowelTypeName: warp.towelTypeId?.name || null,
+    notes: "Reassigned from another warp",
+    stockBefore: stock.netWeightOnHand, // physical stock unchanged
+    stockAfter: stock.netWeightOnHand,
+    movementAt: movementDate || new Date(),
+    createdBy: userId,
+  };
+
+  stock.movements.push(movement);
+  await stock.save();
+
+  return stock;
+};
+
 module.exports = {
   getConeStocks,
   getConeStockByColorId,
   recordReceipt,
   recordIssue,
   getConeIssuedForWarp,
+  returnConeForWarp,
+  addConeForWarp,
 };

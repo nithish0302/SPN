@@ -34,10 +34,22 @@ const getConeIssuedForWarp = asyncHandler(async (req, res) => {
   res.json({ success: true, data });
 });
 
+const returnForWarp = asyncHandler(async (req, res) => {
+  const stock = await coneService.returnConeForWarp(req.validated.body, req.user._id);
+  res.status(201).json({ success: true, data: stock });
+});
+
+const addForWarp = asyncHandler(async (req, res) => {
+  const stock = await coneService.addConeForWarp(req.validated.body, req.user._id);
+  res.status(201).json({ success: true, data: stock });
+});
+
 module.exports = {
   getConeStocks,
   getConeStockByColorId,
   recordReceipt,
   recordIssue,
   getConeIssuedForWarp,
+  returnForWarp,
+  addForWarp,
 };

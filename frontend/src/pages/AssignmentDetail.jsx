@@ -66,6 +66,16 @@ export default function AssignmentDetail() {
   const [coneMovements, setConeMovements] = useState([])
   const [historyTab, setHistoryTab] = useState('production') // 'production' | 'cone'
 
+  // Return / Reassign Cone state
+  const [showReturnCone, setShowReturnCone] = useState(false)
+  const [returnColor, setReturnColor] = useState('')
+  const [returnMode, setReturnMode] = useState('stock') // 'stock' | 'reassign'
+  const [returnForm, setReturnForm] = useState({
+    totalWeight: '', numCones: '', cardboardType: 'small',
+    reassignQty: '', targetWarpId: ''
+  })
+  const [availableWarps, setAvailableWarps] = useState([])
+
   // ─── Fetch warp detail ───────────────────────────────────────
   const fetchWarp = async () => {
     try {
@@ -336,6 +346,125 @@ export default function AssignmentDetail() {
     }
   }
 
+  // ─── Return / Reassign Cone ──────────────────────────────────
+  const openReturnCone = async () => {
+    const defaultColor = warp?.colorName || ''
+    setReturnColor(defaultColor)
+    setReturnMode('stock')
+    setReturnForm({
+      totalWeight: '', numCones: '', cardboardType: 'small',
+      reassignQty: '', targetWarpId: ''
+    })
+    setShowReturnCone(true)
+    
+    try {
+      const workerId = typeof warp?.assignedWorkerId === 'object' ? warp?.assignedWorkerId._id : warp?.assignedWorkerId
+      if (workerId) {
+        const res = await api.get(`/warps?workerId=${workerId}&status=active`)
+        const warps = res.data?.data || []
+        // we'll dynamically filter in the UI based on returnColor, so save all for worker here
+        setAvailableWarps(warps.filter(w => w._id !== warp._id))
+      }
+    } catch {
+      setAvailableWarps([])
+    }
+  }
+
+  const handleReturnConeStock = async () => {
+    const total = Number(returnForm.totalWeight)
+    const num = Number(returnForm.numCones)
+    if (isNaN(total) || total <= 0) return toast.error("Enter a valid total weight")
+    if (isNaN(num) || num <= 0 || !Number.isInteger(num)) return toast.error("Enter a valid number of cones")
+
+    const cardboardKg = returnForm.cardboardType === 'small' ? 0.030 : 0.050
+    const netWeightToReturn = total - (cardboardKg * num)
+    if (netWeightToReturn <= 0) return toast.error("Net weight must be > 0")
+    
+    const maxReturnable = returnColor === warp?.colorName ? primaryIssuedSoFar : secondaryIssuedSoFar
+    if (netWeightToReturn > maxReturnable) return toast.error(`Cannot return more than originally issued (${formatWeight(maxReturnable)})`)
+
+    setSaving(true)
+    try {
+      const cRes = await api.get('/colors?colorType=cone')
+      const colors = cRes.data?.data || []
+      const c = colors.find(c => c.name?.toLowerCase() === returnColor?.toLowerCase())
+      if (!c) throw new Error(`Cone color ${returnColor} not found in colors master`)
+      
+      await api.post(`/cone-stocks/${c._id}/receipt`, {
+        netWeight: netWeightToReturn,
+        notes: `Returned from warp assignment`
+      })
+
+      await api.post(`/cone-stocks/return-for-warp`, {
+        warpId: warp._id,
+        colorName: returnColor,
+        quantityKg: netWeightToReturn,
+        movementDate: new Date().toISOString()
+      })
+
+      toast.success(`Returned ${formatWeight(netWeightToReturn)} to cone stock`)
+      setShowReturnCone(false)
+      fetchWarp()
+      
+      const issuedRes = await api.get(`/cone-stocks/issued-for-warp/${warp._id}`)
+      const issuedSummary = issuedRes.data?.data?.summary || []
+      setConeMovements(issuedRes.data?.data?.movements || [])
+      setPrimaryIssuedSoFar(issuedSummary.find(i => i.colorName?.toLowerCase() === warp?.colorName?.toLowerCase())?.totalIssuedKg || 0)
+      if (usesTwoColors) {
+        setSecondaryIssuedSoFar(issuedSummary.find(i => i.colorName?.toLowerCase() === secondaryColorName.toLowerCase())?.totalIssuedKg || 0)
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Error returning cone')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleReturnConeReassign = async () => {
+    const qty = Number(returnForm.reassignQty)
+    if (isNaN(qty) || qty <= 0) return toast.error("Enter a valid quantity")
+    
+    const maxReturnable = returnColor === warp?.colorName ? primaryIssuedSoFar : secondaryIssuedSoFar
+    if (qty > maxReturnable) return toast.error(`Cannot reassign more than originally issued (${formatWeight(maxReturnable)})`)
+    if (!returnForm.targetWarpId) return toast.error("Select a target assignment")
+
+    setSaving(true)
+    try {
+      await api.post(`/cone-stocks/return-for-warp`, {
+        warpId: warp._id,
+        colorName: returnColor,
+        quantityKg: qty,
+        movementDate: new Date().toISOString()
+      })
+
+      await api.post(`/cone-stocks/add-for-warp`, {
+        warpId: returnForm.targetWarpId,
+        colorName: returnColor,
+        quantityKg: qty,
+        movementDate: new Date().toISOString()
+      })
+
+      const targetWarp = availableWarps.find(w => w._id === returnForm.targetWarpId)
+      const targetName = targetWarp ? `${targetWarp.towelTypeName || targetWarp.towelTypeId?.name || ''} M-${targetWarp.assignedMachineNumber}` : 'target assignment'
+      toast.success(`Moved ${formatWeight(qty)} to ${targetName}`)
+      
+      setShowReturnCone(false)
+      fetchWarp()
+      
+      const issuedRes = await api.get(`/cone-stocks/issued-for-warp/${warp._id}`)
+      const issuedSummary = issuedRes.data?.data?.summary || []
+      setConeMovements(issuedRes.data?.data?.movements || [])
+      setPrimaryIssuedSoFar(issuedSummary.find(i => i.colorName?.toLowerCase() === warp?.colorName?.toLowerCase())?.totalIssuedKg || 0)
+      if (usesTwoColors) {
+        setSecondaryIssuedSoFar(issuedSummary.find(i => i.colorName?.toLowerCase() === secondaryColorName.toLowerCase())?.totalIssuedKg || 0)
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Error reassigning cone')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   // Recalculate net weights live
   useEffect(() => {
     const calcNet = (totalStr, numStr, type) => {
@@ -495,6 +624,22 @@ export default function AssignmentDetail() {
   const secondaryBlocked = usesTwoColors && newSecondaryTotalKg > secondaryHardCapKg
   const isBlocked = primaryBlocked || secondaryBlocked
 
+  let coneIssuedText = "—"
+  if (primaryLimitKg > 0) {
+    if (usesTwoColors) {
+      const secAbbr = secondaryColorName?.[0] || 'W'
+      const priAbbr = warp?.colorName?.[0] || 'R'
+      coneIssuedText = `${secAbbr}: ${formatWeight(secondaryIssuedSoFar)}/${formatWeight(secondaryLimitKg)} · ${priAbbr}: ${formatWeight(primaryIssuedSoFar)}/${formatWeight(primaryLimitKg)}`
+    } else {
+      coneIssuedText = `${formatWeight(primaryIssuedSoFar)} / ${formatWeight(primaryLimitKg)}`
+    }
+  }
+
+  const isLimitReached = primaryLimitKg > 0 && (
+    primaryIssuedSoFar >= primaryLimitKg || 
+    (usesTwoColors && secondaryIssuedSoFar >= secondaryLimitKg)
+  );
+
   return (
     <MainLayout
       showBack
@@ -537,8 +682,25 @@ export default function AssignmentDetail() {
                   ...(warp.length && warp.length > 1 ? [{ label: t('meter'), value: `${warp.length}m` }] : []),
                   { label: t('targetTowels'), value: warp.targetTowels?.toLocaleString() },
                   { label: t('submittedTowels'), value: submitted.toLocaleString() },
-                  { label: 'Good', value: warp.goodProduced?.toLocaleString() || '0' },
-                  ...(warp.defectiveProduced > 0 ? [{ label: 'Defective', value: warp.defectiveProduced?.toLocaleString() }] : []),
+                  { 
+                    label: 'Cone Issued', 
+                    value: isLimitReached ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span>{coneIssuedText}</span>
+                        <span style={{ 
+                          background: '#ECFDF5', 
+                          color: '#059669', 
+                          border: '1px solid #34D399', 
+                          padding: '2px 8px', 
+                          borderRadius: '12px', 
+                          fontSize: '11px', 
+                          fontWeight: 600 
+                        }}>
+                          Completed
+                        </span>
+                      </div>
+                    ) : coneIssuedText 
+                  },
                 ].map(({ label, value }) => (
                   <div key={label}>
                     <p style={{ fontSize: '11px', color: '#9CA3AF', margin: '0 0 2px', fontWeight: 500 }}>{label}</p>
@@ -562,13 +724,36 @@ export default function AssignmentDetail() {
                     <button className="btn-primary" onClick={openRecord}>
                       <Plus size={16} /> {t('recordProduction')}
                     </button>
-                    <button 
-                      className="btn-secondary" 
-                      style={{ border: '1px solid #40916C', color: '#40916C' }} 
-                      onClick={openIssueCone}
-                    >
-                      <Package size={16} /> Issue Cone
-                    </button>
+                    <div style={{ display: 'flex', gap: '10px' }}>
+                      <button 
+                        className="btn-secondary" 
+                        style={{ 
+                          flex: 1, 
+                          border: '1px solid #40916C', 
+                          color: '#40916C',
+                          opacity: isLimitReached ? 0.5 : 1,
+                          cursor: isLimitReached ? 'not-allowed' : 'pointer'
+                        }} 
+                        onClick={openIssueCone}
+                        disabled={isLimitReached}
+                      >
+                        <Package size={16} /> Issue Cone
+                      </button>
+                      <button 
+                        className="btn-secondary" 
+                        style={{ 
+                          flex: 1, 
+                          border: '1px solid #D97706', 
+                          color: '#D97706',
+                          opacity: !isLimitReached ? 0.5 : 1,
+                          cursor: !isLimitReached ? 'not-allowed' : 'pointer'
+                        }} 
+                        onClick={openReturnCone}
+                        disabled={!isLimitReached}
+                      >
+                        <ArrowRightLeft size={16} /> Return / Reassign
+                      </button>
+                    </div>
                     <div style={{ display: 'flex', gap: '10px' }}>
                       <button className="btn-secondary" style={{ flex: 1 }} onClick={openTransfer}>
                         <ArrowRightLeft size={16} /> {t('transferWork')}
@@ -688,8 +873,10 @@ export default function AssignmentDetail() {
                               </div>
                             </div>
                             <div style={{ textAlign: 'right' }}>
-                              <span style={{ fontSize: '12px', background: '#F3F4F6', color: '#4B5563', padding: '2px 8px', borderRadius: '10px', fontWeight: 500 }}>
+                              <span style={{ fontSize: '12px', background: '#F3F4F6', color: '#4B5563', padding: '2px 8px', borderRadius: '10px', fontWeight: 500, display: 'inline-block', marginBottom: entry.type === 'issue' ? '4px' : '0' }}>
                                 {entry.colorName}
+                                {entry.type === 'return' ? ' (Returned)' : ''}
+                                {entry.type === 'reassign_in' ? ' (Reassigned in)' : ''}
                               </span>
                             </div>
                           </div>
@@ -1129,6 +1316,167 @@ export default function AssignmentDetail() {
           </div>
         </div>
       </BottomSheet>
+
+      {/* ─── Return / Reassign Cone Sheet ──────────────────────────────────────── */}
+      <BottomSheet 
+        isOpen={showReturnCone} 
+        onClose={() => setShowReturnCone(false)} 
+        title="Return / Reassign Cone" 
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          
+          {/* Mode Toggle */}
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button 
+              style={{
+                flex: 1, padding: '10px', borderRadius: '8px', border: '1px solid',
+                background: returnMode === 'stock' ? '#ECFDF5' : '#FFF',
+                borderColor: returnMode === 'stock' ? '#10B981' : '#E5E7EB',
+                color: returnMode === 'stock' ? '#047857' : '#6B7280',
+                fontWeight: returnMode === 'stock' ? 600 : 500,
+                cursor: 'pointer'
+              }}
+              onClick={() => setReturnMode('stock')}
+            >
+              Return to Stock
+            </button>
+            <button 
+              style={{
+                flex: 1, padding: '10px', borderRadius: '8px', border: '1px solid',
+                background: returnMode === 'reassign' ? '#EFF6FF' : '#FFF',
+                borderColor: returnMode === 'reassign' ? '#3B82F6' : '#E5E7EB',
+                color: returnMode === 'reassign' ? '#1D4ED8' : '#6B7280',
+                fontWeight: returnMode === 'reassign' ? 600 : 500,
+                cursor: 'pointer'
+              }}
+              onClick={() => setReturnMode('reassign')}
+            >
+              Reassign to Warp
+            </button>
+          </div>
+
+          {/* Color Selector */}
+          {usesTwoColors && (
+            <div style={{ marginBottom: '10px' }}>
+              <label className="form-label">Color to Return/Reassign *</label>
+              <div className="toggle-group">
+                <button 
+                  className={`toggle-btn ${returnColor === warp?.colorName ? 'active' : ''}`} 
+                  onClick={() => setReturnColor(warp?.colorName)}
+                >
+                  {warp?.colorName}
+                </button>
+                <button 
+                  className={`toggle-btn ${returnColor === secondaryColorName ? 'active' : ''}`} 
+                  onClick={() => setReturnColor(secondaryColorName)}
+                >
+                  {secondaryColorName}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {returnMode === 'stock' && (
+            <div>
+              <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
+                <div style={{ flex: 1 }}>
+                  <label className="form-label">Total Weight (KG) *</label>
+                  <input className="form-input" type="number" value={returnForm.totalWeight} onChange={e => setReturnForm(f => ({ ...f, totalWeight: e.target.value }))} placeholder="e.g. 5.120" />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label className="form-label">Number of Cones *</label>
+                  <input className="form-input" type="number" value={returnForm.numCones} onChange={e => setReturnForm(f => ({ ...f, numCones: e.target.value }))} placeholder="e.g. 2" />
+                </div>
+              </div>
+              <div style={{ marginBottom: '10px' }}>
+                <label className="form-label">Cardboard Type *</label>
+                <div className="toggle-group">
+                  <button className={`toggle-btn ${returnForm.cardboardType === 'small' ? 'active' : ''}`} onClick={() => setReturnForm(f => ({ ...f, cardboardType: 'small' }))}>Small 30g</button>
+                  <button className={`toggle-btn ${returnForm.cardboardType === 'large' ? 'active' : ''}`} onClick={() => setReturnForm(f => ({ ...f, cardboardType: 'large' }))}>Large 50g</button>
+                </div>
+              </div>
+              
+              {(() => {
+                const total = Number(returnForm.totalWeight) || 0;
+                const num = Number(returnForm.numCones) || 0;
+                const cardKg = returnForm.cardboardType === 'small' ? 0.030 : 0.050;
+                const netToReturn = Math.max(0, total - (cardKg * num));
+                
+                const maxReturnable = returnColor === warp?.colorName ? primaryIssuedSoFar : secondaryIssuedSoFar;
+                
+                let textColor = '#16A34A';
+                if (netToReturn > maxReturnable) textColor = '#DC2626';
+
+                return (
+                  <p style={{ fontSize: '14px', margin: '0 0 10px', color: textColor, fontWeight: 600 }}>
+                    Net Weight to Return: {formatWeight(netToReturn)}
+                    {netToReturn > maxReturnable && (
+                      <span style={{ display: 'block', fontSize: '12px', color: '#DC2626', marginTop: '4px' }}>
+                        ❌ Cannot return more than originally issued ({formatWeight(maxReturnable)})
+                      </span>
+                    )}
+                  </p>
+                )
+              })()}
+
+              <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
+                <button className="btn-secondary" onClick={() => setShowReturnCone(false)}>{t('cancel')}</button>
+                <button className="btn-primary" onClick={handleReturnConeStock} disabled={saving}>
+                  {saving ? t('loading') : 'Return to Stock'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {returnMode === 'reassign' && (
+            <div>
+              <div style={{ marginBottom: '10px' }}>
+                <label className="form-label">Quantity to Reassign (KG) *</label>
+                <input className="form-input" type="number" value={returnForm.reassignQty} onChange={e => setReturnForm(f => ({ ...f, reassignQty: e.target.value }))} placeholder="e.g. 1.250" />
+                {(() => {
+                  const maxReturnable = returnColor === warp?.colorName ? primaryIssuedSoFar : secondaryIssuedSoFar;
+                  if (Number(returnForm.reassignQty) > maxReturnable) {
+                    return (
+                      <p style={{ fontSize: '12px', color: '#DC2626', margin: '4px 0 0' }}>
+                        ❌ Cannot reassign more than originally issued ({formatWeight(maxReturnable)})
+                      </p>
+                    )
+                  }
+                  return null;
+                })()}
+              </div>
+              <div style={{ marginBottom: '14px' }}>
+                <label className="form-label">Target Assignment *</label>
+                <select 
+                  className="form-select" 
+                  value={returnForm.targetWarpId} 
+                  onChange={e => setReturnForm(f => ({ ...f, targetWarpId: e.target.value }))}
+                >
+                  <option value="">Select target assignment...</option>
+                  {availableWarps.filter(w => w.colorName?.toLowerCase() === returnColor?.toLowerCase()).map(w => (
+                    <option key={w._id} value={w._id}>
+                      M-{w.assignedMachineNumber} · {w.towelTypeName || w.towelTypeId?.name}
+                    </option>
+                  ))}
+                </select>
+                {availableWarps.filter(w => w.colorName?.toLowerCase() === returnColor?.toLowerCase()).length === 0 && (
+                  <p style={{ fontSize: '12px', color: '#6B7280', margin: '4px 0 0' }}>
+                    No other active assignments found for this worker with {returnColor} color.
+                  </p>
+                )}
+              </div>
+              
+              <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
+                <button className="btn-secondary" onClick={() => setShowReturnCone(false)}>{t('cancel')}</button>
+                <button className="btn-primary" onClick={handleReturnConeReassign} disabled={saving || availableWarps.length === 0}>
+                  {saving ? t('loading') : 'Reassign to Warp'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </BottomSheet>
+
     </MainLayout>
   )
 

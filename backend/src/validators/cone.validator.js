@@ -96,7 +96,42 @@ const validateConeIssue = (body) => {
   return { valid: false, errors };
 };
 
+const validateReturnForWarp = (body) => {
+  const errors = [];
+  const warpId = validateObjectIdField(body.warpId, "warpId", errors);
+  
+  let colorName = trimString(body.colorName);
+  if (!colorName) {
+    errors.push("colorName is required");
+  }
+
+  const quantityKg = validatePositiveNumber(body.quantityKg, "quantityKg", errors);
+
+  const value = { warpId, colorName, quantityKg };
+
+  if (body.movementDate) {
+    const d = new Date(body.movementDate);
+    if (isNaN(d.getTime())) {
+      errors.push("movementDate must be a valid date");
+    } else {
+      value.movementDate = d;
+    }
+  }
+
+  if (!errors.length) {
+    return { valid: true, value };
+  }
+  return { valid: false, errors };
+};
+
+const validateAddForWarp = (body) => {
+  // It uses the same validation logic as return
+  return validateReturnForWarp(body);
+};
+
 module.exports = {
   validateConeReceipt,
   validateConeIssue,
+  validateReturnForWarp,
+  validateAddForWarp,
 };

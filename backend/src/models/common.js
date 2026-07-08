@@ -35,7 +35,7 @@ const enums = {
   paymentStatus: ["unpaid", "partial", "paid"],
   customerPaymentType: ["full", "partial"],
   recordStatus: ["active", "voided"],
-  coneMovementType: ["receipt", "issue"],
+  coneMovementType: ["receipt", "issue", "return", "reassign_in", "adjustment"],
   towelMovementType: ["production_in", "production_reversal", "invoice_out", "invoice_reversal", "manual_addition"],
   paymentMethod: ["cash", "bank_transfer", "upi"],
   userRole: ["admin", "worker"],
