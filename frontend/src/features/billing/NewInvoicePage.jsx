@@ -231,7 +231,7 @@ export default function NewInvoicePage() {
 
   return (
     <MainLayout title="New Invoice" showBack={true} onBack={() => navigate('/billing')}>
-      <div className="page-content" style={{ paddingBottom: '200px' }}>
+      <div className="page-content new-invoice-content">
 
         <div className="card" style={{ marginBottom: '16px' }}>
           <div style={{ marginBottom: '16px' }}>
@@ -412,18 +412,7 @@ export default function NewInvoicePage() {
 
       </div>
 
-      <div style={{
-        position: 'fixed',
-        bottom: '64px',
-        left: 0,
-        right: 0,
-        display: 'flex',
-        gap: '8px',
-        padding: '12px 16px',
-        background: '#ffffff',
-        borderTop: '1px solid #E5E7EB',
-        zIndex: 50
-      }}>
+      <div className="invoice-btn-bar">
         <div style={{ display: 'flex', flexWrap: 'wrap-reverse', gap: '12px', width: '100%' }}>
           <button className="btn-secondary" style={{ flex: '1 1 100px', minWidth: '100px' }} onClick={() => navigate('/billing')}>
             Cancel
@@ -433,6 +422,31 @@ export default function NewInvoicePage() {
           </button>
         </div>
       </div>
+      <style dangerouslySetInnerHTML={{
+        __html: `
+        .invoice-btn-bar {
+          display: flex;
+          gap: 8px;
+          padding: 12px 16px;
+          border-top: 1px solid #E5E7EB;
+          background: #ffffff;
+          margin-top: 24px;
+        }
+        .new-invoice-content { padding-bottom: 40px; }
+        
+        @media (max-width: 767px) {
+          .invoice-btn-bar {
+            position: fixed !important;
+            bottom: 64px !important;
+            left: 0 !important;
+            right: 0 !important;
+            margin-top: 0 !important;
+            z-index: 50 !important;
+          }
+          .new-invoice-content { padding-bottom: 230px !important; }
+        }
+        `
+      }} />
     </MainLayout>
   )
 }

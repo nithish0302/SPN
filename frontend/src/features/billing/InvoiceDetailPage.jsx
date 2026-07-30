@@ -347,9 +347,10 @@ export default function InvoiceDetailPage() {
             const mon = format(new Date(invoice.date), 'M')
             const yr = format(new Date(invoice.date), 'yy')
             const customer = invoice.customerSnapshot?.name || invoice.customerName
+            const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
             document.title = `${billNo} ${mon} ${yr} ${customer}`
             window.onafterprint = () => { document.title = original }
-            setTimeout(() => window.print(), 600)
+            setTimeout(() => window.print(), isMobile ? 1500 : 600)
           }}>
             <Printer size={18} style={{ marginRight: '6px' }} />
             Print / PDF

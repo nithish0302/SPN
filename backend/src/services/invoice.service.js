@@ -5,6 +5,15 @@ const { toObjectId } = require("../utils/mongooseHelpers");
 
 const populateAudit = { path: "createdBy updatedBy voidedBy", select: "name username" };
 
+const getFinancialYearPrefix = () => {
+  const now = new Date()
+  const month = now.getMonth() + 1
+  const year = now.getFullYear()
+  const startYear = month >= 4 ? year : year - 1
+  const endYear = startYear + 1
+  return `${String(startYear).slice(-2)}-${String(endYear).slice(-2)}`
+}
+
 const listInvoices = async (filters = {}) => {
   const query = {};
   if (filters.customerId) query.customerId = toObjectId(filters.customerId, "customerId");
@@ -52,15 +61,7 @@ const createInvoice = async (data, userId) => {
   if (!customer) throw new AppError("Customer not found", 404);
   if (!customer.isActive) throw new AppError("Cannot invoice an inactive customer", 400);
 
-  const now = new Date(data.invoiceDate || Date.now());
-  const year = now.getFullYear();
-  const month = now.getMonth() + 1;
-  let fyStr = '';
-  if (month >= 4) {
-    fyStr = `${year.toString().slice(-2)}-${(year + 1).toString().slice(-2)}`;
-  } else {
-    fyStr = `${(year - 1).toString().slice(-2)}-${year.toString().slice(-2)}`;
-  }
+  const fyStr = getFinancialYearPrefix();
   const prefix = `${fyStr}/`;
 
   const newSubTotal = Number((data.rows.reduce((sum, r) => sum + (Number(r.quantity) * Number(r.rate || 0)), 0)).toFixed(2));
