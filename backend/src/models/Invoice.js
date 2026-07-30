@@ -42,7 +42,6 @@ const invoiceSchema = new mongoose.Schema(
     invoiceNumber: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
     },
     date: {
@@ -136,7 +135,7 @@ const invoiceSchema = new mongoose.Schema(
   }
 );
 
-invoiceSchema.index({ invoiceNumber: 1 });
+invoiceSchema.index({ invoiceNumber: 1 }, { unique: true });
 invoiceSchema.index({ customerId: 1, date: -1 });
 invoiceSchema.index({ status: 1 });
 

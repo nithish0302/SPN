@@ -8,7 +8,6 @@ const customerSchema = new mongoose.Schema(
       required: true,
       trim: true,
       maxlength: 150,
-      unique: true,
     },
     gstNumber: {
       type: String,
