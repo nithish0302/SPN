@@ -126,6 +126,41 @@ export default function InvoiceDetailPage() {
     }
   }
 
+  const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+
+  const handleWhatsAppShare = async () => {
+    const { jsPDF } = await import('jspdf')
+    const html2canvas = (await import('html2canvas')).default
+    
+    const element = document.getElementById('printable-invoice')
+    const canvas = await html2canvas(element, { scale: 2, useCORS: true })
+    const imgData = canvas.toDataURL('image/png')
+    
+    const pdf = new jsPDF('p', 'mm', 'a4')
+    const pageWidth = pdf.internal.pageSize.getWidth()
+    const pageHeight = (canvas.height * pageWidth) / canvas.width
+    pdf.addImage(imgData, 'PNG', 0, 0, pageWidth, pageHeight)
+    
+    const parts = invoice.invoiceNumber.split('/')
+    const billNo = parts[parts.length - 1]
+    const mon = format(new Date(invoice.date), 'M')
+    const yr = format(new Date(invoice.date), 'yy')
+    const customer = invoice.customerSnapshot?.name || invoice.customerName
+    const fileName = `${billNo} ${mon} ${yr} ${customer}.pdf`
+    
+    const blob = pdf.output('blob')
+    const file = new File([blob], fileName, { type: 'application/pdf' })
+    
+    if (navigator.share && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        files: [file],
+        title: fileName,
+      })
+    } else {
+      pdf.save(fileName)
+    }
+  }
+
   return (
     <MainLayout title={`Invoice ${invoice.invoiceNumber}`} showBack={true} onBack={() => navigate('/billing')}>
       <div className="page-content invoice-page-content">
@@ -354,6 +389,28 @@ export default function InvoiceDetailPage() {
             <Printer size={18} style={{ marginRight: '6px' }} />
             Print / PDF
           </button>
+          {isMobile && (
+            <button
+              onClick={handleWhatsAppShare}
+              style={{
+                flex: 1,
+                background: '#25D366',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '12px',
+                fontSize: '14px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px'
+              }}
+            >
+              Share via WhatsApp
+            </button>
+          )}
         </div>
       </div>
 
