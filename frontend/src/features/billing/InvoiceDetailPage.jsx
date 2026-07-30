@@ -61,6 +61,20 @@ export default function InvoiceDetailPage() {
     fetchData()
   }, [id])
 
+  useEffect(() => {
+    if (invoice) {
+      const parts = invoice.invoiceNumber.split('/')
+      const billNo = parts[parts.length - 1]
+      const mon = format(new Date(invoice.date), 'M')
+      const yr = format(new Date(invoice.date), 'yy')
+      const customer = invoice.customerSnapshot?.name || invoice.customerName
+      document.title = `${billNo} ${mon} ${yr} ${customer}`
+    }
+    return () => {
+      document.title = 'SPN TEX Production ERP'
+    }
+  }, [invoice])
+
   const handleVoid = async () => {
     const reason = window.prompt("Enter reason for voiding this invoice:")
     if (!reason) return
