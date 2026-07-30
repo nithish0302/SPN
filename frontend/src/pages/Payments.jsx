@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Plus, CreditCard, CheckCircle } from 'lucide-react'
 import api from '../services/api'
 import toast from 'react-hot-toast'
@@ -325,6 +326,7 @@ function WorkerPaymentDetail({ worker, earnings, payments, loadingPayments, onBa
 
 // ─── Main Component ───────────────────────────────────────────────────
 export default function Payments() {
+  const navigate = useNavigate()
   const { t } = useLang()
   const [level, setLevel] = useState('list')           // 'list' | 'detail'
   const [selectedWorker, setSelectedWorker] = useState(null)
@@ -439,8 +441,11 @@ export default function Payments() {
   return (
     <MainLayout
       title={level === 'detail' ? pageTitle : undefined}
-      showBack={level === 'detail'}
-      onBack={goBack}
+      showBack={true}
+      onBack={() => {
+        if (level === 'detail') goBack()
+        else navigate(-1)
+      }}
       rightContent={
         level === 'list' ? (
           <button
