@@ -347,10 +347,9 @@ export default function InvoiceDetailPage() {
             const mon = format(new Date(invoice.date), 'M')
             const yr = format(new Date(invoice.date), 'yy')
             const customer = invoice.customerSnapshot?.name || invoice.customerName
-            const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
             document.title = `${billNo} ${mon} ${yr} ${customer}`
             window.onafterprint = () => { document.title = original }
-            setTimeout(() => window.print(), isMobile ? 1500 : 600)
+            window.print()
           }}>
             <Printer size={18} style={{ marginRight: '6px' }} />
             Print / PDF
@@ -467,6 +466,19 @@ export default function InvoiceDetailPage() {
         }
 
         @media print {
+          #printable-invoice .invoice-meta-row table {
+            display: table !important;
+          }
+          #printable-invoice .invoice-meta-row td {
+            display: table-cell !important;
+            width: 50% !important;
+            border-right: 1px solid #000 !important;
+            border-bottom: none !important;
+            word-break: normal !important;
+          }
+          #printable-invoice .invoice-meta-row td:last-child {
+            border-right: none !important;
+          }
           .invoice-action-bar { display: none !important; }
           .invoice-page-content { padding-bottom: 0 !important; }
           #printable-invoice .company-header-table {
