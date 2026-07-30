@@ -61,6 +61,12 @@ const validateCreateWorkerPayment = (body) => {
     else value.paymentDate = d;
   }
 
+  if (body.productionDate) {
+    const d = parseDate(body.productionDate);
+    if (!d) errors.push("productionDate must be a valid date");
+    else value.productionDate = d;
+  }
+
   if (body.paymentMethod !== undefined) {
     if (!enums.paymentMethod.includes(body.paymentMethod)) {
       errors.push(`paymentMethod must be one of: ${enums.paymentMethod.join(", ")}`);

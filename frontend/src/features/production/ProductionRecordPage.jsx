@@ -173,7 +173,7 @@ const ProductionRecordPage = () => {
                   const machineId = typeof w.assignedMachineId === 'object' ? w.assignedMachineId._id : w.assignedMachineId;
                   const mNumber = typeof w.assignedMachineId === 'object' ? w.assignedMachineId.machineNumber : w.assignedMachineNumber;
                   return (
-                    <option key={machineId} value={machineId}>Machine {mNumber} (Warp {w.warpNumber || 'Active'})</option>
+                    <option key={machineId} value={machineId}>Machine {mNumber} (Active)</option>
                   );
                 })}
               </select>
@@ -236,7 +236,7 @@ const ProductionRecordPage = () => {
                   </div>
                   <div>
                     <p className="text-blue-600/70 mb-1">Active Warp No.</p>
-                    <p className="font-semibold text-blue-900">{activeWarp.warpNumber || 'N/A'} {activeWarp.beamNumber ? `(Beam: ${activeWarp.beamNumber})` : ''}</p>
+                    <p className="font-semibold text-blue-900">{activeWarp.towelTypeName || 'N/A'}</p>
                   </div>
                   <div>
                     <p className="text-blue-600/70 mb-1">Warp Color</p>

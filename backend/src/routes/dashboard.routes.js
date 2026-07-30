@@ -1,12 +1,16 @@
 const express = require("express");
 const asyncHandler = require("../utils/asyncHandler");
-const { Worker, Warp, ConeStock } = require("../models");
+const { Worker, Warp, ConeStock, Invoice, Customer } = require("../models");
 
 const router = express.Router();
 
 // GET /api/dashboard — summary stats for the mobile dashboard
 router.get("/", asyncHandler(async (req, res) => {
-  const [activeWarps, coneStocks, workers] = await Promise.all([
+  const now = new Date();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+
+  const [activeWarps, coneStocks, workers, invoicesThisMonth, customers] = await Promise.all([
     Warp.find({ status: "active", assignedWorkerId: { $ne: null } })
       .populate("assignedWorkerId", "name isActive pendingBalance")
       .populate("assignedMachineId", "machineNumber label")
@@ -14,6 +18,11 @@ router.get("/", asyncHandler(async (req, res) => {
       .lean(),
     ConeStock.find().lean(),
     Worker.find({ isActive: true }).lean(),
+    Invoice.find({
+      date: { $gte: startOfMonth, $lte: endOfMonth },
+      status: { $ne: "voided" }
+    }).lean(),
+    Customer.find({ isActive: true }).lean(),
   ]);
 
   // Low stock: below 10 kg
@@ -41,15 +50,21 @@ router.get("/", asyncHandler(async (req, res) => {
 
   const activeWorkerList = Object.values(workerMap).filter(w => w.activeWarpCount > 0);
   const totalPendingBalance = workers.reduce((sum, w) => sum + (w.pendingBalance || 0), 0);
+  const totalCustomerPending = customers.reduce((sum, c) => sum + (c.pendingBalance || 0), 0);
+  const totalInvoicedThisMonth = invoicesThisMonth.reduce((sum, inv) => sum + (inv.totalAmount || 0), 0);
+  const invoicesThisMonthCount = invoicesThisMonth.length;
 
   res.json({
     success: true,
     data: {
       activeAssignmentCount: activeWarps.length,
       activeWorkerCount: activeWorkerList.length,
-      totalPendingBalance,
+      totalPendingBalance, // for workers
       lowStockCones,
       activeWorkers: activeWorkerList,
+      totalCustomerPending,
+      totalInvoicedThisMonth,
+      invoicesThisMonthCount,
     },
   });
 }));

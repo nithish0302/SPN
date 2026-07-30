@@ -48,6 +48,22 @@ const validateInvoiceQuery = (query) => {
     }
   }
 
+  if (query.page !== undefined) {
+    const page = Number(query.page);
+    if (Number.isInteger(page) && page > 0) value.page = page;
+    else errors.push("page must be a positive integer");
+  }
+
+  if (query.limit !== undefined) {
+    const limit = Number(query.limit);
+    if (Number.isInteger(limit) && limit > 0) value.limit = limit;
+    else errors.push("limit must be a positive integer");
+  }
+
+  if (query.search !== undefined) {
+    value.search = trimString(query.search);
+  }
+
   return errors.length ? { valid: false, errors } : { valid: true, value };
 };
 
@@ -60,10 +76,16 @@ const validateRow = (row, index, errors, valueRows) => {
     valueRow.towelTypeId = row.towelTypeId;
   }
 
-  if (!isValidObjectId(row.colorId)) {
-    errors.push(`rows[${index}].colorId must be a valid id`);
+  if (row.description === undefined || row.description === null || trimString(row.description) === "") {
+    errors.push(`rows[${index}].description is required`);
   } else {
-    valueRow.colorId = row.colorId;
+    valueRow.description = trimString(row.description);
+  }
+
+  if (row.hsnCode !== undefined) {
+    valueRow.hsnCode = trimString(row.hsnCode);
+  } else {
+    valueRow.hsnCode = "520811";
   }
 
   if (row.quantity === undefined || row.quantity === null) {
@@ -77,12 +99,12 @@ const validateRow = (row, index, errors, valueRows) => {
     }
   }
 
-  if (row.overrideRate !== undefined) {
-    const rate = Number(row.overrideRate);
+  if (row.rate !== undefined) {
+    const rate = Number(row.rate);
     if (Number.isNaN(rate) || rate < 0) {
-      errors.push(`rows[${index}].overrideRate must be a positive number`);
+      errors.push(`rows[${index}].rate must be a positive number`);
     } else {
-      valueRow.overrideRate = rate;
+      valueRow.rate = rate;
     }
   }
 
@@ -125,12 +147,20 @@ const validateCreateInvoice = (body) => {
     else value.vehicleNumber = vn;
   }
 
-  if (body.taxAmount !== undefined) {
-    const tax = Number(body.taxAmount);
-    if (Number.isNaN(tax) || tax < 0) errors.push("taxAmount must be a non-negative number");
-    else value.taxAmount = tax;
+  if (body.sgstAmount !== undefined) {
+    const tax = Number(body.sgstAmount);
+    if (Number.isNaN(tax) || tax < 0) errors.push("sgstAmount must be a non-negative number");
+    else value.sgstAmount = tax;
   } else {
-    value.taxAmount = 0;
+    value.sgstAmount = 0;
+  }
+
+  if (body.cgstAmount !== undefined) {
+    const tax = Number(body.cgstAmount);
+    if (Number.isNaN(tax) || tax < 0) errors.push("cgstAmount must be a non-negative number");
+    else value.cgstAmount = tax;
+  } else {
+    value.cgstAmount = 0;
   }
 
   if (body.notes !== undefined) {
@@ -150,49 +180,7 @@ const validateCreateInvoice = (body) => {
 };
 
 const validateEditInvoice = (body) => {
-  const errors = [];
-  const value = {};
-
-  if (body.consigneeName !== undefined) {
-    const name = trimString(body.consigneeName);
-    if (name.length > 200) errors.push("consigneeName must be at most 200 characters");
-    else value.consigneeName = name;
-  }
-
-  if (body.consigneeAddress !== undefined) {
-    const address = trimString(body.consigneeAddress);
-    if (address.length > 500) errors.push("consigneeAddress must be at most 500 characters");
-    else value.consigneeAddress = address;
-  }
-
-  if (body.vehicleNumber !== undefined) {
-    const vn = trimString(body.vehicleNumber);
-    if (vn.length > 50) errors.push("vehicleNumber must be at most 50 characters");
-    else value.vehicleNumber = vn;
-  }
-
-  if (body.taxAmount !== undefined) {
-    const tax = Number(body.taxAmount);
-    if (Number.isNaN(tax) || tax < 0) errors.push("taxAmount must be a non-negative number");
-    else value.taxAmount = tax;
-  }
-
-  if (body.notes !== undefined) {
-    const notes = trimString(body.notes);
-    if (notes.length > 500) errors.push("notes must be at most 500 characters");
-    else value.notes = notes;
-  }
-
-  if (body.rows !== undefined) {
-    if (!Array.isArray(body.rows) || body.rows.length === 0) {
-      errors.push("rows must be a non-empty array");
-    } else {
-      value.rows = [];
-      body.rows.forEach((row, index) => validateRow(row, index, errors, value.rows));
-    }
-  }
-
-  return errors.length ? { valid: false, errors } : { valid: true, value };
+  return validateCreateInvoice(body);
 };
 
 const validateVoidInvoice = (body) => {

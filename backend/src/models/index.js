@@ -15,4 +15,8 @@ module.exports = {
   WrapStock: require("./WrapStock"),
 
   WorkerPayment: require("./WorkerPayment"),
+
+  Customer: require("./Customer"),
+  Invoice: require("./Invoice"),
+  CustomerPayment: require("./CustomerPayment"),
 };

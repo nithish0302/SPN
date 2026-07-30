@@ -5,6 +5,7 @@ const {
   recordProductionController,
   editProductionController,
   voidProductionController,
+  getProductionByDateController,
 } = require("../controllers/production.controller");
 const {
   validateRecordProduction,
@@ -21,6 +22,8 @@ const router = express.Router();
 router.use(requireUser);
 
 router.get("/", validate(validateProductionQuery, "query"), listProductionEntriesController);
+
+router.get("/production-by-date", getProductionByDateController);
 
 router.get("/:id", getProductionEntryByIdController);
 

@@ -22,6 +22,12 @@ import ConeStock from './pages/ConeStock'
 import WrapStock from './pages/WrapStock'
 import Payments from './pages/Payments'
 import MasterData from './pages/MasterData'
+import More from './pages/More'
+
+import BillingPage from './features/billing/BillingPage'
+import NewInvoicePage from './features/billing/NewInvoicePage'
+import InvoiceDetailPage from './features/billing/InvoiceDetailPage'
+import EditInvoicePage from './features/billing/EditInvoicePage'
 
 function AppInit({ children }) {
   const { token, login, logout } = useAuthStore()
@@ -137,8 +143,15 @@ function App() {
               {/* Payments */}
               <Route path="/payments" element={<Payments />} />
 
+              {/* Billing & Invoices */}
+              <Route path="/billing" element={<BillingPage />} />
+              <Route path="/billing/new" element={<NewInvoicePage />} />
+              <Route path="/billing/:id" element={<InvoiceDetailPage />} />
+              <Route path="/billing/:id/edit" element={<EditInvoicePage />} />
+
               {/* More / Master Data */}
-              <Route path="/more" element={<MasterData />} />
+              <Route path="/master-data" element={<MasterData />} />
+              <Route path="/more" element={<More />} />
 
               {/* Catch-all redirect */}
               <Route path="*" element={<Navigate to="/dashboard" replace />} />

@@ -3,43 +3,46 @@
 /* ─── SPN TEX Design Token System ─── */
 @theme {
   /* Colors */
-  --color-primary:       #1B4332;
+  --color-primary: #1B4332;
   --color-primary-light: #40916C;
-  --color-accent:        #F4A261;
-  --color-accent-light:  #FDE8D8;
-  --color-background:    #F8F9FA;
-  --color-surface:       #FFFFFF;
-  --color-surface-2:     #F1F3F0;
-  --color-danger:        #DC2626;
-  --color-success:       #16A34A;
-  --color-border:        #E5E7EB;
-  --color-text-primary:  #1A1A1A;
-  --color-text-secondary:#6B7280;
+  --color-accent: #F4A261;
+  --color-accent-light: #FDE8D8;
+  --color-background: #F8F9FA;
+  --color-surface: #FFFFFF;
+  --color-surface-2: #F1F3F0;
+  --color-danger: #DC2626;
+  --color-success: #16A34A;
+  --color-border: #E5E7EB;
+  --color-text-primary: #1A1A1A;
+  --color-text-secondary: #6B7280;
 
   /* Typography */
   --font-display: 'Poppins', sans-serif;
-  --font-body:    'Inter', sans-serif;
-  --font-tamil:   'Noto Sans Tamil', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-tamil: 'Noto Sans Tamil', sans-serif;
 
   /* Radius */
   --radius-card: 12px;
 
   /* Shadow */
-  --shadow-card: 0 1px 3px rgba(0,0,0,0.08);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 /* ─── Base Reset ─── */
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
 
-html, body {
+html,
+body {
   margin: 0;
   padding: 0;
   background: #F8F9FA;
   font-family: 'Inter', sans-serif;
-  font-size: 16px;
+  font-size: 14px;
   color: #1A1A1A;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -55,6 +58,21 @@ html, body {
   position: relative;
 }
 
+@media (max-width: 430px) {
+  #root {
+    max-width: 100vw;
+    width: 100vw;
+  }
+}
+
+@media (min-width: 768px) {
+  #root {
+    max-width: 100%;
+    display: flex;
+    font-size: 13px;
+  }
+}
+
 /* ─── Tamil Language Mode ─── */
 .lang-ta {
   font-family: 'Noto Sans Tamil', sans-serif;
@@ -65,7 +83,7 @@ html, body {
   background: #FFFFFF;
   border-radius: 12px;
   padding: 16px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
   border: 1px solid #E5E7EB;
 }
 
@@ -126,10 +144,25 @@ html, body {
 }
 
 /* ─── Status Badges ─── */
-.badge-active   { background: #DCFCE7; color: #15803D; }
-.badge-completed{ background: #F3F4F6; color: #6B7280; }
-.badge-in-use   { background: #FDE8D8; color: #C05621; }
-.badge-inactive { background: #FEF2F2; color: #DC2626; }
+.badge-active {
+  background: #DCFCE7;
+  color: #15803D;
+}
+
+.badge-completed {
+  background: #F3F4F6;
+  color: #6B7280;
+}
+
+.badge-in-use {
+  background: #FDE8D8;
+  color: #C05621;
+}
+
+.badge-inactive {
+  background: #FEF2F2;
+  color: #DC2626;
+}
 
 /* ─── Buttons ─── */
 .btn-primary {
@@ -149,9 +182,19 @@ html, body {
   justify-content: center;
   gap: 6px;
 }
-.btn-primary:hover  { background: #40916C; }
-.btn-primary:active { transform: scale(0.98); }
-.btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.btn-primary:hover {
+  background: #40916C;
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 
 .btn-secondary {
   background: #FFFFFF;
@@ -170,9 +213,19 @@ html, body {
   justify-content: center;
   gap: 6px;
 }
-.btn-secondary:hover  { background: #F1F3F0; }
-.btn-secondary:active { transform: scale(0.98); }
-.btn-secondary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.btn-secondary:hover {
+  background: #F1F3F0;
+}
+
+.btn-secondary:active {
+  transform: scale(0.98);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 
 .btn-danger {
   background: #FFFFFF;
@@ -191,8 +244,14 @@ html, body {
   justify-content: center;
   gap: 6px;
 }
-.btn-danger:hover  { background: #FEF2F2; }
-.btn-danger:active { transform: scale(0.98); }
+
+.btn-danger:hover {
+  background: #FEF2F2;
+}
+
+.btn-danger:active {
+  transform: scale(0.98);
+}
 
 .btn-accent {
   background: #F4A261;
@@ -210,8 +269,14 @@ html, body {
   justify-content: center;
   gap: 6px;
 }
-.btn-accent:hover  { background: #E8914E; }
-.btn-accent:active { transform: scale(0.98); }
+
+.btn-accent:hover {
+  background: #E8914E;
+}
+
+.btn-accent:active {
+  transform: scale(0.98);
+}
 
 /* ─── Form Inputs ─── */
 .form-input {
@@ -227,15 +292,20 @@ html, body {
   transition: border-color 0.15s, box-shadow 0.15s;
   -webkit-appearance: none;
 }
+
 .form-input:focus {
   border-color: #40916C;
   box-shadow: 0 0 0 3px rgba(64, 145, 108, 0.15);
 }
+
 .form-input.error {
   border-color: #DC2626;
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
 }
-.form-input::placeholder { color: #9CA3AF; }
+
+.form-input::placeholder {
+  color: #9CA3AF;
+}
 
 .form-label {
   display: block;
@@ -268,6 +338,7 @@ html, body {
   background-position: right 12px center;
   padding-right: 40px;
 }
+
 .form-select:focus {
   border-color: #40916C;
   box-shadow: 0 0 0 3px rgba(64, 145, 108, 0.15);
@@ -281,6 +352,7 @@ html, body {
   border-radius: 10px;
   overflow: hidden;
 }
+
 .toggle-btn {
   flex: 1;
   padding: 10px;
@@ -292,6 +364,7 @@ html, body {
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
+
 .toggle-btn.active {
   background: #1B4332;
   color: #FFFFFF;
@@ -302,10 +375,11 @@ html, body {
   background: #FFFFFF;
   border-radius: 12px;
   padding: 16px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
   border: 1px solid #E5E7EB;
   flex: 1;
 }
+
 .stat-number {
   font-family: 'Poppins', sans-serif;
   font-size: 32px;
@@ -314,6 +388,7 @@ html, body {
   line-height: 1;
   margin-bottom: 4px;
 }
+
 .stat-label {
   font-size: 12px;
   color: #6B7280;
@@ -359,8 +434,15 @@ html, body {
   z-index: 30;
   white-space: nowrap;
 }
-.fab:hover { transform: translateX(-50%) translateY(-2px); box-shadow: 0 6px 20px rgba(244, 162, 97, 0.5); }
-.fab:active { transform: translateX(-50%) scale(0.97); }
+
+.fab:hover {
+  transform: translateX(-50%) translateY(-2px);
+  box-shadow: 0 6px 20px rgba(244, 162, 97, 0.5);
+}
+
+.fab:active {
+  transform: translateX(-50%) scale(0.97);
+}
 
 /* ─── TopBar ─── */
 .topbar {
@@ -373,7 +455,7 @@ html, body {
   align-items: center;
   padding: 0 16px;
   gap: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 /* ─── BottomNav ─── */
@@ -389,8 +471,9 @@ html, body {
   border-top: 1px solid #E5E7EB;
   display: flex;
   z-index: 30;
-  box-shadow: 0 -2px 12px rgba(0,0,0,0.06);
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
 }
+
 .nav-item {
   flex: 1;
   display: flex;
@@ -406,7 +489,11 @@ html, body {
   color: #9CA3AF;
   text-decoration: none;
 }
-.nav-item.active { color: #F4A261; }
+
+.nav-item.active {
+  color: #F4A261;
+}
+
 .nav-item-label {
   font-size: 10px;
   font-weight: 500;
@@ -456,6 +543,7 @@ html, body {
   gap: 2px;
   margin-bottom: 16px;
 }
+
 .tab-btn {
   flex: 1;
   padding: 8px 4px;
@@ -468,10 +556,11 @@ html, body {
   color: #6B7280;
   transition: background 0.15s, color 0.15s;
 }
+
 .tab-btn.active {
   background: #FFFFFF;
   color: #1B4332;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
 /* ─── Filter chips ─── */
@@ -482,7 +571,11 @@ html, body {
   padding-bottom: 4px;
   scrollbar-width: none;
 }
-.filter-chips::-webkit-scrollbar { display: none; }
+
+.filter-chips::-webkit-scrollbar {
+  display: none;
+}
+
 .chip {
   flex-shrink: 0;
   padding: 6px 14px;
@@ -495,6 +588,7 @@ html, body {
   color: #6B7280;
   transition: all 0.15s;
 }
+
 .chip.active {
   background: #1B4332;
   color: #FFFFFF;
@@ -503,21 +597,36 @@ html, body {
 
 /* ─── Animations ─── */
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes slideUp {
-  from { transform: translateX(-50%) translateY(100%); }
-  to   { transform: translateX(-50%) translateY(0); }
+  from {
+    transform: translateX(-50%) translateY(100%);
+  }
+
+  to {
+    transform: translateX(-50%) translateY(0);
+  }
 }
 
 @keyframes shimmer {
-  from { background-position: 200% 0; }
-  to   { background-position: -200% 0; }
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
 }
 
 /* ─── Toast override ─── */
-.react-hot-toast > div {
+.react-hot-toast>div {
   max-width: calc(430px - 32px) !important;
 }

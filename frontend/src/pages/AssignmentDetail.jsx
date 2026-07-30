@@ -41,7 +41,7 @@ export default function AssignmentDetail() {
 
   // BUG 2: Edit assignment state
   const [showEdit, setShowEdit] = useState(false)
-  const [editForm, setEditForm] = useState({ targetTowels: '', colorId: '', beamNumber: '', length: '', notes: '' })
+  const [editForm, setEditForm] = useState({ targetTowels: '', colorId: '', length: '', notes: '' })
   const [editColors, setEditColors] = useState([])
 
   // Inline rate
@@ -157,7 +157,6 @@ export default function AssignmentDetail() {
       setEditForm({
         targetTowels: warp.targetTowels || '',
         colorId: colorId || '',
-        beamNumber: warp.beamNumber || '',
         length: warp.length || '',
         notes: warp.notes || '',
       })
@@ -170,7 +169,6 @@ export default function AssignmentDetail() {
     const payload = {}
     if (editForm.targetTowels) payload.targetTowels = Number(editForm.targetTowels)
     if (editForm.colorId) payload.colorId = editForm.colorId
-    if (editForm.beamNumber) payload.beamNumber = editForm.beamNumber
     if (editForm.length) payload.length = Number(editForm.length)
     payload.notes = editForm.notes
     if (!Object.keys(payload).length) return toast.error('No changes to save')
@@ -678,8 +676,7 @@ export default function AssignmentDetail() {
                 {[
                   { label: t('towelType'), value: towelTypeName },
                   { label: t('color'), value: warp.colorName },
-                  ...(warp.beamNumber ? [{ label: t('beamNumber'), value: warp.beamNumber }] : []),
-                  ...(warp.length && warp.length > 1 ? [{ label: t('meter'), value: `${warp.length}m` }] : []),
+                  ...(warp.length && warp.length > 0 ? [{ label: t('meter'), value: `${warp.length}m` }] : []),
                   { label: t('targetTowels'), value: warp.targetTowels?.toLocaleString() },
                   { label: t('submittedTowels'), value: submitted.toLocaleString() },
                   { 
@@ -975,18 +972,6 @@ export default function AssignmentDetail() {
               {editColors.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
             </select>
           </div>
-          {warp?.towelTypeId?.requiresWarpNumber && (
-            <div>
-              <label className="form-label">{t('beamNumber')}</label>
-              <input
-                className="form-input"
-                value={editForm.beamNumber}
-                onChange={e => setEditForm(f => ({ ...f, beamNumber: e.target.value }))}
-                placeholder="B-001"
-              />
-            </div>
-          )}
-          {(!warp?.towelTypeId?.requiresWarpNumber) && (
             <div>
               <label className="form-label">{t('meter')} (length)</label>
               <input
@@ -999,7 +984,6 @@ export default function AssignmentDetail() {
                 placeholder="200"
               />
             </div>
-          )}
           <div>
             <label className="form-label">{t('notes')}</label>
             <input

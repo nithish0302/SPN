@@ -572,6 +572,19 @@
     grid-template-columns: 1fr;
     gap: 10px;
   }
+
+  /* Fixed bottom bar */
+  .fixed-bottom-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 16px;
+    background: #FFFFFF;
+    border-top: 1px solid #E5E7EB;
+    z-index: 10;
+    display: flex;
+  }
 }
 
 /* ─── Keyframe Animations (outside layers — global scope) ─── */
@@ -652,5 +665,17 @@
   /* Hide mobile-only TopBar logo (sidebar has it) */
   .topbar-mobile-logo {
     display: none;
+  }
+
+  .fixed-bottom-bar {
+    position: fixed;
+    bottom: 0;
+    left: 240px;   /* offset past sidebar */
+    right: 0;
+    padding: 16px;
+    background: #FFFFFF;
+    border-top: 1px solid #E5E7EB;
+    z-index: 10;
+    display: flex;
   }
 }

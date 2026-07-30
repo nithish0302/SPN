@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Box, Palette, CreditCard, ChevronRight, Plus, Pencil, Trash2, LogOut } from 'lucide-react'
+import { Box, Palette, CreditCard, ChevronRight, Plus, Pencil, Trash2, LogOut, FileText } from 'lucide-react'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useLang } from '../context/LangContext'
@@ -16,8 +16,10 @@ export default function MasterData() {
   const [beams, setBeams] = useState([])
   const [wrapColors, setWrapColors] = useState([])
   const [coneColors, setConeColors] = useState([])
-  const [towelTypes, setTowelTypes] = useState([])
   const [workers, setWorkers] = useState([])
+  const [customers, setCustomers] = useState([])
+  const [towelTypes, setTowelTypes] = useState([])
+  const [settings, setSettings] = useState(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
@@ -26,6 +28,8 @@ export default function MasterData() {
   const [showAddWrapColor, setShowAddWrapColor] = useState(false)
   const [showAddConeColor, setShowAddConeColor] = useState(false)
   const [showAddTowelType, setShowAddTowelType] = useState(false)
+  const [showAddCustomer, setShowAddCustomer] = useState(false)
+  const [showEditSettings, setShowEditSettings] = useState(false)
 
   // ── Edit sheets ──────────────────────────────────────────────────────
   const [showEditBeam, setShowEditBeam] = useState(false)
@@ -38,8 +42,8 @@ export default function MasterData() {
   const [editingTowelType, setEditingTowelType] = useState(null)
   const [editingWrapColor, setEditingWrapColor] = useState(null)
   const [editingConeColor, setEditingConeColor] = useState(null)
-  const [editingWorker, setEditingWorker] = useState(null)
-  const [showEditWorkerRate, setShowEditWorkerRate] = useState(false)
+  const [editingCustomer, setEditingCustomer] = useState(null)
+  const [showEditCustomer, setShowEditCustomer] = useState(false)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
 
   // ── Forms ────────────────────────────────────────────────────────────
@@ -49,51 +53,40 @@ export default function MasterData() {
   const [towelTypeForm, setTowelTypeForm] = useState({ 
     name: '', requiresWarpNumber: false, usesTwoConColors: false, coneColorGramsPerTowel: '', secondaryConeColorName: 'White', secondaryConeGramsPerTowel: '', meterPerTowel: '' 
   })
+  const [customerForm, setCustomerForm] = useState({ name: '', phone: '', address: '', gstNumber: '', rates: [], shipToName: '', shipToAddress: '', state: 'Tamil Nadu', stateCode: '33', pincode: '' })
+  const [settingsForm, setSettingsForm] = useState({
+    companyName: 'S.P.N TEX', address: '', gstin: '', state: 'Tamil Nadu', stateCode: '33', phone: '', email: '',
+    bankName: '', bankAccountHolder: 'SPN TEX', bankAccountNo: '', bankIfsc: '', bankBranch: '',
+    declaration: 'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct'
+  })
 
   // Edit forms
   const [editBeamForm, setEditBeamForm] = useState({ beamNumber: '' })
   const [editTowelTypeForm, setEditTowelTypeForm] = useState({ 
     name: '', requiresWarpNumber: false, usesTwoConColors: false, coneColorGramsPerTowel: '', secondaryConeColorName: 'White', secondaryConeGramsPerTowel: '', meterPerTowel: '' 
   })
+  const [editCustomerForm, setEditCustomerForm] = useState({ name: '', phone: '', address: '', gstNumber: '', rates: [], shipToName: '', shipToAddress: '', state: 'Tamil Nadu', stateCode: '33', pincode: '' })
   const [editWrapColorForm, setEditWrapColorForm] = useState({ name: '', colorSubType: 'both' })
   const [editConeColorForm, setEditConeColorForm] = useState({ name: '' })
-  const [workerRateForm, setWorkerRateForm] = useState({})
 
-  const [workerRatesMap, setWorkerRatesMap] = useState({})
-
-  const fetchWorkerRates = async (workersList) => {
-    const map = {}
-    await Promise.all(workersList.map(async w => {
-      try {
-        const res = await api.get(`/workers/${w._id}/rates`)
-        const rates = res.data.data || []
-        const rateObj = {}
-        rates.forEach(r => {
-          if (r.towelTypeName) rateObj[r.towelTypeName] = r.perTowelRate
-          else if (r.towelTypeId && r.towelTypeId.name) rateObj[r.towelTypeId.name] = r.perTowelRate
-        })
-        map[w._id] = rateObj
-      } catch (e) {
-        map[w._id] = {}
-      }
-    }))
-    setWorkerRatesMap(map)
-  }
 
   const fetchAll = async () => {
     try {
       setLoading(true)
-      const [bRes, wcRes, ccRes, wRes] = await Promise.all([
+      const [bRes, wcRes, ccRes, wRes, custRes, setRes] = await Promise.all([
         api.get('/beams'),
         api.get('/colors?colorType=warp'),
         api.get('/colors?colorType=cone'),
         api.get('/workers?isActive=true'),
+        api.get('/customers'),
+        api.get('/settings')
       ])
       setBeams(bRes.data.data)
       setWrapColors(wcRes.data.data)
       setConeColors(ccRes.data.data)
       setWorkers(wRes.data.data)
-      fetchWorkerRates(wRes.data.data)
+      setCustomers(custRes.data.data)
+      setSettings(setRes.data.data)
     } catch {
       toast.error(t('error'))
     } finally {
@@ -104,7 +97,7 @@ export default function MasterData() {
   const fetchTowelTypes = async () => {
     try {
       const res = await api.get('/towel-types')
-      const types = res.data.data
+      const types = res.data?.data || res.data
       setTowelTypes(Array.isArray(types) ? types : [])
     } catch {
       console.error('Failed to fetch towel types')
@@ -191,6 +184,55 @@ export default function MasterData() {
     } finally { setSaving(false) }
   }
 
+  const openEditSettings = () => {
+    if (settings) {
+      setSettingsForm({
+        companyName: settings.companyName || 'S.P.N TEX',
+        address: settings.address || '',
+        gstin: settings.gstin || '',
+        state: settings.state || 'Tamil Nadu',
+        stateCode: settings.stateCode || '33',
+        phone: settings.phone || '',
+        email: settings.email || '',
+        bankName: settings.bankName || '',
+        bankAccountHolder: settings.bankAccountHolder || 'SPN TEX',
+        bankAccountNo: settings.bankAccountNo || '',
+        bankIfsc: settings.bankIfsc || '',
+        bankBranch: settings.bankBranch || '',
+        declaration: settings.declaration || 'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct',
+      })
+    }
+    setShowEditSettings(true)
+  }
+
+  const handleUpdateSettings = async () => {
+    setSaving(true)
+    try {
+      await api.put('/settings', settingsForm)
+      toast.success('Company settings updated!')
+      setShowEditSettings(false)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleAddCustomer = async () => {
+    if (!customerForm.name.trim()) return toast.error(t('required'))
+    setSaving(true)
+    try {
+      await api.post('/customers', customerForm)
+      toast.success('Customer added!')
+      setShowAddCustomer(false)
+      setCustomerForm({ name: '', phone: '', address: '', gstNumber: '', rates: [], shipToAddress: '', state: 'Tamil Nadu', stateCode: '33', pincode: '' })
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally { setSaving(false) }
+  }
+
   // ── EDIT handlers ────────────────────────────────────────────────────
   const openEditBeam = (beam) => {
     setEditingBeam(beam)
@@ -210,6 +252,50 @@ export default function MasterData() {
     } catch (err) {
       toast.error(err.response?.data?.message || t('error'))
     } finally { setSaving(false) }
+  }
+
+  const openEditCustomer = (c) => {
+    setEditingCustomer(c)
+    setEditCustomerForm({ 
+      name: c.name, 
+      phone: c.phone || '', 
+      address: c.address || '', 
+      gstNumber: c.gstNumber || '', 
+      rates: c.rates || [],
+      shipToName: c.shipToName || '',
+      shipToAddress: c.shipToAddress || '',
+      state: c.state || 'Tamil Nadu',
+      stateCode: c.stateCode || '33',
+      pincode: c.pincode || ''
+    })
+    setShowEditCustomer(true)
+  }
+
+  const handleEditCustomer = async () => {
+    if (!editCustomerForm.name.trim()) return toast.error(t('required'))
+    setSaving(true)
+    try {
+      await api.patch(`/customers/${editingCustomer._id}`, editCustomerForm)
+      toast.success('Customer updated!')
+      setShowEditCustomer(false)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    } finally { setSaving(false) }
+  }
+
+  const handleRateChange = (isEdit, towelTypeName, value) => {
+    const setter = isEdit ? setEditCustomerForm : setCustomerForm
+    setter(f => {
+      const newRates = [...(f.rates || [])]
+      const idx = newRates.findIndex(r => r.towelTypeName === towelTypeName)
+      if (idx >= 0) {
+        newRates[idx].ratePerTowel = value === '' ? '' : Number(value)
+      } else if (value !== '') {
+        newRates.push({ towelTypeName, ratePerTowel: Number(value) })
+      }
+      return { ...f, rates: newRates }
+    })
   }
 
   const openEditTowelType = (tt) => {
@@ -297,66 +383,7 @@ export default function MasterData() {
     } finally { setSaving(false) }
   }
 
-  const openEditWorkerRate = async (worker) => {
-    setEditingWorker(worker)
-    
-    // Ensure towelTypes is loaded
-    let currentTypes = towelTypes
-    if (currentTypes.length === 0) {
-      try {
-        const res = await api.get('/towel-types')
-        currentTypes = Array.isArray(res.data.data) ? res.data.data : []
-        setTowelTypes(currentTypes)
-      } catch (e) {}
-    }
 
-    try {
-      const res = await api.get(`/workers/${worker._id}/rates`)
-      const fetchedRates = res.data.data || []
-      const initialForm = {}
-      fetchedRates.forEach(r => {
-        if (r.towelTypeId) {
-           initialForm[r.towelTypeId._id || r.towelTypeId] = r.perTowelRate
-        }
-      })
-      setWorkerRateForm(initialForm)
-    } catch (e) {
-      toast.error('Failed to load existing rates')
-    }
-    
-    setShowEditWorkerRate(true)
-  }
-
-  const handleAddWorkerRate = async () => {
-    setSaving(true)
-    let updatedAny = false
-    try {
-      for (const [towelTypeId, rate] of Object.entries(workerRateForm)) {
-        if (!rate) continue
-        updatedAny = true
-        const towelType = towelTypes.find(t => t._id.toString() === towelTypeId)
-        await api.post(`/workers/${editingWorker._id}/rates`, {
-          perTowelRate: Number(rate),
-          towelTypeId,
-          towelTypeName: towelType?.name,
-          effectiveFrom: new Date().toISOString().split('T')[0]
-        })
-      }
-      if (!updatedAny) {
-        toast.error('Please enter at least one rate')
-        setSaving(false)
-        return
-      }
-      toast.success(`Rates updated for ${editingWorker.name}`)
-      setShowEditWorkerRate(false)
-      setEditingWorker(null)
-      fetchWorkerRates(workers)
-    } catch (err) {
-      toast.error(err.response?.data?.message || t('error'))
-    } finally {
-      setSaving(false)
-    }
-  }
 
   // ── DELETE handlers ──────────────────────────────────────────────────
   const handleDeleteTowelType = async (tt) => {
@@ -365,6 +392,18 @@ export default function MasterData() {
     try {
       await api.delete(`/towel-types/${tt._id}`)
       toast.success(`${tt.name} deleted`)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    }
+  }
+
+  const handleDeleteCustomer = async (c) => {
+    const ok = window.confirm(`Delete ${c.name}? This cannot be undone.`)
+    if (!ok) return
+    try {
+      await api.delete(`/customers/${c._id}`)
+      toast.success('Customer deleted')
       fetchAll()
     } catch (err) {
       toast.error(err.response?.data?.message || t('error'))
@@ -408,6 +447,20 @@ export default function MasterData() {
     try {
       await api.patch(`/towel-types/${tt._id}/status`, { isActive: !tt.isActive })
       toast.success(tt.isActive ? `${tt.name} deactivated` : `${tt.name} activated`)
+      fetchAll()
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error'))
+    }
+  }
+
+  const handleCustomerStatusToggle = async (c) => {
+    if (c.isActive) {
+      const ok = window.confirm(`Deactivate ${c.name}?`)
+      if (!ok) return
+    }
+    try {
+      await api.patch(`/customers/${c._id}/status`, { isActive: !c.isActive })
+      toast.success(c.isActive ? `${c.name} deactivated` : `${c.name} activated`)
       fetchAll()
     } catch (err) {
       toast.error(err.response?.data?.message || t('error'))
@@ -481,64 +534,132 @@ export default function MasterData() {
     <MainLayout>
       <div className="page-content">
         <h1 style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '20px', color: '#1A1A1A', marginBottom: '20px', marginTop: '4px' }}>
-          {t('more')}
+          Master Data
         </h1>
 
-        {/* Quick links */}
+
+
+        {/* ─── COMPANY SETTINGS ─── */}
         <div style={{ marginBottom: '24px' }}>
-          <p className="section-title">Quick Links</p>
-          <div
-            className="card"
-            style={{ marginBottom: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px' }}
-            onClick={() => navigate('/payments')}
-          >
-            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <CreditCard size={20} color="#1B4332" />
-            </div>
-            <span style={{ flex: 1, fontWeight: 500, fontSize: '15px', color: '#1A1A1A' }}>{t('workerPayments')}</span>
-            <ChevronRight size={16} color="#9CA3AF" />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+            <p className="section-title">Company Settings</p>
+          </div>
+          
+          <div className="card" style={{ position: 'relative' }}>
+            <button
+              onClick={openEditSettings}
+              style={{ position: 'absolute', top: '16px', right: '16px', background: '#F3F4F6', color: '#374151', border: 'none', borderRadius: '6px', padding: '6px 12px', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+            >
+              <Pencil size={14} /> Edit
+            </button>
+            
+            {settings ? (
+              <div style={{ fontSize: '14px', color: '#4B5563', paddingRight: '70px' }}>
+                <h3 style={{ margin: '0 0 8px', fontSize: '18px', color: '#111827' }}>{settings.companyName || 'S.P.N TEX'}</h3>
+                {settings.address && <p style={{ margin: '0 0 4px' }}>{settings.address}</p>}
+                {settings.gstin && <p style={{ margin: '0 0 4px' }}>GSTIN: {settings.gstin}</p>}
+                {(settings.phone || settings.email) && (
+                  <p style={{ margin: '0 0 16px' }}>
+                    {settings.phone && `Phone: ${settings.phone}`}
+                    {settings.phone && settings.email && ' | '}
+                    {settings.email && `Email: ${settings.email}`}
+                  </p>
+                )}
+                
+                <h4 style={{ margin: '0 0 8px', fontSize: '15px', color: '#374151', borderTop: '1px solid #E5E7EB', paddingTop: '12px' }}>Bank Details</h4>
+                {settings.bankName && <p style={{ margin: '0 0 4px' }}>Bank: {settings.bankName}</p>}
+                {(settings.bankAccountNo || settings.bankAccountHolder) && (
+                  <p style={{ margin: '0 0 4px' }}>
+                    A/C: {settings.bankAccountNo} {settings.bankIfsc ? `(IFSC: ${settings.bankIfsc})` : ''}
+                  </p>
+                )}
+                {settings.bankBranch && <p style={{ margin: '0 0 4px' }}>Branch: {settings.bankBranch}</p>}
+              </div>
+            ) : (
+              <div style={{ padding: '20px 0', color: '#6B7280', fontSize: '14px' }}>
+                Company settings not configured. Click Edit to set up your company details.
+              </div>
+            )}
           </div>
         </div>
 
-        {/* ─── WORKER RATES ─── */}
+        {/* ─── CUSTOMERS ─── */}
         <div style={{ marginBottom: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-            <p className="section-title">Worker Rates ({workers.length})</p>
+            <p className="section-title">Customers ({customers.length})</p>
+            <button
+              onClick={() => setShowAddCustomer(true)}
+              style={{ background: 'none', border: 'none', color: '#40916C', fontSize: '13px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}
+            >
+              <Plus size={14} /> Add Customer
+            </button>
           </div>
-          {loading ? <SkeletonList count={2} /> : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '12px' }}>
-              {workers.map(worker => (
-                <div key={worker._id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#22C55E', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '15px', flexShrink: 0 }}>
-                      {worker.name.substring(0,2).toUpperCase()}
-                    </div>
-                    <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: '16px', color: '#1A1A1A', margin: 0, flex: 1 }}>
-                      {worker.name}
-                    </p>
-                  </div>
-                  
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    {towelTypes.filter(t => t.isActive).map(type => (
-                      <div key={type._id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
-                        <span style={{ color: '#4B5563' }}>{type.name}:</span>
-                        <span style={{ fontWeight: 500, color: workerRatesMap[worker._id]?.[type.name] ? '#16A34A' : '#9CA3AF' }}>
-                          {workerRatesMap[worker._id]?.[type.name] ? `₹${workerRatesMap[worker._id][type.name]}` : 'Not set'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
 
-                  <button
-                    onClick={() => openEditWorkerRate(worker)}
-                    style={{ background: '#F3F4F6', border: '1px solid #E5E7EB', borderRadius: '8px', padding: '8px', fontSize: '13px', fontWeight: 600, color: '#4B5563', cursor: 'pointer', width: '100%', marginTop: 'auto' }}
-                  >
-                    Update Rate
-                  </button>
+          {loading ? <SkeletonList count={2} /> : (
+            <div style={{ display: 'grid', gap: '8px' }}>
+              {customers.map(c => (
+                <div key={c._id} className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: '15px', color: '#1A1A1A', margin: '0 0 4px' }}>
+                      {c.name}
+                    </p>
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', fontSize: '12px', color: '#6B7280', marginBottom: '8px' }}>
+                      {c.phone && <span>{c.phone}</span>}
+                      {c.phone && c.gstNumber && <span>•</span>}
+                      {c.gstNumber && <span>GST: {c.gstNumber}</span>}
+                    </div>
+                    {/* Rates Display */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '13px' }}>
+                      {towelTypes.filter(tt => tt.isActive).map(tt => {
+                        const rateObj = (c.rates || []).find(r => r.towelTypeName === tt.name)
+                        return (
+                          <div key={tt._id} style={{ display: 'flex', gap: '8px' }}>
+                            <span style={{ color: '#4B5563', width: '80px' }}>{tt.name}:</span>
+                            {rateObj && rateObj.ratePerTowel ? (
+                              <span style={{ fontWeight: 500, color: '#111827' }}>₹{Number(rateObj.ratePerTowel).toFixed(2)}</span>
+                            ) : (
+                              <span style={{ color: '#9CA3AF' }}>Not set</span>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexShrink: 0, marginLeft: '8px' }}>
+                    <button
+                      onClick={() => openEditCustomer(c)}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '5px 6px', color: '#6B7280', borderRadius: '6px' }}
+                      title="Edit"
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteCustomer(c)}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '5px 6px', color: '#EF4444', borderRadius: '6px' }}
+                      title="Delete"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                    <button
+                      onClick={() => handleCustomerStatusToggle(c)}
+                      style={{
+                        background: 'none',
+                        border: `1px solid ${c.isActive ? '#EF4444' : '#16A34A'}`,
+                        borderRadius: '8px',
+                        padding: '5px 10px',
+                        cursor: 'pointer',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        color: c.isActive ? '#DC2626' : '#15803D',
+                      }}
+                    >
+                      {c.isActive ? 'Deactivate' : 'Activate'}
+                    </button>
+                  </div>
                 </div>
               ))}
-              {workers.length === 0 && (
-                <p style={{ fontSize: '13px', color: '#9CA3AF', textAlign: 'center', padding: '16px', gridColumn: '1 / -1' }}>No active workers</p>
+              {customers.length === 0 && (
+                <p style={{ fontSize: '13px', color: '#9CA3AF', textAlign: 'center', padding: '16px' }}>No customers yet</p>
               )}
             </div>
           )}
@@ -565,9 +686,6 @@ export default function MasterData() {
                       {tt.name}
                     </p>
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '10px', background: tt.requiresWarpNumber ? '#DCFCE7' : '#F3F4F6', color: tt.requiresWarpNumber ? '#15803D' : '#6B7280' }}>
-                        {tt.requiresWarpNumber ? 'Needs Beam + Warp' : 'No Beam Required'}
-                      </span>
                       <span style={{ fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '10px', background: tt.isActive ? '#DCFCE7' : '#FEE2E2', color: tt.isActive ? '#15803D' : '#DC2626' }}>
                         {tt.isActive ? 'Active' : 'Inactive'}
                       </span>
@@ -613,69 +731,6 @@ export default function MasterData() {
           )}
         </div>
 
-        {/* ─── BEAMS ─── */}
-        <div style={{ marginBottom: '24px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-            <p className="section-title">{t('beams')} ({beams.length})</p>
-            <button
-              onClick={() => setShowAddBeam(true)}
-              style={{ background: 'none', border: 'none', color: '#40916C', fontSize: '13px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}
-            >
-              <Plus size={14} /> {t('addBeam')}
-            </button>
-          </div>
-
-          {loading ? <SkeletonList count={2} /> : (
-            <div style={{ display: 'grid', gap: '8px' }}>
-              {beams.map(beam => (
-                <div key={beam._id} className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div>
-                    <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: '15px', color: '#1A1A1A', margin: '0 0 3px' }}>
-                      {beam.beamNumber}
-                    </p>
-                    {beam.notes && <p style={{ fontSize: '12px', color: '#9CA3AF', margin: 0 }}>{beam.notes}</p>}
-                  </div>
-                  <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexShrink: 0 }}>
-                    <button
-                      onClick={() => openEditBeam(beam)}
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '5px 6px', color: '#6B7280', borderRadius: '6px' }}
-                      title="Edit beam number"
-                    >
-                      <Pencil size={14} />
-                    </button>
-                    {beam.status === 'available' && (
-                      <button
-                        onClick={() => handleDeleteBeam(beam)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '5px 6px', color: '#EF4444', borderRadius: '6px' }}
-                        title="Delete beam"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                    <button
-                      onClick={() => handleBeamStatusToggle(beam)}
-                      style={{
-                        background: beam.status === 'available' ? '#DCFCE7' : '#FDE8D8',
-                        border: 'none',
-                        borderRadius: '8px',
-                        padding: '6px 12px',
-                        cursor: 'pointer',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        color: beam.status === 'available' ? '#15803D' : '#C05621',
-                      }}
-                    >
-                      {beam.status === 'available' ? t('available') : t('inUse')}
-                    </button>
-                  </div>
-                </div>
-              ))}
-              {beams.length === 0 && (
-                <p style={{ fontSize: '13px', color: '#9CA3AF', textAlign: 'center', padding: '16px' }}>No beams added yet</p>
-              )}
-            </div>
-          )}
-        </div>
 
         {/* ─── WRAP COLORS ─── */}
         <div style={{ marginBottom: '24px' }}>
@@ -807,20 +862,7 @@ export default function MasterData() {
               placeholder="Cotton"
             />
           </div>
-          <div>
-            <label className="form-label">Requires Beam &amp; Warp Number?</label>
-            <div className="toggle-group">
-              {[{ value: true, label: 'Yes' }, { value: false, label: 'No' }].map(opt => (
-                <button
-                  key={String(opt.value)}
-                  className={`toggle-btn ${towelTypeForm.requiresWarpNumber === opt.value ? 'active' : ''}`}
-                  onClick={() => setTowelTypeForm(f => ({ ...f, requiresWarpNumber: opt.value }))}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
+
 
           <div>
             <label className="form-label">Meter per Towel *</label>
@@ -951,20 +993,7 @@ export default function MasterData() {
               placeholder="Cotton"
             />
           </div>
-          <div>
-            <label className="form-label">Requires Beam &amp; Warp Number?</label>
-            <div className="toggle-group">
-              {[{ value: true, label: 'Yes' }, { value: false, label: 'No' }].map(opt => (
-                <button
-                  key={String(opt.value)}
-                  className={`toggle-btn ${editTowelTypeForm.requiresWarpNumber === opt.value ? 'active' : ''}`}
-                  onClick={() => setEditTowelTypeForm(f => ({ ...f, requiresWarpNumber: opt.value }))}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
+
 
           <div>
             <label className="form-label">Meter per Towel *</label>
@@ -1077,45 +1106,7 @@ export default function MasterData() {
         </div>
       </BottomSheet>
 
-      {/* Edit Worker Rate */}
-      <BottomSheet isOpen={showEditWorkerRate} onClose={() => { setShowEditWorkerRate(false); setEditingWorker(null) }} title={`Update Rates — ${editingWorker?.name}`}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {towelTypes.filter(tt => tt.isActive).map(tt => (
-            <div key={tt._id}>
-              <label className="form-label">{tt.name} Rate (₹ per towel)</label>
-              <input
-                className="form-input"
-                type="number"
-                step="0.01"
-                value={workerRateForm[tt._id] || ''}
-                onChange={e => setWorkerRateForm(f => ({ ...f, [tt._id]: e.target.value }))}
-                placeholder="e.g. 2.50"
-              />
-            </div>
-          ))}
-          {towelTypes.filter(tt => tt.isActive).length === 0 && (
-            <div style={{ 
-              padding: '16px', 
-              background: '#FEF3C7', 
-              borderRadius: '8px',
-              textAlign: 'center'
-            }}>
-              <p style={{ color: '#92400E', margin: 0 }}>
-                No active towel types found.
-              </p>
-              <p style={{ color: '#92400E', fontSize: '13px' }}>
-                Add in Towel Types section above.
-              </p>
-            </div>
-          )}
-          <div style={{ display: 'flex', gap: '10px' }}>
-            <button className="btn-secondary" onClick={() => { setShowEditWorkerRate(false); setEditingWorker(null) }}>{t('cancel')}</button>
-            <button className="btn-primary" onClick={handleAddWorkerRate} disabled={saving || towelTypes.filter(tt => tt.isActive).length === 0}>
-              {saving ? t('loading') : 'Save Rates'}
-            </button>
-          </div>
-        </div>
-      </BottomSheet>
+
 
       {/* Logout Confirmation */}
       <BottomSheet isOpen={showLogoutConfirm} onClose={() => setShowLogoutConfirm(false)} title="Logout">
@@ -1142,6 +1133,233 @@ export default function MasterData() {
             >
               {lang === 'ta' ? 'வெளியேறு' : 'Logout'}
             </button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* Add Customer Sheet */}
+      <BottomSheet isOpen={showAddCustomer} onClose={() => setShowAddCustomer(false)} title="Add Customer">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div>
+            <label className="form-label">Name *</label>
+            <input className="form-input" value={customerForm.name} onChange={e => setCustomerForm(f => ({ ...f, name: e.target.value }))} placeholder="Company Name" />
+          </div>
+          <div>
+            <label className="form-label">Phone</label>
+            <input className="form-input" value={customerForm.phone} onChange={e => setCustomerForm(f => ({ ...f, phone: e.target.value }))} placeholder="+91..." />
+          </div>
+          <div>
+            <label className="form-label">GST Number</label>
+            <input className="form-input" value={customerForm.gstNumber} onChange={e => setCustomerForm(f => ({ ...f, gstNumber: e.target.value }))} placeholder="22AAAAA0000A1Z5" />
+          </div>
+          <div>
+            <label className="form-label">Address</label>
+            <input className="form-input" value={customerForm.address} onChange={e => setCustomerForm(f => ({ ...f, address: e.target.value }))} placeholder="Full Address" />
+          </div>
+
+          <div>
+            <label className="form-label">Ship To Name</label>
+            <input className="form-input" value={customerForm.shipToName} onChange={e => setCustomerForm(f => ({...f, shipToName: e.target.value}))} placeholder="Leave blank if same as customer name" />
+          </div>
+
+          <div>
+            <label className="form-label">Ship To Address <span style={{fontSize:'12px',color:'#6B7280',marginLeft:'8px'}}>(leave blank if same as billing)</span></label>
+            <textarea className="form-input" rows={3} value={customerForm.shipToAddress} onChange={e => setCustomerForm(f => ({ ...f, shipToAddress: e.target.value }))} placeholder="Only if different from billing address" />
+          </div>
+
+          <div style={{display:'flex', gap:'12px'}}>
+            <div style={{flex:2}}>
+              <label className="form-label">State</label>
+              <input className="form-input" value={customerForm.state} onChange={e => setCustomerForm(f => ({...f, state: e.target.value}))} placeholder="Tamil Nadu" />
+            </div>
+            <div style={{flex:1}}>
+              <label className="form-label">State Code</label>
+              <input className="form-input" value={customerForm.stateCode} onChange={e => setCustomerForm(f => ({...f, stateCode: e.target.value}))} placeholder="33" />
+            </div>
+          </div>
+          <label className="form-label">Pincode (Optional)</label>
+          <input className="form-input" value={customerForm.pincode} onChange={e => setCustomerForm(f => ({...f, pincode: e.target.value}))} placeholder="638311" maxLength={6} />
+
+          <div>
+            <label className="form-label" style={{ marginBottom: '8px', display: 'block' }}>Rates per Towel Type (₹)</label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {towelTypes.filter(tt => tt.isActive).map(tt => {
+                const rateObj = (customerForm.rates || []).find(r => r.towelTypeName === tt.name)
+                return (
+                  <div key={tt._id} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <span style={{ width: '100px', fontSize: '14px', color: '#374151' }}>{tt.name}</span>
+                    <input
+                      type="number"
+                      className="form-input"
+                      style={{ flex: 1, padding: '6px 12px' }}
+                      placeholder="Rate"
+                      value={rateObj ? rateObj.ratePerTowel : ''}
+                      onChange={e => handleRateChange(false, tt.name, e.target.value)}
+                    />
+                  </div>
+                )
+              })}
+              {towelTypes.filter(tt => tt.isActive).length === 0 && (
+                <p style={{ fontSize: '12px', color: '#9CA3AF' }}>No active towel types available.</p>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => setShowAddCustomer(false)}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleAddCustomer} disabled={saving}>{saving ? t('loading') : t('save')}</button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* Edit Customer Sheet */}
+      <BottomSheet isOpen={showEditCustomer} onClose={() => setShowEditCustomer(false)} title="Edit Customer">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div>
+            <label className="form-label">Name *</label>
+            <input className="form-input" value={editCustomerForm.name} onChange={e => setEditCustomerForm(f => ({ ...f, name: e.target.value }))} placeholder="Company Name" />
+          </div>
+          <div>
+            <label className="form-label">Phone</label>
+            <input className="form-input" value={editCustomerForm.phone} onChange={e => setEditCustomerForm(f => ({ ...f, phone: e.target.value }))} placeholder="+91..." />
+          </div>
+          <div>
+            <label className="form-label">GST Number</label>
+            <input className="form-input" value={editCustomerForm.gstNumber} onChange={e => setEditCustomerForm(f => ({ ...f, gstNumber: e.target.value }))} placeholder="22AAAAA0000A1Z5" />
+          </div>
+          <div>
+            <label className="form-label">Address</label>
+            <input className="form-input" value={editCustomerForm.address} onChange={e => setEditCustomerForm(f => ({ ...f, address: e.target.value }))} placeholder="Full Address" />
+          </div>
+
+          <div>
+            <label className="form-label">Ship To Name</label>
+            <input className="form-input" value={editCustomerForm.shipToName} onChange={e => setEditCustomerForm(f => ({...f, shipToName: e.target.value}))} placeholder="Leave blank if same as customer name" />
+          </div>
+
+          <div>
+            <label className="form-label">Ship To Address <span style={{fontSize:'12px',color:'#6B7280',marginLeft:'8px'}}>(leave blank if same as billing)</span></label>
+            <textarea className="form-input" rows={3} value={editCustomerForm.shipToAddress} onChange={e => setEditCustomerForm(f => ({ ...f, shipToAddress: e.target.value }))} placeholder="Only if different from billing address" />
+          </div>
+
+          <div style={{display:'flex', gap:'12px'}}>
+            <div style={{flex:2}}>
+              <label className="form-label">State</label>
+              <input className="form-input" value={editCustomerForm.state} onChange={e => setEditCustomerForm(f => ({...f, state: e.target.value}))} placeholder="Tamil Nadu" />
+            </div>
+            <div style={{flex:1}}>
+              <label className="form-label">State Code</label>
+              <input className="form-input" value={editCustomerForm.stateCode} onChange={e => setEditCustomerForm(f => ({...f, stateCode: e.target.value}))} placeholder="33" />
+            </div>
+          </div>
+          <label className="form-label">Pincode (Optional)</label>
+          <input className="form-input" value={editCustomerForm.pincode} onChange={e => setEditCustomerForm(f => ({...f, pincode: e.target.value}))} placeholder="638311" maxLength={6} />
+
+          <div>
+            <label className="form-label" style={{ marginBottom: '8px', display: 'block' }}>Rates per Towel Type (₹)</label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {towelTypes.filter(tt => tt.isActive).map(tt => {
+                const rateObj = (editCustomerForm.rates || []).find(r => r.towelTypeName === tt.name)
+                return (
+                  <div key={tt._id} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <span style={{ width: '100px', fontSize: '14px', color: '#374151' }}>{tt.name}</span>
+                    <input
+                      type="number"
+                      className="form-input"
+                      style={{ flex: 1, padding: '6px 12px' }}
+                      placeholder="Rate"
+                      value={rateObj ? rateObj.ratePerTowel : ''}
+                      onChange={e => handleRateChange(true, tt.name, e.target.value)}
+                    />
+                  </div>
+                )
+              })}
+              {towelTypes.filter(tt => tt.isActive).length === 0 && (
+                <p style={{ fontSize: '12px', color: '#9CA3AF' }}>No active towel types available.</p>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => setShowEditCustomer(false)}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleEditCustomer} disabled={saving}>{saving ? t('loading') : t('save')}</button>
+          </div>
+        </div>
+      </BottomSheet>
+      {/* Edit Settings Sheet */}
+      <BottomSheet isOpen={showEditSettings} onClose={() => setShowEditSettings(false)} title="Edit Company Settings">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <h4 style={{ margin: 0, fontSize: '15px', color: '#111827', borderBottom: '1px solid #E5E7EB', paddingBottom: '8px' }}>Company Details</h4>
+            <div>
+              <label className="form-label">Company Name *</label>
+              <input className="form-input" value={settingsForm.companyName} onChange={e => setSettingsForm(f => ({ ...f, companyName: e.target.value }))} />
+            </div>
+            <div>
+              <label className="form-label">Address</label>
+              <textarea className="form-input" rows={2} value={settingsForm.address} onChange={e => setSettingsForm(f => ({ ...f, address: e.target.value }))} />
+            </div>
+            <div>
+              <label className="form-label">GSTIN</label>
+              <input className="form-input" value={settingsForm.gstin} onChange={e => setSettingsForm(f => ({ ...f, gstin: e.target.value }))} />
+            </div>
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <div style={{ flex: 1 }}>
+                <label className="form-label">State</label>
+                <input className="form-input" value={settingsForm.state} onChange={e => setSettingsForm(f => ({ ...f, state: e.target.value }))} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <label className="form-label">State Code</label>
+                <input className="form-input" value={settingsForm.stateCode} onChange={e => setSettingsForm(f => ({ ...f, stateCode: e.target.value }))} />
+              </div>
+            </div>
+            <div>
+              <label className="form-label">Phone</label>
+              <input className="form-input" value={settingsForm.phone} onChange={e => setSettingsForm(f => ({ ...f, phone: e.target.value }))} />
+            </div>
+            <div>
+              <label className="form-label">Email</label>
+              <input className="form-input" value={settingsForm.email} onChange={e => setSettingsForm(f => ({ ...f, email: e.target.value }))} />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <h4 style={{ margin: 0, fontSize: '15px', color: '#111827', borderBottom: '1px solid #E5E7EB', paddingBottom: '8px' }}>Bank Details</h4>
+            <div>
+              <label className="form-label">Bank Name</label>
+              <input className="form-input" value={settingsForm.bankName} onChange={e => setSettingsForm(f => ({ ...f, bankName: e.target.value }))} />
+            </div>
+            <div>
+              <label className="form-label">A/C Holder Name</label>
+              <input className="form-input" value={settingsForm.bankAccountHolder} onChange={e => setSettingsForm(f => ({ ...f, bankAccountHolder: e.target.value }))} />
+            </div>
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <div style={{ flex: 1 }}>
+                <label className="form-label">A/C Number</label>
+                <input className="form-input" value={settingsForm.bankAccountNo} onChange={e => setSettingsForm(f => ({ ...f, bankAccountNo: e.target.value }))} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <label className="form-label">IFSC Code</label>
+                <input className="form-input" value={settingsForm.bankIfsc} onChange={e => setSettingsForm(f => ({ ...f, bankIfsc: e.target.value }))} />
+              </div>
+            </div>
+            <div>
+              <label className="form-label">Branch</label>
+              <input className="form-input" value={settingsForm.bankBranch} onChange={e => setSettingsForm(f => ({ ...f, bankBranch: e.target.value }))} />
+            </div>
+          </div>
+          
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <h4 style={{ margin: 0, fontSize: '15px', color: '#111827', borderBottom: '1px solid #E5E7EB', paddingBottom: '8px' }}>Declaration</h4>
+            <div>
+              <textarea className="form-input" rows={3} value={settingsForm.declaration} onChange={e => setSettingsForm(f => ({ ...f, declaration: e.target.value }))} />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="btn-secondary" onClick={() => setShowEditSettings(false)}>{t('cancel')}</button>
+            <button className="btn-primary" onClick={handleUpdateSettings} disabled={saving}>{saving ? t('loading') : t('save')}</button>
           </div>
         </div>
       </BottomSheet>

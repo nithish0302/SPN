@@ -75,7 +75,7 @@ const WorkerMachinesPage = () => {
                   <span className="font-bold text-slate-800 text-lg">M-{machineNumber}</span>
                 </div>
                 <span className="px-2.5 py-1 bg-indigo-100 text-indigo-700 rounded-md text-xs font-semibold tracking-wide">
-                  {warp.warpNumber || 'Unnamed Warp'}
+                  {warp.towelTypeName || 'Warp'} - {warp.colorName || 'No Color'}
                 </span>
               </div>
               

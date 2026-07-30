@@ -10,7 +10,7 @@ export default function MainLayout({ children, title, showBack = false, rightCon
       <Sidebar />
 
       {/* Main content area — full width on mobile, offset by sidebar on desktop */}
-      <div className="main-area">
+      <div className="main-area" style={{ flex: 1, minWidth: 0, maxWidth: '100%' }}>
         <TopBar
           title={title}
           showBack={showBack}

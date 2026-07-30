@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, Plus, ChevronRight } from 'lucide-react'
+import { AlertTriangle, Plus, ChevronRight, FileText, Package, Layers } from 'lucide-react'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useLang } from '../context/LangContext'
@@ -77,36 +77,68 @@ export default function Dashboard() {
           )}
         </div>
 
+        {/* Business Stats Row */}
+        <div className="stat-grid" style={{ marginTop: '12px', marginBottom: '20px' }}>
+          {loading ? (
+            <>
+              <div><SkeletonStat /></div>
+              <div><SkeletonStat /></div>
+              <div><SkeletonStat /></div>
+            </>
+          ) : (
+            <>
+              <div className="stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/billing')}>
+                <div className="stat-number">₹{(data?.totalInvoicedThisMonth ?? 0).toLocaleString('en-IN')}</div>
+                <div className="stat-label">This Month Invoiced</div>
+              </div>
+              <div
+                className="stat-card"
+                style={{ cursor: 'pointer', background: data?.totalCustomerPending > 0 ? '#FFF7ED' : undefined }}
+                onClick={() => navigate('/billing')}
+              >
+                <div className="stat-number" style={{ color: data?.totalCustomerPending > 0 ? '#C05621' : undefined }}>
+                  ₹{(data?.totalCustomerPending ?? 0).toLocaleString('en-IN')}
+                </div>
+                <div className="stat-label" style={{ color: data?.totalCustomerPending > 0 ? '#C05621' : undefined }}>Pending Payments</div>
+              </div>
+              <div className="stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/billing')}>
+                <div className="stat-number">{data?.invoicesThisMonthCount ?? 0}</div>
+                <div className="stat-label">Invoices This Month</div>
+              </div>
+            </>
+          )}
+        </div>
+
         {/* Quick Actions */}
         <div style={{ marginBottom: '20px' }}>
           <p className="section-title">Quick Actions</p>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
             <button
-              onClick={() => navigate('/assignments?new=true')}
+              onClick={() => navigate('/billing')}
               style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', padding: '12px 8px', borderRadius: '12px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}
             >
               <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Plus size={16} color="#16A34A" />
+                <FileText size={16} color="#16A34A" />
               </div>
-              <span style={{ fontSize: '11px', fontWeight: 600, color: '#166534', textAlign: 'center' }}>New<br/>Assignment</span>
-            </button>
-            <button
-              onClick={() => navigate('/payments')}
-              style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', padding: '12px 8px', borderRadius: '12px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}
-            >
-              <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Plus size={16} color="#16A34A" />
-              </div>
-              <span style={{ fontSize: '11px', fontWeight: 600, color: '#166534', textAlign: 'center' }}>Record<br/>Payment</span>
+              <span style={{ fontSize: '11px', fontWeight: 600, color: '#166534', textAlign: 'center' }}>New<br/>Invoice</span>
             </button>
             <button
               onClick={() => navigate('/inventory/cone-stock')}
               style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', padding: '12px 8px', borderRadius: '12px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}
             >
               <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Plus size={16} color="#16A34A" />
+                <Package size={16} color="#16A34A" />
               </div>
-              <span style={{ fontSize: '11px', fontWeight: 600, color: '#166534', textAlign: 'center' }}>Issue<br/>Cones</span>
+              <span style={{ fontSize: '11px', fontWeight: 600, color: '#166534', textAlign: 'center' }}>Cone<br/>Stock</span>
+            </button>
+            <button
+              onClick={() => navigate('/inventory/wrap-stock')}
+              style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', padding: '12px 8px', borderRadius: '12px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}
+            >
+              <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Layers size={16} color="#16A34A" />
+              </div>
+              <span style={{ fontSize: '11px', fontWeight: 600, color: '#166534', textAlign: 'center' }}>Wrap<br/>Stock</span>
             </button>
           </div>
         </div>

@@ -28,6 +28,38 @@ const validateCreateCustomer = (body) => {
     value.address = "";
   }
 
+  if (body.shipToName !== undefined) {
+    const shipToName = trimString(body.shipToName) ?? '';
+    if (shipToName.length > 200)
+      errors.push('shipToName must be at most 200 characters');
+    else value.shipToName = shipToName;
+  }
+
+  if (body.shipToAddress !== undefined) {
+    const shipToAddress = trimString(body.shipToAddress) ?? '';
+    if (shipToAddress.length > 300)
+      errors.push('shipToAddress must be at most 300 characters');
+    else value.shipToAddress = shipToAddress;
+  }
+
+  if (body.state !== undefined) {
+    const state = trimString(body.state) ?? 'Tamil Nadu';
+    if (state.length > 100) errors.push('state must be at most 100 characters');
+    else value.state = state;
+  }
+
+  if (body.stateCode !== undefined) {
+    const stateCode = trimString(body.stateCode) ?? '33';
+    if (stateCode.length > 10) errors.push('stateCode must be at most 10 characters');
+    else value.stateCode = stateCode;
+  }
+
+  if (body.pincode !== undefined) {
+    const pincode = trimString(body.pincode) ?? '';
+    if (pincode.length > 6) errors.push('pincode must be at most 6 characters');
+    else value.pincode = pincode;
+  }
+
   if (body.gstNumber !== undefined) {
     const gstNumber = trimString(body.gstNumber) ?? "";
     if (gstNumber.length > 20) errors.push("gstNumber must be at most 20 characters");
@@ -44,6 +76,17 @@ const validateCreateCustomer = (body) => {
     const notes = trimString(body.notes) ?? "";
     if (notes.length > 500) errors.push("notes must be at most 500 characters");
     else value.notes = notes;
+  }
+
+  if (body.rates !== undefined) {
+    if (!Array.isArray(body.rates)) {
+      errors.push("rates must be an array");
+    } else {
+      value.rates = body.rates.map(r => ({
+        towelTypeName: trimString(r.towelTypeName),
+        ratePerTowel: Number(r.ratePerTowel)
+      })).filter(r => r.towelTypeName && !Number.isNaN(r.ratePerTowel));
+    }
   }
 
   return errors.length ? { valid: false, errors } : { valid: true, value };
@@ -72,6 +115,38 @@ const validateUpdateCustomer = (body) => {
     else value.address = address;
   }
 
+  if (body.shipToName !== undefined) {
+    const shipToName = trimString(body.shipToName) ?? '';
+    if (shipToName.length > 200)
+      errors.push('shipToName must be at most 200 characters');
+    else value.shipToName = shipToName;
+  }
+
+  if (body.shipToAddress !== undefined) {
+    const shipToAddress = trimString(body.shipToAddress) ?? '';
+    if (shipToAddress.length > 300)
+      errors.push('shipToAddress must be at most 300 characters');
+    else value.shipToAddress = shipToAddress;
+  }
+
+  if (body.state !== undefined) {
+    const state = trimString(body.state) ?? 'Tamil Nadu';
+    if (state.length > 100) errors.push('state must be at most 100 characters');
+    else value.state = state;
+  }
+
+  if (body.stateCode !== undefined) {
+    const stateCode = trimString(body.stateCode) ?? '33';
+    if (stateCode.length > 10) errors.push('stateCode must be at most 10 characters');
+    else value.stateCode = stateCode;
+  }
+
+  if (body.pincode !== undefined) {
+    const pincode = trimString(body.pincode) ?? '';
+    if (pincode.length > 6) errors.push('pincode must be at most 6 characters');
+    else value.pincode = pincode;
+  }
+
   if (body.gstNumber !== undefined) {
     const gstNumber = trimString(body.gstNumber) ?? "";
     if (gstNumber.length > 20) errors.push("gstNumber must be at most 20 characters");
@@ -86,6 +161,17 @@ const validateUpdateCustomer = (body) => {
     const notes = trimString(body.notes) ?? "";
     if (notes.length > 500) errors.push("notes must be at most 500 characters");
     else value.notes = notes;
+  }
+
+  if (body.rates !== undefined) {
+    if (!Array.isArray(body.rates)) {
+      errors.push("rates must be an array");
+    } else {
+      value.rates = body.rates.map(r => ({
+        towelTypeName: trimString(r.towelTypeName),
+        ratePerTowel: Number(r.ratePerTowel)
+      })).filter(r => r.towelTypeName && !Number.isNaN(r.ratePerTowel));
+    }
   }
 
   if (!Object.keys(value).length) {

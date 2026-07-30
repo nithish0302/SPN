@@ -186,14 +186,6 @@ const createWarp = async (data, userId) => {
     payload.warpNumber = null;
   }
 
-  const requiresWarpNumber = resolveRequiresWarpNumber(towelType);
-
-  if (requiresWarpNumber) {
-    if (!data.wrapStockId) {
-      throw new AppError("Wrap stock is required for this towel type", 400);
-    }
-  }
-  
   if (!payload.length) {
     throw new AppError("length is required", 400);
   }

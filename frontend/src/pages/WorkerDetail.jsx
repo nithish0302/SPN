@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Plus, Phone, CreditCard, Settings, MoreVertical, Trash2, Pencil } from 'lucide-react'
+import { Plus, Phone, CreditCard, Settings, MoreVertical, Trash2, Pencil, Download } from 'lucide-react'
+import * as XLSX from 'xlsx'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useLang } from '../context/LangContext'
@@ -22,6 +23,7 @@ export default function WorkerDetail() {
   const [activeWarps, setActiveWarps] = useState([])
   const [rates, setRates] = useState([])
   const [payments, setPayments] = useState([])
+  const [productions, setProductions] = useState([])
   const [towelTypes, setTowelTypes] = useState([])
   const [loading, setLoading] = useState(true)
 
@@ -40,7 +42,7 @@ export default function WorkerDetail() {
   const [editName, setEditName] = useState('')
   const [machineLabel, setMachineLabel] = useState('')
   const [rateForm, setRateForm] = useState({}) // { [towelTypeId]: 'rate' }
-  const [paymentForm, setPaymentForm] = useState({ amount: '', paymentDate: new Date().toISOString().split('T')[0], notes: '' })
+  const [paymentForm, setPaymentForm] = useState({ amount: '', paymentDate: new Date().toISOString().split('T')[0], productionDate: new Date().toISOString().split('T')[0], notes: '' })
   const [saving, setSaving] = useState(false)
 
   const fetchAll = async () => {
@@ -51,26 +53,39 @@ export default function WorkerDetail() {
         api.get(`/workers/${id}/machines`),
         api.get(`/warps?workerId=${id}&status=active`),
         api.get(`/workers/${id}/rates`),
-        api.get(`/worker-payments?workerId=${id}`),
+        api.get(`/worker-payments?workerId=${id}`)
       ])
-      setWorker(wRes.data.data)
-      setMachines(mRes.data.data || [])
-      setActiveWarps(warpsRes.data.data || [])
-      setRates(ratesRes.data.data || [])
-      const payData = payRes.data.data
+      
+      setWorker(wRes.data?.data || wRes.data || null)
+      setMachines(mRes.data?.data || mRes.data || [])
+      setActiveWarps(warpsRes.data?.data || warpsRes.data || [])
+      setRates(ratesRes.data?.data || ratesRes.data || [])
+      
+      const payData = payRes.data?.data || payRes.data
       setPayments(Array.isArray(payData) ? payData : (payData?.payments || []))
     } catch {
       toast.error(t('error'))
+      setWorker(null)
     } finally {
       setLoading(false)
     }
   }
 
+  const fetchProductions = async () => {
+    try {
+      const productionsRes = await api.get(`/workers/${id}/production-by-date`)
+      const prodData = productionsRes.data?.data || productionsRes.data
+      // In the new API structure, the array is directly returned or in a data wrapper
+      setProductions(Array.isArray(prodData) ? prodData : (prodData?.entries || []))
+    } catch {
+      setProductions([])
+    }
+  }
   // Fetch towel types separately so it never blocks the main worker data from loading
   const fetchTowelTypes = async () => {
     try {
       const res = await api.get('/towel-types')
-      const types = res.data.data
+      const types = res.data?.data || res.data
       setTowelTypes(Array.isArray(types) ? types : [])
     } catch {
       console.error('Failed to fetch towel types')
@@ -79,8 +94,51 @@ export default function WorkerDetail() {
 
   useEffect(() => { 
     fetchAll()
+    fetchProductions()
     fetchTowelTypes()
   }, [id])
+
+  const handleExport = () => {
+    if (!worker) return toast.error('Worker data not loaded')
+    const dailyLedger = {}
+    productions.forEach(p => {
+      if (p.status === 'voided') return
+      const d = new Date(p.productionDate).toISOString().split('T')[0]
+      if (!dailyLedger[d]) dailyLedger[d] = { date: d, earned: 0, paid: 0, payments: [] }
+      dailyLedger[d].earned += p.totalEarningsAmount || 0
+    })
+    payments.forEach(p => {
+      if (p.status === 'voided') return
+      const d = new Date(p.productionDate || p.paymentDate).toISOString().split('T')[0]
+      if (!dailyLedger[d]) dailyLedger[d] = { date: d, earned: 0, paid: 0, payments: [] }
+      dailyLedger[d].paid += p.amount || 0
+      dailyLedger[d].payments.push(p)
+    })
+    
+    const ledgerArray = Object.values(dailyLedger).sort((a, b) => new Date(a.date) - new Date(b.date))
+    
+    if (ledgerArray.length === 0) return toast.error('No earnings/payments to export')
+
+    const exportData = []
+    let runningBalance = 0
+    
+    ledgerArray.forEach(day => {
+      const dateStr = new Date(day.date).toLocaleDateString()
+      if (day.earned > 0) {
+        runningBalance += day.earned
+        exportData.push({ Date: dateStr, Description: 'Production Earnings', Amount: day.earned, 'Balance': runningBalance })
+      }
+      day.payments.forEach(p => {
+        runningBalance -= (p.amount || 0)
+        exportData.push({ Date: dateStr, Description: `Payment ${p.notes ? `(${p.notes})` : ''}`, Amount: -(p.amount || 0), 'Balance': runningBalance })
+      })
+    })
+
+    const worksheet = XLSX.utils.json_to_sheet(exportData)
+    const workbook = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Earnings")
+    XLSX.writeFile(workbook, `${(worker.name || 'Worker').replace(/\s+/g, '_')}_Earnings.xlsx`)
+  }
 
   const getWarpForMachine = (machineId) =>
     activeWarps.find(w => w.assignedMachineId?._id === machineId || w.assignedMachineId === machineId)
@@ -172,11 +230,12 @@ export default function WorkerDetail() {
         workerId: id,
         amount: Number(paymentForm.amount),
         paymentDate: paymentForm.paymentDate,
+        productionDate: paymentForm.productionDate,
         notes: paymentForm.notes,
       })
       toast.success('Payment recorded!')
       setShowAddPayment(false)
-      setPaymentForm({ amount: '', paymentDate: new Date().toISOString().split('T')[0], notes: '' })
+      setPaymentForm({ amount: '', paymentDate: new Date().toISOString().split('T')[0], productionDate: new Date().toISOString().split('T')[0], notes: '' })
       fetchAll()
     } catch (err) {
       toast.error(err.response?.data?.message || t('error'))
@@ -351,7 +410,7 @@ export default function WorkerDetail() {
                       {warp ? (
                         <>
                           <p style={{ fontSize: '12px', color: '#6B7280', margin: '0 0 8px' }}>
-                            {warp.colorName} {warp.beamNumber ? `· ${warp.beamNumber}` : ''}
+                            {warp.colorName}
                           </p>
                           <ProgressBar value={submitted} max={warp.targetTowels || 1} />
                         </>
@@ -359,7 +418,7 @@ export default function WorkerDetail() {
                         <button
                           className="btn-secondary"
                           style={{ marginTop: '4px', padding: '8px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', justifyContent: 'center', width: '100%', background: '#F3F4F6', color: '#4B5563', border: '1px dashed #D1D5DB' }}
-                          onClick={(e) => { e.stopPropagation(); navigate(`/assignments?new=true&workerId=${worker._id}&workerName=${encodeURIComponent(worker.name)}&machineNumber=${encodeURIComponent(machine.machineNumber || machine.label)}`) }}
+                          onClick={(e) => { e.stopPropagation(); navigate(`/assignments?new=true&workerId=${worker._id}&workerName=${encodeURIComponent(worker.name)}&machineId=${machine._id}&machineLabel=${encodeURIComponent(machine.machineNumber || machine.label)}`) }}
                         >
                           <Plus size={14} /> Assign Work
                         </button>
@@ -468,34 +527,62 @@ export default function WorkerDetail() {
             )}
 
             {/* ─── PAYMENTS TAB ─── */}
-            {activeTab === 'payments' && (
+            {activeTab === 'payments' && (() => {
+              const dailyLedger = {}
+              productions.forEach(p => {
+                if (p.status === 'voided') return
+                const d = new Date(p.productionDate).toISOString().split('T')[0]
+                if (!dailyLedger[d]) dailyLedger[d] = { date: d, earned: 0, paid: 0, payments: [] }
+                dailyLedger[d].earned += p.totalEarningsAmount || 0
+              })
+              payments.forEach(p => {
+                if (p.status === 'voided') return
+                const d = new Date(p.productionDate || p.paymentDate).toISOString().split('T')[0]
+                if (!dailyLedger[d]) dailyLedger[d] = { date: d, earned: 0, paid: 0, payments: [] }
+                dailyLedger[d].paid += p.amount || 0
+                dailyLedger[d].payments.push(p)
+              })
+              const ledgerArray = Object.values(dailyLedger).sort((a, b) => new Date(b.date) - new Date(a.date))
+              return (
               <div>
-                <button className="btn-primary" style={{ marginBottom: '16px' }} onClick={() => setShowAddPayment(true)}>
-                  <Plus size={16} /> {t('recordPayment')}
-                </button>
-                {!Array.isArray(payments) || payments.length === 0 ? (
-                  <EmptyState icon={CreditCard} message={t('noData')} subtext="No payments recorded yet" />
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+                  <button className="btn-primary" onClick={() => setShowAddPayment(true)}>
+                    <Plus size={16} /> {t('recordPayment')}
+                  </button>
+                  <button className="btn-secondary" style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }} onClick={handleExport}>
+                    <Download size={16} /> Export
+                  </button>
+                </div>
+                {ledgerArray.length === 0 ? (
+                  <EmptyState icon={CreditCard} message={t('noData')} subtext="No payments or earnings recorded yet" />
                 ) : (
-                  payments.map(p => (
-                    <div key={p._id} className="card" style={{ marginBottom: '10px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                        <div>
-                          <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: '16px', color: '#1B4332', margin: '0 0 4px' }}>
-                            ₹{p.amount.toLocaleString()}
-                          </p>
-                          <p style={{ fontSize: '12px', color: '#6B7280', margin: 0 }}>
-                            {new Date(p.paymentDate || p.createdAt).toLocaleDateString()}
-                          </p>
-                        </div>
-                        {p.notes && (
-                          <p style={{ fontSize: '12px', color: '#9CA3AF', maxWidth: '50%', textAlign: 'right', margin: 0 }}>"{p.notes}"</p>
-                        )}
+                  ledgerArray.map(day => (
+                    <div key={day.date} className="card" style={{ marginBottom: '10px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F3F4F6', paddingBottom: '8px', marginBottom: '8px' }}>
+                        <span style={{ fontWeight: 600, color: '#1A1A1A' }}>{new Date(day.date).toLocaleDateString()}</span>
+                        <span style={{ fontSize: '13px', fontWeight: 600, color: day.earned - day.paid > 0 ? '#C05621' : (day.earned - day.paid < 0 ? '#EF4444' : '#16A34A') }}>
+                          Bal: ₹{(day.earned - day.paid).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
                       </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                        <div style={{ color: '#4B5563' }}>Earned: <span style={{ fontWeight: 600, color: '#1A1A1A' }}>₹{day.earned.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+                        <div style={{ color: '#4B5563' }}>Paid: <span style={{ fontWeight: 600, color: '#16A34A' }}>₹{day.paid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+                      </div>
+                      {day.payments.length > 0 && (
+                        <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #E5E7EB' }}>
+                          {day.payments.map(p => (
+                            <div key={p._id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginTop: '4px' }}>
+                              <span style={{ color: '#6B7280' }}>Payment {p.notes ? `(${p.notes})` : ''}</span>
+                              <span style={{ fontWeight: 500, color: '#16A34A' }}>₹{p.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
               </div>
-            )}
+            )})()}
           </>
         )}
       </div>
@@ -600,8 +687,12 @@ export default function WorkerDetail() {
             <input className="form-input" type="number" value={paymentForm.amount} onChange={e => setPaymentForm(f => ({ ...f, amount: e.target.value }))} placeholder="2000" />
           </div>
           <div>
-            <label className="form-label">{t('date')} *</label>
+            <label className="form-label">Payment Processing Date *</label>
             <input className="form-input" type="date" value={paymentForm.paymentDate} onChange={e => setPaymentForm(f => ({ ...f, paymentDate: e.target.value }))} />
+          </div>
+          <div>
+            <label className="form-label">For Production Date *</label>
+            <input className="form-input" type="date" value={paymentForm.productionDate} onChange={e => setPaymentForm(f => ({ ...f, productionDate: e.target.value }))} />
           </div>
           <div>
             <label className="form-label">{t('notes')}</label>

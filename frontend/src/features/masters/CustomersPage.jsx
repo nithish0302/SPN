@@ -37,10 +37,14 @@ const CustomersPage = () => {
     setEditingCustomer(customer);
     if (customer) {
       setValue('name', customer.name);
-      setValue('companyName', customer.companyName || '');
-      setValue('gstNumber', customer.gstNumber || '');
-      setValue('contactNumber', customer.contactNumber || '');
+      setValue('phone', customer.phone || '')
+      setValue('gstNumber', customer.gstNumber || '')
       setValue('address', customer.address || '');
+      setValue('shipToName', customer.shipToName || '')
+      setValue('shipToAddress', customer.shipToAddress || '')
+      setValue('state', customer.state || 'Tamil Nadu')
+      setValue('stateCode', customer.stateCode || '33')
+      setValue('pincode', customer.pincode || '')
     } else {
       reset();
     }
@@ -71,10 +75,9 @@ const CustomersPage = () => {
 
   const columns = [
     { header: 'Name', accessor: 'name' },
-    { header: 'Company', render: (row) => row.companyName || '-' },
     { 
       header: 'Outstanding Balance', 
-      render: (row) => <span className="font-medium text-slate-700">₹{row.outstandingBalance?.toLocaleString() || 0}</span>
+      render: (row) => <span className="font-medium text-slate-700">₹{(row.pendingBalance || 0).toLocaleString()}</span>
     },
     { 
       header: 'Status', 
@@ -119,11 +122,36 @@ const CustomersPage = () => {
         title={editingCustomer ? 'Edit Customer' : 'Add New Customer'}
       >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <Input label="Name" {...register('name', { required: 'Name is required' })} error={errors.name?.message} autoFocus />
-          <Input label="Company Name (Optional)" {...register('companyName')} />
-          <Input label="GST Number (Optional)" {...register('gstNumber')} />
-          <Input label="Contact Number (Optional)" {...register('contactNumber')} />
-          <Input label="Address (Optional)" {...register('address')} />
+          <Input label="Customer Name *" {...register('name', { required: 'Name is required' })} error={errors.name?.message} autoFocus />
+          <Input label="Phone" {...register('phone')} />
+          <Input label="GST Number" {...register('gstNumber')} placeholder="e.g. 33XXXXX1234X1ZX" />
+
+          <div>
+            <label className="form-label">Billed To Address</label>
+            <textarea className="form-input" rows={3} {...register('address')} placeholder="Full billing address" />
+          </div>
+
+          <Input 
+            label="Ship To Name" 
+            {...register('shipToName')} 
+            placeholder="Leave blank if same as customer name" 
+          />
+
+          <div>
+            <label className="form-label">Ship To Address <span style={{fontSize:'12px',color:'#6B7280',marginLeft:'8px'}}>(leave blank if same as billing)</span></label>
+            <textarea className="form-input" rows={3} {...register('shipToAddress')} placeholder="Only if different from billing address" />
+          </div>
+
+          <div style={{display:'flex', gap:'12px'}}>
+            <div style={{flex:2}}>
+              <Input label="State" {...register('state')} placeholder="Tamil Nadu" />
+            </div>
+            <div style={{flex:1}}>
+              <Input label="State Code" {...register('stateCode')} placeholder="33" />
+            </div>
+          </div>
+
+          <Input label="Pincode (Optional)" {...register('pincode')} placeholder="638311" />
 
           <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
             <Button variant="secondary" onClick={handleCloseModal}>Cancel</Button>

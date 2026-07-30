@@ -74,6 +74,7 @@ const createWorkerPayment = async (data, userId) => {
       workerName: worker.name,
       amount: data.amount,
       paymentDate: data.paymentDate,
+      productionDate: data.productionDate,
       paymentMethod: data.paymentMethod || "cash",
       notes: data.notes || "",
       status: "active",

@@ -65,8 +65,8 @@ const ActiveWarpsPage = () => {
       ) 
     },
     { 
-      header: 'Warp Number', 
-      render: (row) => <span className="text-indigo-600 font-medium">{row.warpNumber || 'Unnamed'}</span> 
+      header: 'Warp ID', 
+      render: (row) => <span className="text-indigo-600 font-medium">{row._id ? row._id.toString().slice(-6).toUpperCase() : '-'}</span> 
     },
     { 
       header: 'Worker', 
@@ -149,8 +149,8 @@ const ActiveWarpsPage = () => {
 
             <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-lg border border-slate-100 text-sm">
               <div>
-                <p className="text-slate-500 mb-1">Warp Number</p>
-                <p className="font-semibold text-slate-800">{completionWarp.warpNumber || '-'}</p>
+                <p className="text-slate-500 mb-1">Warp ID</p>
+                <p className="font-semibold text-slate-800">{completionWarp._id ? completionWarp._id.toString().slice(-6).toUpperCase() : '-'}</p>
               </div>
               <div>
                 <p className="text-slate-500 mb-1">Machine</p>

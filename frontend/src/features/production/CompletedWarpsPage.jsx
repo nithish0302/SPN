@@ -26,8 +26,8 @@ const CompletedWarpsPage = () => {
 
   const columns = [
     { 
-      header: 'Warp Number', 
-      render: (row) => <span className="text-slate-800 font-medium">{row.warpNumber || 'Unnamed'}</span> 
+      header: 'Warp ID', 
+      render: (row) => <span className="text-slate-800 font-medium">{row._id ? row._id.toString().slice(-6).toUpperCase() : '-'}</span> 
     },
     { 
       header: 'Machine', 

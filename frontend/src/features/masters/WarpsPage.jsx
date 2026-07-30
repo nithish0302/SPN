@@ -75,10 +75,7 @@ const WarpsPage = () => {
         weight: Number(data.weight),
         length: Number(data.length),
         targetTowels: Number(data.targetTowels),
-        ...(requiresWarpNumber && {
-          warpNumber: data.warpNumber,
-          beamNumber: data.beamNumber
-        })
+
       });
       toast.success('Warp created successfully');
       closeCreateModal();
@@ -221,20 +218,7 @@ const WarpsPage = () => {
             {errors.colorId && <span className="text-danger text-xs mt-1">{errors.colorId.message}</span>}
           </div>
 
-          {requiresWarpNumber && (
-            <>
-              <Input
-                label="Warp Number"
-                {...register('warpNumber', { required: 'Warp Number is required.' })}
-                error={errors.warpNumber?.message}
-              />
-              <Input
-                label="Beam Number"
-                {...register('beamNumber', { required: 'Beam Number is required.' })}
-                error={errors.beamNumber?.message}
-              />
-            </>
-          )}
+
 
           <Input
             type="number"

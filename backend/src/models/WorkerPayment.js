@@ -23,6 +23,10 @@ const workerPaymentSchema = new mongoose.Schema(
       type: Date,
       required: true,
     },
+    productionDate: {
+      type: Date,
+      required: false,
+    },
     paymentMethod: {
       type: String,
       enum: enums.paymentMethod,

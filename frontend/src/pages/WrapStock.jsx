@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react'
-import { ChevronRight, ChevronLeft, Package, Plus, Trash2, AlertTriangle } from 'lucide-react'
+import { ChevronRight, ChevronLeft, Package, Plus, Trash2, AlertTriangle, Download } from 'lucide-react'
+import * as XLSX from 'xlsx'
+import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useLang } from '../context/LangContext'
@@ -10,6 +12,7 @@ import { SkeletonList } from '../components/SkeletonLoader'
 
 export default function WrapStock() {
   const { t } = useLang()
+  const navigate = useNavigate()
 
   // 3-level navigation state
   const [level, setLevel] = useState('type') // 'type' | 'color' | 'wraps'
@@ -27,7 +30,6 @@ export default function WrapStock() {
   const [addForm, setAddForm] = useState({
     towelTypeId: '',
     colorId: '',
-    beamNumber: '',
     meter: '',
     weight: '',
     notes: '',
@@ -35,9 +37,7 @@ export default function WrapStock() {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(null) // id being deleted
 
-  // Derived: selected towel type object from towelTypes list
   const selectedAddTT = towelTypes.find(tt => tt._id === addForm.towelTypeId)
-  const isCotton = selectedAddTT?.requiresWarpNumber === true
 
   // Filter colors by subType matching selected towel type
   const filteredColors = allColors.filter(c => {
@@ -64,9 +64,38 @@ export default function WrapStock() {
 
   useEffect(() => { fetchSummary() }, [])
 
+  const handleExport = () => {
+    if (summary.length === 0) return toast.error('No data to export')
+    
+    const exportData = []
+    summary.forEach(typeEntry => {
+      typeEntry.colors?.forEach(colorEntry => {
+        colorEntry.wraps?.forEach(w => {
+           exportData.push({
+             'Date': new Date(w.createdAt).toLocaleDateString(),
+             'Towel Type': typeEntry.towelTypeName,
+             'Color': colorEntry.colorName,
+             'Status': w.isActive ? 'Available' : 'Used',
+             'Meters': w.meter,
+             'Weight': w.weight
+           })
+        })
+      })
+    })
+
+    if (exportData.length === 0) return toast.error('No wraps to export')
+    
+    exportData.sort((a, b) => new Date(a.Date) - new Date(b.Date))
+
+    const worksheet = XLSX.utils.json_to_sheet(exportData)
+    const workbook = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Ledger")
+    XLSX.writeFile(workbook, "Wrap_Stock_Ledger.xlsx")
+  }
+
   // Open Add sheet: also load towel-types and colors
   const openAdd = async () => {
-    setAddForm({ towelTypeId: '', colorId: '', beamNumber: '', meter: '', weight: '', notes: '' })
+    setAddForm({ towelTypeId: '', colorId: '', meter: '', weight: '', notes: '' })
     try {
       const [ttRes, cRes] = await Promise.all([
         api.get('/towel-types'),
@@ -83,7 +112,6 @@ export default function WrapStock() {
   const handleAddWrap = async () => {
     if (!addForm.towelTypeId) return toast.error('Select a towel type')
     if (!addForm.colorId) return toast.error('Select a color')
-    if (isCotton && !addForm.beamNumber.trim()) return toast.error('Beam Number is required for this type')
     const meter = Number(addForm.meter)
     const weight = Number(addForm.weight)
     if (!addForm.meter || isNaN(meter) || meter <= 0) return toast.error('Meter must be a positive number')
@@ -94,14 +122,13 @@ export default function WrapStock() {
       await api.post('/wrap-stocks', {
         towelTypeId: addForm.towelTypeId,
         colorId: addForm.colorId,
-        beamNumber: isCotton ? addForm.beamNumber.trim() : undefined,
         meter,
         weight,
         notes: addForm.notes || undefined,
       })
       toast.success('Wrap added to stock!')
       setShowAdd(false)
-      setAddForm({ towelTypeId: '', colorId: '', beamNumber: '', meter: '', weight: '', notes: '' })
+      setAddForm({ towelTypeId: '', colorId: '', meter: '', weight: '', notes: '' })
       fetchSummary()
     } catch (err) {
       toast.error(err.response?.data?.message || t('error'))
@@ -143,29 +170,51 @@ export default function WrapStock() {
     } else if (level === 'wraps') {
       setSelectedColor(null)
       setLevel('color')
+    } else {
+      navigate('/inventory')
     }
   }
 
   // ── Add wrap button (shown in all levels) ──────────────────────────
   const addWrapBtn = (
-    <button
-      onClick={openAdd}
-      style={{
-        background: 'rgba(255,255,255,0.2)',
-        border: '1px solid rgba(255,255,255,0.3)',
-        borderRadius: '8px',
-        padding: '6px 12px',
-        color: '#FFFFFF',
-        fontSize: '13px',
-        fontWeight: 600,
-        cursor: 'pointer',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '4px',
-      }}
-    >
-      <Plus size={14} /> Add Wrap
-    </button>
+    <div style={{ display: 'flex', gap: '8px' }}>
+      <button
+        onClick={handleExport}
+        style={{
+          background: 'rgba(255,255,255,0.2)',
+          border: '1px solid rgba(255,255,255,0.3)',
+          borderRadius: '8px',
+          padding: '6px 12px',
+          color: '#FFFFFF',
+          fontSize: '13px',
+          fontWeight: 600,
+          cursor: 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '4px',
+        }}
+      >
+        <Download size={14} /> Export
+      </button>
+      <button
+        onClick={openAdd}
+        style={{
+          background: 'rgba(255,255,255,0.2)',
+          border: '1px solid rgba(255,255,255,0.3)',
+          borderRadius: '8px',
+          padding: '6px 12px',
+          color: '#FFFFFF',
+          fontSize: '13px',
+          fontWeight: 600,
+          cursor: 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '4px',
+        }}
+      >
+        <Plus size={14} /> Add Wrap
+      </button>
+    </div>
   )
 
   // ── LEVEL TITLES ───────────────────────────────────────────────────
@@ -180,14 +229,9 @@ export default function WrapStock() {
   const currentColorData = summary.find(t => t.towelTypeId.toString() === selectedType?.towelTypeId?.toString())?.colors || []
   const currentWraps = currentColorData.find(c => c.colorId.toString() === selectedColor?.colorId?.toString())?.wraps || []
 
-  const showsBeam = (typeName) => {
-    const n = (typeName || '').toLowerCase()
-    return n.includes('cotton')
-  }
-
   return (
     <MainLayout
-      showBack={level !== 'type'}
+      showBack={true}
       onBack={goBack}
       title={titles[level]}
       rightContent={addWrapBtn}
@@ -261,14 +305,8 @@ export default function WrapStock() {
             <EmptyState icon={Package} message="No wraps available" subtext="All wraps are in-use or consumed" />
           ) : (
             currentWraps.map(wrap => {
-              const isBeam = showsBeam(selectedType?.towelTypeName)
               return (
                 <div key={wrap._id.toString()} className="card" style={{ marginBottom: '10px' }}>
-                  {isBeam && wrap.beamNumber && (
-                    <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '16px', color: '#1A1A1A', margin: '0 0 6px' }}>
-                      {wrap.beamNumber}
-                    </p>
-                  )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
                       <p style={{ fontSize: '15px', fontWeight: 600, color: '#1B4332', margin: '0 0 3px' }}>
@@ -344,17 +382,7 @@ export default function WrapStock() {
             )}
           </div>
 
-          {isCotton && (
-            <div>
-              <label className="form-label">Beam Number *</label>
-              <input
-                className="form-input"
-                value={addForm.beamNumber}
-                onChange={e => setAddForm(f => ({ ...f, beamNumber: e.target.value }))}
-                placeholder="BM-001"
-              />
-            </div>
-          )}
+
 
           <div>
             <label className="form-label">Meter *</label>

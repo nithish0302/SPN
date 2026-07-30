@@ -10,37 +10,18 @@ const normalizeTowelTypeName = (name) =>
  * Other types use the stored requiresWarpNumber flag.
  */
 const resolveRequiresWarpNumber = (towelType) => {
-  const normalized = normalizeTowelTypeName(towelType?.name);
-
-  if (normalized === COTTON_NAME) return true;
-  if (normalized === CATLOOK_NAME) return false;
-
-  return Boolean(towelType?.requiresWarpNumber);
+  return false;
 };
 
-const resolveRequiresBeamNumber = (towelType) =>
-  resolveRequiresWarpNumber(towelType);
+const resolveRequiresBeamNumber = (towelType) => {
+  return false;
+};
 
 const inferRequiresWarpNumberForName = (name, explicitValue) => {
-  const normalized = normalizeTowelTypeName(name);
-
-  if (normalized === COTTON_NAME) return true;
-  if (normalized === CATLOOK_NAME) return false;
-
-  if (explicitValue !== undefined) return Boolean(explicitValue);
   return false;
 };
 
 const validateRequiresWarpNumberForName = (name, requiresWarpNumber) => {
-  const normalized = normalizeTowelTypeName(name);
-
-  if (normalized === COTTON_NAME && requiresWarpNumber === false) {
-    return "cotton towel type must have requiresWarpNumber true";
-  }
-  if (normalized === CATLOOK_NAME && requiresWarpNumber === true) {
-    return "catlook towel type must have requiresWarpNumber false";
-  }
-
   return null;
 };
 

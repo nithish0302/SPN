@@ -256,10 +256,7 @@ const MachineDetailsPage = () => {
             
             <form onSubmit={handleProdSubmit(submitProduction)} className="space-y-5">
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-sm mb-4">
-                <div className="flex justify-between mb-1">
-                  <span className="text-slate-500">Warp Number:</span>
-                  <span className="font-semibold text-slate-800">{warp.warpNumber || '-'}</span>
-                </div>
+
                 <div className="flex justify-between mb-1">
                   <span className="text-slate-500">Color:</span>
                   <span className="font-semibold text-slate-800">{warp.colorName || '-'}</span>

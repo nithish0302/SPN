@@ -4,6 +4,7 @@ const {
   recordProduction,
   editProduction,
   voidProduction,
+  getProductionByDate,
 } = require("../services/production.service");
 const asyncHandler = require("../utils/asyncHandler");
 
@@ -22,6 +23,14 @@ const recordProductionController = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: result });
 });
 
+const getProductionByDateController = asyncHandler(async (req, res) => {
+  if (!req.query.date) {
+    return res.status(400).json({ success: false, message: "date query parameter is required" });
+  }
+  const result = await getProductionByDate(req.query.date);
+  res.json({ success: true, data: result });
+});
+
 const editProductionController = asyncHandler(async (req, res) => {
   const result = await editProduction(req.params.id, req.validated.body, req.user._id);
   res.json({ success: true, data: result });
@@ -38,4 +47,5 @@ module.exports = {
   recordProductionController,
   editProductionController,
   voidProductionController,
+  getProductionByDateController,
 };

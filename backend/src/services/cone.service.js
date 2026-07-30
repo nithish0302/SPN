@@ -35,7 +35,11 @@ const recordReceipt = async (data, userId) => {
   session.startTransaction();
 
   try {
-    let stock = await ConeStock.findOne({ colorId: colorObjId }).session(session);
+    let stock = await ConeStock.findOneAndUpdate(
+      { colorId: colorObjId },
+      { $set: { updatedAt: new Date() } },
+      { session, new: true }
+    );
 
     if (!stock) {
       stock = new ConeStock({
@@ -112,7 +116,11 @@ const recordIssue = async (data, userId) => {
   session.startTransaction();
 
   try {
-    let stock = await ConeStock.findOne({ colorId: colorObjId }).session(session);
+    let stock = await ConeStock.findOneAndUpdate(
+      { colorId: colorObjId },
+      { $set: { updatedAt: new Date() } },
+      { session, new: true }
+    );
 
     if (!stock) {
       throw new AppError("Cone stock not found for this color", 404);

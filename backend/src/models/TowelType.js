@@ -12,7 +12,6 @@ const towelTypeSchema = new mongoose.Schema(
     requiresWarpNumber: {
       type: Boolean,
       default: false,
-      required: true,
     },
     isActive: {
       type: Boolean,

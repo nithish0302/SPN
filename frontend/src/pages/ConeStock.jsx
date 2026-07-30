@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react'
-import { AlertTriangle, Plus, TrendingDown, TrendingUp } from 'lucide-react'
+import { AlertTriangle, Plus, TrendingDown, TrendingUp, Download } from 'lucide-react'
+import * as XLSX from 'xlsx'
+import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useLang } from '../context/LangContext'
@@ -10,6 +12,7 @@ import { SkeletonList } from '../components/SkeletonLoader'
 import { formatWeight } from '../utils/format'
 
 export default function ConeStock() {
+  const navigate = useNavigate()
   const { t } = useLang()
   const [stocks, setStocks] = useState([])
   const [workers, setWorkers] = useState([])
@@ -46,6 +49,44 @@ export default function ConeStock() {
     fetchStocks()
     fetchWorkers()
   }, [])
+
+  const handleExport = () => {
+    if (stocks.length === 0) return toast.error('No stock data to export')
+    
+    // Flatten movements across all cone colors
+    const exportData = []
+    stocks.forEach(stock => {
+      if (stock.movements && stock.movements.length > 0) {
+        stock.movements.forEach(m => {
+          let workerName = '-'
+          if (m.workerId) {
+            const w = workers.find(w => w._id === (typeof m.workerId === 'object' ? m.workerId._id : m.workerId))
+            if (w) workerName = w.name
+            else if (m.workerName) workerName = m.workerName
+          }
+          
+          exportData.push({
+            'Date': new Date(m.movementAt).toLocaleDateString(),
+            'Color': stock.colorName,
+            'Type': m.type === 'receipt' ? 'Receipt' : 'Issue',
+            'Worker': workerName,
+            'Net Weight': m.netWeight ?? m.grossWeight ?? 0,
+            'Balance': m.stockAfter ?? 0
+          })
+        })
+      }
+    })
+
+    if (exportData.length === 0) return toast.error('No movements to export')
+    
+    // Sort by date ascending
+    exportData.sort((a, b) => new Date(a.Date) - new Date(b.Date))
+
+    const worksheet = XLSX.utils.json_to_sheet(exportData)
+    const workbook = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Ledger")
+    XLSX.writeFile(workbook, "Cone_Stock_Ledger.xlsx")
+  }
 
   useEffect(() => {
     const calcNet = (totalStr, numStr, type) => {
@@ -173,10 +214,17 @@ export default function ConeStock() {
   const normalStocks = stocks.filter(s => s.netWeightOnHand >= LOW_STOCK)
 
   return (
-    <MainLayout showBack title={t('coneStock')}>
+    <MainLayout showBack={true} onBack={() => navigate('/inventory')} title={t('coneStock')}>
       <div className="page-content">
         {/* Add Cone Stock button */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '16px', gap: '8px' }}>
+          <button
+            className="btn-secondary"
+            style={{ padding: '8px 16px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}
+            onClick={handleExport}
+          >
+            <Download size={15} /> Export Ledger
+          </button>
           <button
             className="btn-primary"
             style={{ padding: '8px 16px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}
@@ -439,13 +487,6 @@ export default function ConeStock() {
             onClick={() => openReceive(stock)}
           >
             <TrendingUp size={14} /> {t('receiveCones')}
-          </button>
-          <button
-            className="btn-primary"
-            style={{ flex: 1, padding: '8px', fontSize: '13px' }}
-            onClick={() => openIssue(stock)}
-          >
-            <TrendingDown size={14} /> {t('issueCones')}
           </button>
         </div>
 

@@ -238,31 +238,6 @@ warpSchema.pre("validate", async function () {
     return;
   }
 
-  const requiresWarpNumber = resolveRequiresWarpNumber(towelType);
-  const requiresBeamNumber = resolveRequiresBeamNumber(towelType);
-
-  if (requiresWarpNumber) {
-    if (!this.warpNumber || !this.warpNumber.trim()) {
-      this.invalidate(
-        "warpNumber",
-        "warpNumber is required for cotton towel type"
-      );
-    }
-    if (!this.beamNumber || !this.beamNumber.trim()) {
-      this.invalidate(
-        "beamNumber",
-        "beamNumber is required for cotton towel type"
-      );
-    }
-  } else {
-    if (this.warpNumber) {
-      this.invalidate(
-        "warpNumber",
-        "warpNumber must not be set for this towel type"
-      );
-    }
-  }
-
   const isAssigned =
     this.assignedWorkerId || this.assignedMachineId || this.assignedMachineNumber;
 

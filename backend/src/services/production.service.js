@@ -441,10 +441,54 @@ const voidProduction = async (id, reason, userId) => {
   }
 };
 
+const getProductionByDate = async (dateStr) => {
+  const date = new Date(dateStr);
+  if (isNaN(date.getTime())) {
+    throw new AppError("Invalid date format", 400);
+  }
+  
+  // Format as YYYY-MM-DD to match the string or date at 00:00:00
+  // In production service, productionDate is usually stored as a Date with midnight UTC.
+  // We can just use the exact date if it's passed as YYYY-MM-DD
+  const [year, month, day] = dateStr.split('T')[0].split('-');
+  const startOfDay = new Date(Date.UTC(year, month - 1, day));
+  const endOfDay = new Date(startOfDay);
+  endOfDay.setUTCDate(endOfDay.getUTCDate() + 1);
+
+  const entries = await ProductionEntry.aggregate([
+    {
+      $match: {
+        productionDate: { $gte: startOfDay, $lt: endOfDay },
+        status: "active"
+      }
+    },
+    {
+      $group: {
+        _id: "$workerId",
+        workerName: { $first: "$workerName" },
+        totalEarned: { $sum: "$totalEarningsAmount" },
+        totalQuantity: { $sum: "$totalQuantity" }
+      }
+    },
+    {
+      $sort: { workerName: 1 }
+    }
+  ]);
+
+  return entries.map(e => ({
+    workerId: e._id,
+    workerName: e.workerName,
+    totalEarned: e.totalEarned,
+    totalQuantity: e.totalQuantity,
+    productionDate: startOfDay,
+  }));
+};
+
 module.exports = {
   getProductionEntryById,
   listProductionEntries,
   recordProduction,
   editProduction,
   voidProduction,
+  getProductionByDate,
 };

@@ -213,18 +213,15 @@ export default function Assignments() {
     ? warps.filter(w => {
         const q = search.toLowerCase()
         return (
-          w.colorName?.toLowerCase().includes(q) ||
-          w.beamNumber?.toLowerCase().includes(q) ||
-          w.warpNumber?.toLowerCase().includes(q) ||
-          w.currentAssignment?.workerId?.name?.toLowerCase().includes(q) ||
-          w.towelTypeName?.toLowerCase().includes(q)
+          w.towelTypeName?.toLowerCase().includes(q) ||
+          w.colorName?.toLowerCase().includes(q)
         )
       })
     : warps
 
   // Helper: format wrap option label
   const formatWrapLabel = (w) => {
-    const beam = w.beamNumber ? `${w.beamNumber} — ` : ''
+    const beam = ''
     return `${beam}${w.meter}m — ${w.weight}kg`
   }
 
@@ -307,11 +304,6 @@ export default function Assignments() {
                     {warp.currentAssignment?.workerId && (
                       <p style={{ fontSize: '13px', fontWeight: 500, color: '#4B5563', margin: '0 0 2px' }}>
                         {warp.currentAssignment.workerId.name} → Machine {warp.currentAssignment.machineNumber}
-                      </p>
-                    )}
-                    {warp.beamNumber && (
-                      <p style={{ fontSize: '12px', color: '#6B7280', margin: '0 0 2px' }}>
-                        Beam: {warp.beamNumber}
                       </p>
                     )}
                   </div>

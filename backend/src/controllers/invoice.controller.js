@@ -1,0 +1,41 @@
+const {
+  listInvoices,
+  getInvoiceById,
+  createInvoice,
+  editInvoice,
+  voidInvoice,
+} = require("../services/invoice.service");
+const asyncHandler = require("../utils/asyncHandler");
+
+const listInvoicesController = asyncHandler(async (req, res) => {
+  const result = await listInvoices(req.validated.query);
+  res.json({ success: true, data: result });
+});
+
+const getInvoiceByIdController = asyncHandler(async (req, res) => {
+  const result = await getInvoiceById(req.params.id);
+  res.json({ success: true, data: result });
+});
+
+const createInvoiceController = asyncHandler(async (req, res) => {
+  const result = await createInvoice(req.validated.body, req.user._id);
+  res.status(201).json({ success: true, data: result });
+});
+
+const voidInvoiceController = asyncHandler(async (req, res) => {
+  const result = await voidInvoice(req.params.id, req.validated.body.reason, req.user._id);
+  res.json({ success: true, data: result });
+});
+
+const editInvoiceController = asyncHandler(async (req, res) => {
+  const result = await editInvoice(req.params.id, req.validated.body, req.user._id);
+  res.json({ success: true, data: result });
+});
+
+module.exports = {
+  listInvoicesController,
+  getInvoiceByIdController,
+  createInvoiceController,
+  editInvoiceController,
+  voidInvoiceController,
+};

@@ -337,6 +337,11 @@ const deleteWorker = async (id) => {
     );
   }
 
+  const { balanceDue } = await getWorkerEarnings(id);
+  if (balanceDue > 0) {
+    throw new AppError(`Cannot delete worker with unpaid balance of ₹${balanceDue}`, 400);
+  }
+
   await Machine.deleteMany({ workerId: workerObjectId });
   await Worker.deleteOne({ _id: workerObjectId });
 };

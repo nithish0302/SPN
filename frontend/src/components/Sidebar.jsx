@@ -1,6 +1,6 @@
 import React from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Home, Users, ClipboardList, Package, MoreHorizontal, LogOut } from 'lucide-react'
+import { Home, Users, ClipboardList, Package, MoreHorizontal, LogOut, FileText } from 'lucide-react'
 import { useLang } from '../context/LangContext'
 import { useAuthStore } from '../store/authStore'
 
@@ -9,6 +9,8 @@ const navItems = [
   { path: '/workers', icon: Users, key: 'workers' },
   { path: '/assignments', icon: ClipboardList, key: 'assignments' },
   { path: '/inventory', icon: Package, key: 'inventory' },
+  { path: '/master-data', icon: FileText, key: 'Master Data' },
+  { path: '/billing', icon: ClipboardList, key: 'billing' },
   { path: '/more', icon: MoreHorizontal, key: 'more' },
 ]
 
@@ -20,7 +22,9 @@ export default function Sidebar() {
 
   const isActive = (path) => {
     if (path === '/inventory') return location.pathname.startsWith('/inventory')
-    if (path === '/more') return location.pathname.startsWith('/more') || location.pathname.startsWith('/master')
+    if (path === '/billing') return location.pathname.startsWith('/billing')
+    if (path === '/master-data') return location.pathname.startsWith('/master-data')
+    if (path === '/more') return location.pathname.startsWith('/more')
     return location.pathname === path || location.pathname.startsWith(path + '/')
   }
 
@@ -64,7 +68,7 @@ export default function Sidebar() {
             className={`sidebar-nav-item ${isActive(path) ? 'active' : ''}`}
           >
             <Icon size={20} strokeWidth={isActive(path) ? 2.5 : 1.8} style={{ flexShrink: 0 }} />
-            <span>{t(key)}</span>
+            <span>{key === 'Master Data' ? 'Master Data' : t(key)}</span>
           </NavLink>
         ))}
       </nav>
