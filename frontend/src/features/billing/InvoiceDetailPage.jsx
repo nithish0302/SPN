@@ -133,9 +133,51 @@ export default function InvoiceDetailPage() {
     const html2canvas = (await import('html2canvas')).default
     
     const element = document.getElementById('printable-invoice')
-    const canvas = await html2canvas(element, { scale: 2, useCORS: true })
-    const imgData = canvas.toDataURL('image/png')
     
+    // Temporarily force print layout styles
+    const originalStyle = element.style.cssText
+    element.style.cssText = `
+      width: 794px !important;
+      padding: 16px !important;
+      font-size: 15px !important;
+      background: white !important;
+      position: fixed !important;
+      top: -9999px !important;
+      left: 0 !important;
+      z-index: -1 !important;
+    `
+    
+    // Force all tables to display as table
+    const tables = element.querySelectorAll('table')
+    const originalTableStyles = []
+    tables.forEach((t, i) => {
+      originalTableStyles[i] = t.style.cssText
+      t.style.display = 'table'
+      t.style.width = '100%'
+    })
+    
+    const tds = element.querySelectorAll('td')
+    const originalTdStyles = []
+    tds.forEach((td, i) => {
+      originalTdStyles[i] = td.style.cssText
+      td.style.display = 'table-cell'
+    })
+
+    await new Promise(r => setTimeout(r, 300))
+    
+    const canvas = await html2canvas(element, { 
+      scale: 2, 
+      useCORS: true,
+      width: 794,
+      windowWidth: 794
+    })
+    
+    // Restore original styles
+    element.style.cssText = originalStyle
+    tables.forEach((t, i) => t.style.cssText = originalTableStyles[i])
+    tds.forEach((td, i) => td.style.cssText = originalTdStyles[i])
+    
+    const imgData = canvas.toDataURL('image/png')
     const pdf = new jsPDF('p', 'mm', 'a4')
     const pageWidth = pdf.internal.pageSize.getWidth()
     const pageHeight = (canvas.height * pageWidth) / canvas.width
@@ -152,10 +194,7 @@ export default function InvoiceDetailPage() {
     const file = new File([blob], fileName, { type: 'application/pdf' })
     
     if (navigator.share && navigator.canShare({ files: [file] })) {
-      await navigator.share({
-        files: [file],
-        title: fileName,
-      })
+      await navigator.share({ files: [file], title: fileName })
     } else {
       pdf.save(fileName)
     }
