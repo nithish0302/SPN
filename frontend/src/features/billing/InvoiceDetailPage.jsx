@@ -163,6 +163,24 @@ export default function InvoiceDetailPage() {
       td.style.display = 'table-cell'
     })
 
+    const companyHeaderTable = element.querySelector('.company-header-table')
+    let originalHeaderTableStyle = ''
+    if (companyHeaderTable) {
+      originalHeaderTableStyle = companyHeaderTable.style.cssText
+      companyHeaderTable.style.cssText = `
+        width: 100% !important;
+        border-collapse: collapse !important;
+        display: table !important;
+      `
+    }
+
+    const companyLeft = element.querySelector('.company-left')
+    let originalCompanyLeftStyle = ''
+    if (companyLeft) {
+      originalCompanyLeftStyle = companyLeft.style.cssText
+      companyLeft.style.borderRight = '1px solid #000'
+    }
+
     await new Promise(r => setTimeout(r, 300))
     
     const canvas = await html2canvas(element, { 
@@ -176,6 +194,8 @@ export default function InvoiceDetailPage() {
     element.style.cssText = originalStyle
     tables.forEach((t, i) => t.style.cssText = originalTableStyles[i])
     tds.forEach((td, i) => td.style.cssText = originalTdStyles[i])
+    if (companyHeaderTable) companyHeaderTable.style.cssText = originalHeaderTableStyle
+    if (companyLeft) companyLeft.style.cssText = originalCompanyLeftStyle
     
     const imgData = canvas.toDataURL('image/png')
     const pdf = new jsPDF('p', 'mm', 'a4')
