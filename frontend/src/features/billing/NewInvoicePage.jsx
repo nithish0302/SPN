@@ -49,7 +49,7 @@ export default function NewInvoicePage() {
       newRows.splice(index, 1)
       return { ...f, rows: newRows }
     })
-    
+
     // Cleanup rate changes
     setRateChanges(prev => {
       const updated = { ...prev }
@@ -62,7 +62,7 @@ export default function NewInvoicePage() {
     setForm(f => {
       const newRows = [...f.rows]
       const row = { ...newRows[index] }
-      
+
       if (field === 'towelTypeId') {
         // Enforce same towel type cannot be added twice
         if (f.rows.some((r, i) => i !== index && r.towelTypeId === value)) {
@@ -72,11 +72,11 @@ export default function NewInvoicePage() {
 
         const selectedType = towelTypes.find(t => t._id === value)
         row.towelTypeId = value
-        
+
         if (selectedType) {
           row.description = selectedType.name
           row.hsnCode = '520811'
-          
+
           // Lookup rate from customer if selected
           if (f.customerId) {
             const customer = customers.find(c => c._id === f.customerId)
@@ -93,22 +93,22 @@ export default function NewInvoicePage() {
         }
       } else {
         row[field] = value
-        
+
         // Track manual rate changes
         if (field === 'rate' && form.customerId && row.towelTypeId) {
           const customer = customers.find(c => c._id === form.customerId)
           const selectedType = towelTypes.find(t => t._id === row.towelTypeId)
           const rateObj = customer?.rates?.find(r => r.towelTypeName === selectedType?.name)
           const currentSavedRate = rateObj?.ratePerTowel
-          
+
           if (value !== '' && Number(value) !== currentSavedRate) {
-             setRateChanges(prev => ({ ...prev, [index]: true }))
+            setRateChanges(prev => ({ ...prev, [index]: true }))
           } else {
-             setRateChanges(prev => {
-               const updated = { ...prev }
-               delete updated[index]
-               return updated
-             })
+            setRateChanges(prev => {
+              const updated = { ...prev }
+              delete updated[index]
+              return updated
+            })
           }
         }
       }
@@ -117,24 +117,24 @@ export default function NewInvoicePage() {
       return { ...f, rows: newRows }
     })
   }
-  
+
   // Also recalculate rates if customer changes
   const handleCustomerChange = async (customerId) => {
     setForm(f => {
       const customer = customers.find(c => c._id === customerId)
       const newRows = f.rows.map(row => {
         if (row.towelTypeId) {
-           const selectedType = towelTypes.find(t => t._id === row.towelTypeId)
-           const rateObj = customer?.rates?.find(r => r.towelTypeName === selectedType?.name)
-           const rate = rateObj && rateObj.ratePerTowel !== undefined ? rateObj.ratePerTowel : ''
-           return { ...row, rate }
+          const selectedType = towelTypes.find(t => t._id === row.towelTypeId)
+          const rateObj = customer?.rates?.find(r => r.towelTypeName === selectedType?.name)
+          const rate = rateObj && rateObj.ratePerTowel !== undefined ? rateObj.ratePerTowel : ''
+          return { ...row, rate }
         }
         return row
       })
       return { ...f, customerId, rows: newRows }
     })
     setRateChanges({})
-    
+
     if (!customerId) {
       setSelectedCustomer(null)
       return
@@ -152,7 +152,7 @@ export default function NewInvoicePage() {
     const row = form.rows[index]
     const customer = customers.find(c => c._id === form.customerId)
     if (!customer || !row.towelTypeId || !row.rate) return
-    
+
     setUpdatingRateForCustomer(true)
     try {
       const selectedType = towelTypes.find(t => t._id === row.towelTypeId)
@@ -163,14 +163,14 @@ export default function NewInvoicePage() {
       } else {
         newRates.push({ towelTypeName: selectedType.name, ratePerTowel: Number(row.rate) })
       }
-      
+
       await api.put(`/customers/${customer._id}`, { rates: newRates })
-      
+
       // Update local state
-      setCustomers(prev => prev.map(c => 
+      setCustomers(prev => prev.map(c =>
         c._id === customer._id ? { ...c, rates: newRates } : c
       ))
-      
+
       setRateChanges(prev => {
         const updated = { ...prev }
         delete updated[index]
@@ -193,15 +193,15 @@ export default function NewInvoicePage() {
     if (!form.customerId) return toast.error('Select a customer')
     if (form.rows.length === 0) return toast.error('Add at least one item')
     if (!form.vehicleNumber || !form.vehicleNumber.trim()) return toast.error('Vehicle number is required')
-    
+
     // validate rows
     for (let i = 0; i < form.rows.length; i++) {
       const row = form.rows[i]
-      if (!row.towelTypeId) return toast.error(`Row ${i+1}: Select a towel type`)
-      if (!row.description) return toast.error(`Row ${i+1}: Description is required`)
-      if (!row.hsnCode) return toast.error(`Row ${i+1}: HSN Code is required`)
-      if (!row.quantity || Number(row.quantity) <= 0) return toast.error(`Row ${i+1}: Enter valid quantity`)
-      if (!row.rate || Number(row.rate) < 0) return toast.error(`Row ${i+1}: Enter valid rate`)
+      if (!row.towelTypeId) return toast.error(`Row ${i + 1}: Select a towel type`)
+      if (!row.description) return toast.error(`Row ${i + 1}: Description is required`)
+      if (!row.hsnCode) return toast.error(`Row ${i + 1}: HSN Code is required`)
+      if (!row.quantity || Number(row.quantity) <= 0) return toast.error(`Row ${i + 1}: Enter valid quantity`)
+      if (!row.rate || Number(row.rate) < 0) return toast.error(`Row ${i + 1}: Enter valid rate`)
     }
 
     setSaving(true)
@@ -231,8 +231,8 @@ export default function NewInvoicePage() {
 
   return (
     <MainLayout title="New Invoice" showBack={true} onBack={() => navigate('/billing')}>
-      <div className="page-content" style={{ paddingBottom: '100px' }}>
-        
+      <div className="page-content" style={{ paddingBottom: '200px' }}>
+
         <div className="card" style={{ marginBottom: '16px' }}>
           <div style={{ marginBottom: '16px' }}>
             <label className="form-label">Customer *</label>
@@ -295,7 +295,7 @@ export default function NewInvoicePage() {
                 >
                   <Trash2 size={16} />
                 </button>
-                
+
                 <div style={{ marginBottom: '12px', paddingRight: '24px' }}>
                   <label className="form-label">Towel Type *</label>
                   <select
@@ -354,11 +354,11 @@ export default function NewInvoicePage() {
                     />
                   </div>
                 </div>
-                
+
                 {rateChanges[i] && (
                   <div style={{ marginTop: '12px', padding: '8px 12px', background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: '12px', color: '#0369A1' }}>Save this new rate for future invoices?</span>
-                    <button 
+                    <button
                       onClick={() => handleUpdateCustomerRate(i)}
                       disabled={updatingRateForCustomer}
                       style={{ background: '#0284C7', color: 'white', border: 'none', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
@@ -367,7 +367,7 @@ export default function NewInvoicePage() {
                     </button>
                   </div>
                 )}
-                
+
               </div>
             ))}
             {form.rows.length === 0 && (
@@ -412,7 +412,18 @@ export default function NewInvoicePage() {
 
       </div>
 
-      <div className="fixed-bottom-bar">
+      <div style={{
+        position: 'fixed',
+        bottom: '64px',
+        left: 0,
+        right: 0,
+        display: 'flex',
+        gap: '8px',
+        padding: '12px 16px',
+        background: '#ffffff',
+        borderTop: '1px solid #E5E7EB',
+        zIndex: 50
+      }}>
         <div style={{ display: 'flex', flexWrap: 'wrap-reverse', gap: '12px', width: '100%' }}>
           <button className="btn-secondary" style={{ flex: '1 1 100px', minWidth: '100px' }} onClick={() => navigate('/billing')}>
             Cancel

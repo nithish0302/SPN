@@ -444,6 +444,20 @@ export default function InvoiceDetailPage() {
             flex: 1 1 calc(50% - 4px) !important;
             min-width: 0 !important;
           }
+          #printable-invoice .invoice-meta-row table {
+            display: block !important;
+          }
+          #printable-invoice .invoice-meta-row td {
+            display: block !important;
+            width: 100% !important;
+            border-right: none !important;
+            border-bottom: 1px solid #000;
+            padding: 8px !important;
+            word-break: break-word !important;
+          }
+          #printable-invoice .invoice-meta-row td:last-child {
+            border-bottom: none !important;
+          }
         }
 
         @page {
