@@ -3,31 +3,35 @@ const { Invoice, Customer, TowelType } = require("../models");
 const AppError = require("../utils/AppError");
 const { toObjectId } = require("../utils/mongooseHelpers");
 
-const populateAudit = { path: "createdBy updatedBy voidedBy", select: "name username" };
+const populateAudit = {
+  path: "createdBy updatedBy voidedBy",
+  select: "name username",
+};
 
 const getFinancialYearPrefix = () => {
-  const now = new Date()
-  const month = now.getMonth() + 1
-  const year = now.getFullYear()
-  const startYear = month >= 4 ? year : year - 1
-  const endYear = startYear + 1
-  return `${String(startYear).slice(-2)}-${String(endYear).slice(-2)}`
-}
+  const now = new Date();
+  const month = now.getMonth() + 1;
+  const year = now.getFullYear();
+  const startYear = month >= 4 ? year : year - 1;
+  const endYear = startYear + 1;
+  return `${String(startYear).slice(-2)}-${String(endYear).slice(-2)}`;
+};
 
 const listInvoices = async (filters = {}) => {
   const query = {};
-  if (filters.customerId) query.customerId = toObjectId(filters.customerId, "customerId");
+  if (filters.customerId)
+    query.customerId = toObjectId(filters.customerId, "customerId");
   if (filters.status) query.status = filters.status;
   if (filters.startDate || filters.endDate) {
     query.date = {};
     if (filters.startDate) query.date.$gte = filters.startDate;
     if (filters.endDate) query.date.$lte = filters.endDate;
   }
-  
+
   if (filters.search) {
     query.$or = [
       { invoiceNumber: { $regex: filters.search, $options: "i" } },
-      { customerName: { $regex: filters.search, $options: "i" } }
+      { customerName: { $regex: filters.search, $options: "i" } },
     ];
   }
 
@@ -36,8 +40,12 @@ const listInvoices = async (filters = {}) => {
   const skip = (page - 1) * limit;
 
   const [invoices, total] = await Promise.all([
-    Invoice.find(query).sort({ date: -1, createdAt: -1 }).skip(skip).limit(limit).populate(populateAudit),
-    Invoice.countDocuments(query)
+    Invoice.find(query)
+      .sort({ date: -1, createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .populate(populateAudit),
+    Invoice.countDocuments(query),
   ]);
 
   return {
@@ -45,12 +53,14 @@ const listInvoices = async (filters = {}) => {
     total,
     page,
     limit,
-    totalPages: Math.ceil(total / limit)
+    totalPages: Math.ceil(total / limit),
   };
 };
 
 const getInvoiceById = async (id) => {
-  const invoice = await Invoice.findById(toObjectId(id, "invoice id")).populate(populateAudit);
+  const invoice = await Invoice.findById(toObjectId(id, "invoice id")).populate(
+    populateAudit,
+  );
   if (!invoice) throw new AppError("Invoice not found", 404);
   return invoice;
 };
@@ -59,21 +69,28 @@ const createInvoice = async (data, userId) => {
   const customerId = toObjectId(data.customerId, "customerId");
   const customer = await Customer.findById(customerId);
   if (!customer) throw new AppError("Customer not found", 404);
-  if (!customer.isActive) throw new AppError("Cannot invoice an inactive customer", 400);
+  if (!customer.isActive)
+    throw new AppError("Cannot invoice an inactive customer", 400);
 
   const fyStr = getFinancialYearPrefix();
   const prefix = `${fyStr}/`;
 
-  const newSubTotal = Number((data.rows.reduce((sum, r) => sum + (Number(r.quantity) * Number(r.rate || 0)), 0)).toFixed(2));
+  const newSubTotal = Number(
+    data.rows
+      .reduce((sum, r) => sum + Number(r.quantity) * Number(r.rate || 0), 0)
+      .toFixed(2),
+  );
   const sgstAmount = Number((newSubTotal * 0.025).toFixed(2));
   const cgstAmount = Number((newSubTotal * 0.025).toFixed(2));
-  const newTotalAmount = Number((newSubTotal + sgstAmount + cgstAmount).toFixed(2));
+  const newTotalAmount = Number(
+    (newSubTotal + sgstAmount + cgstAmount).toFixed(2),
+  );
 
   // Pre-fetch towel types for names
-  const towelTypeIds = data.rows.map(r => r.towelTypeId);
+  const towelTypeIds = data.rows.map((r) => r.towelTypeId);
   const towelTypes = await TowelType.find({ _id: { $in: towelTypeIds } });
   const typeMap = {};
-  towelTypes.forEach(t => typeMap[t._id.toString()] = t.name);
+  towelTypes.forEach((t) => (typeMap[t._id.toString()] = t.name));
 
   let invoiceCreated = null;
   let attempt = 0;
@@ -81,9 +98,11 @@ const createInvoice = async (data, userId) => {
 
   while (attempt < maxRetries) {
     attempt++;
-    
-    const lastInvoice = await Invoice.findOne({ invoiceNumber: { $regex: `^${prefix}` } }).sort({ createdAt: -1 });
-    let nextNum = 1;
+
+    const lastInvoice = await Invoice.findOne({
+      invoiceNumber: { $regex: `^${prefix}` },
+    }).sort({ createdAt: -1 });
+    let nextNum = 23; // Default starting number if no previous invoices
     if (lastInvoice) {
       const lastNumStr = lastInvoice.invoiceNumber.split("/").pop();
       const lastNum = parseInt(lastNumStr, 10);
@@ -95,48 +114,56 @@ const createInvoice = async (data, userId) => {
     session.startTransaction();
 
     try {
-      const [invoice] = await Invoice.create([{
-        invoiceNumber,
-        date: data.invoiceDate,
-        customerId: customer._id,
-        customerName: customer.name,
-        customerSnapshot: {
-          name: customer.name || '',
-          address: customer.address || '',
-          gstin: customer.gstNumber || '',
-          state: customer.state || 'Tamil Nadu',
-          stateCode: customer.stateCode || '33',
-        },
-        shipToSnapshot: {
-          name: customer.shipToName || customer.name || '',
-          address: customer.shipToAddress || customer.address || '',
-          state: customer.state || 'Tamil Nadu',
-          stateCode: customer.stateCode || '33',
-        },
-        items: data.rows.map(r => ({
-          towelTypeId: r.towelTypeId,
-          towelTypeName: typeMap[r.towelTypeId.toString()] || "Unknown",
-          description: r.description,
-          hsnCode: r.hsnCode || "520811",
-          quantity: r.quantity,
-          rate: r.rate || 0,
-          amount: Number((r.quantity * (r.rate || 0)).toFixed(2))
-        })),
-        subTotal: newSubTotal,
-        sgstAmount,
-        cgstAmount,
-        totalAmount: newTotalAmount,
-        vehicleNumber: data.vehicleNumber || '',
-        notes: data.notes,
-        status: "finalized",
-        createdBy: userId,
-        updatedBy: userId,
-      }], { session });
+      const [invoice] = await Invoice.create(
+        [
+          {
+            invoiceNumber,
+            date: data.invoiceDate,
+            customerId: customer._id,
+            customerName: customer.name,
+            customerSnapshot: {
+              name: customer.name || "",
+              address: customer.address || "",
+              gstin: customer.gstNumber || "",
+              state: customer.state || "Tamil Nadu",
+              stateCode: customer.stateCode || "33",
+            },
+            shipToSnapshot: {
+              name: customer.shipToName || customer.name || "",
+              address: customer.shipToAddress || customer.address || "",
+              state: customer.state || "Tamil Nadu",
+              stateCode: customer.stateCode || "33",
+            },
+            items: data.rows.map((r) => ({
+              towelTypeId: r.towelTypeId,
+              towelTypeName: typeMap[r.towelTypeId.toString()] || "Unknown",
+              description: r.description,
+              hsnCode: r.hsnCode || "520811",
+              quantity: r.quantity,
+              rate: r.rate || 0,
+              amount: Number((r.quantity * (r.rate || 0)).toFixed(2)),
+            })),
+            subTotal: newSubTotal,
+            sgstAmount,
+            cgstAmount,
+            totalAmount: newTotalAmount,
+            vehicleNumber: data.vehicleNumber || "",
+            notes: data.notes,
+            status: "finalized",
+            createdBy: userId,
+            updatedBy: userId,
+          },
+        ],
+        { session },
+      );
 
       // Update Customer Balance
-      const customerToUpdate = await Customer.findById(customer._id).session(session);
+      const customerToUpdate = await Customer.findById(customer._id).session(
+        session,
+      );
       customerToUpdate.totalInvoiced += newTotalAmount;
-      customerToUpdate.pendingBalance = customerToUpdate.totalInvoiced - customerToUpdate.totalPaid;
+      customerToUpdate.pendingBalance =
+        customerToUpdate.totalInvoiced - customerToUpdate.totalPaid;
       await customerToUpdate.save({ session });
 
       await session.commitTransaction();
@@ -167,20 +194,29 @@ const editInvoice = async (id, data, userId) => {
   const customerId = toObjectId(data.customerId, "customerId");
   const customer = await Customer.findById(customerId);
   if (!customer) throw new AppError("Customer not found", 404);
-  if (!customer.isActive && invoice.customerId.toString() !== customerId.toString()) {
+  if (
+    !customer.isActive &&
+    invoice.customerId.toString() !== customerId.toString()
+  ) {
     throw new AppError("Cannot change to an inactive customer", 400);
   }
 
-  const newSubTotal = Number((data.rows.reduce((sum, r) => sum + (Number(r.quantity) * Number(r.rate || 0)), 0)).toFixed(2));
+  const newSubTotal = Number(
+    data.rows
+      .reduce((sum, r) => sum + Number(r.quantity) * Number(r.rate || 0), 0)
+      .toFixed(2),
+  );
   const sgstAmount = Number((newSubTotal * 0.025).toFixed(2));
   const cgstAmount = Number((newSubTotal * 0.025).toFixed(2));
-  const newTotalAmount = Number((newSubTotal + sgstAmount + cgstAmount).toFixed(2));
+  const newTotalAmount = Number(
+    (newSubTotal + sgstAmount + cgstAmount).toFixed(2),
+  );
 
   // Pre-fetch towel types for names
-  const towelTypeIds = data.rows.map(r => r.towelTypeId);
+  const towelTypeIds = data.rows.map((r) => r.towelTypeId);
   const towelTypes = await TowelType.find({ _id: { $in: towelTypeIds } });
   const typeMap = {};
-  towelTypes.forEach(t => typeMap[t._id.toString()] = t.name);
+  towelTypes.forEach((t) => (typeMap[t._id.toString()] = t.name));
 
   const session = await mongoose.startSession();
   session.startTransaction();
@@ -193,35 +229,35 @@ const editInvoice = async (id, data, userId) => {
     invoice.customerId = customer._id;
     invoice.customerName = customer.name;
     invoice.customerSnapshot = {
-      name: customer.name || '',
-      address: customer.address || '',
-      gstin: customer.gstNumber || '',
-      state: customer.state || 'Tamil Nadu',
-      stateCode: customer.stateCode || '33',
+      name: customer.name || "",
+      address: customer.address || "",
+      gstin: customer.gstNumber || "",
+      state: customer.state || "Tamil Nadu",
+      stateCode: customer.stateCode || "33",
     };
     invoice.shipToSnapshot = {
-      name: customer.shipToName || customer.name || '',
-      address: customer.shipToAddress || customer.address || '',
-      state: customer.state || 'Tamil Nadu',
-      stateCode: customer.stateCode || '33',
+      name: customer.shipToName || customer.name || "",
+      address: customer.shipToAddress || customer.address || "",
+      state: customer.state || "Tamil Nadu",
+      stateCode: customer.stateCode || "33",
     };
-    invoice.items = data.rows.map(r => ({
+    invoice.items = data.rows.map((r) => ({
       towelTypeId: r.towelTypeId,
       towelTypeName: typeMap[r.towelTypeId.toString()] || "Unknown",
       description: r.description,
       hsnCode: r.hsnCode || "520811",
       quantity: r.quantity,
       rate: r.rate || 0,
-      amount: r.quantity * (r.rate || 0)
+      amount: r.quantity * (r.rate || 0),
     }));
     invoice.subTotal = newSubTotal;
     invoice.sgstAmount = sgstAmount;
     invoice.cgstAmount = cgstAmount;
     invoice.totalAmount = newTotalAmount;
-    invoice.vehicleNumber = data.vehicleNumber || '';
+    invoice.vehicleNumber = data.vehicleNumber || "";
     invoice.notes = data.notes;
     invoice.updatedBy = userId;
-    
+
     await invoice.save({ session });
 
     // Handle Customer Balance Updates
@@ -230,18 +266,23 @@ const editInvoice = async (id, data, userId) => {
       const diff = newTotalAmount - oldTotalAmount;
       const custToUpdate = await Customer.findById(customerId).session(session);
       custToUpdate.totalInvoiced += diff;
-      custToUpdate.pendingBalance = custToUpdate.totalInvoiced - custToUpdate.totalPaid;
+      custToUpdate.pendingBalance =
+        custToUpdate.totalInvoiced - custToUpdate.totalPaid;
       await custToUpdate.save({ session });
     } else {
       // Different customer: remove from old, add to new
-      const oldCustToUpdate = await Customer.findById(oldCustomerId).session(session);
+      const oldCustToUpdate =
+        await Customer.findById(oldCustomerId).session(session);
       oldCustToUpdate.totalInvoiced -= oldTotalAmount;
-      oldCustToUpdate.pendingBalance = oldCustToUpdate.totalInvoiced - oldCustToUpdate.totalPaid;
+      oldCustToUpdate.pendingBalance =
+        oldCustToUpdate.totalInvoiced - oldCustToUpdate.totalPaid;
       await oldCustToUpdate.save({ session });
 
-      const newCustToUpdate = await Customer.findById(customerId).session(session);
+      const newCustToUpdate =
+        await Customer.findById(customerId).session(session);
       newCustToUpdate.totalInvoiced += newTotalAmount;
-      newCustToUpdate.pendingBalance = newCustToUpdate.totalInvoiced - newCustToUpdate.totalPaid;
+      newCustToUpdate.pendingBalance =
+        newCustToUpdate.totalInvoiced - newCustToUpdate.totalPaid;
       await newCustToUpdate.save({ session });
     }
 
@@ -258,24 +299,26 @@ const editInvoice = async (id, data, userId) => {
 const voidInvoice = async (id, reason, userId) => {
   const invoice = await Invoice.findById(toObjectId(id, "invoice id"));
   if (!invoice) throw new AppError("Invoice not found", 404);
-  if (invoice.status === "voided") throw new AppError("Invoice is already voided", 400);
+  if (invoice.status === "voided")
+    throw new AppError("Invoice is already voided", 400);
 
   const session = await mongoose.startSession();
   session.startTransaction();
 
   try {
-
-
     invoice.status = "voided";
     invoice.voidedAt = new Date();
     invoice.voidedBy = userId;
     invoice.voidReason = reason;
     await invoice.save({ session });
 
-    const customerToUpdate = await Customer.findById(invoice.customerId).session(session);
+    const customerToUpdate = await Customer.findById(
+      invoice.customerId,
+    ).session(session);
     if (customerToUpdate) {
       customerToUpdate.totalInvoiced -= invoice.totalAmount;
-      customerToUpdate.pendingBalance = customerToUpdate.totalInvoiced - customerToUpdate.totalPaid;
+      customerToUpdate.pendingBalance =
+        customerToUpdate.totalInvoiced - customerToUpdate.totalPaid;
       await customerToUpdate.save({ session });
     }
 
