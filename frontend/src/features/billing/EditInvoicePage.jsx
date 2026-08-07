@@ -1,255 +1,307 @@
-import React, { useState, useEffect } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { Plus, Trash2, Save } from 'lucide-react'
-import api from '../../services/api'
-import toast from 'react-hot-toast'
-import MainLayout from '../../layouts/MainLayout'
+import React, { useState, useEffect } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Plus, Trash2, Save } from "lucide-react";
+import api from "../../services/api";
+import toast from "react-hot-toast";
+import MainLayout from "../../layouts/MainLayout";
 
 export default function EditInvoicePage() {
-  const navigate = useNavigate()
-  const { id } = useParams()
-  const [customers, setCustomers] = useState([])
-  const [towelTypes, setTowelTypes] = useState([])
-  const [saving, setSaving] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [updatingRateForCustomer, setUpdatingRateForCustomer] = useState(false)
+  const navigate = useNavigate();
+  const { id } = useParams();
+  const [customers, setCustomers] = useState([]);
+  const [towelTypes, setTowelTypes] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [updatingRateForCustomer, setUpdatingRateForCustomer] = useState(false);
 
   const [form, setForm] = useState({
-    customerId: '',
-    invoiceDate: new Date().toISOString().split('T')[0],
-    vehicleNumber: '',
-    notes: '',
-    rows: []
-  })
+    customerId: "",
+    invoiceDate: new Date().toISOString().split("T")[0],
+    vehicleNumber: "",
+    notes: "",
+    rows: [],
+  });
 
-  const [rateChanges, setRateChanges] = useState({})
+  const [rateChanges, setRateChanges] = useState({});
 
   useEffect(() => {
     Promise.all([
       api.get(`/invoices/${id}`),
-      api.get('/customers?isActive=true'),
-      api.get('/towel-types?isActive=true')
-    ]).then(([invRes, custRes, ttRes]) => {
-      const inv = invRes.data.data
-      setCustomers(custRes.data.data || [])
-      setTowelTypes(ttRes.data.data || [])
-      
-      setForm({
-        customerId: inv.customerId,
-        invoiceDate: new Date(inv.date).toISOString().split('T')[0],
-        vehicleNumber: inv.vehicleNumber || '',
-        notes: inv.notes || '',
-        rows: inv.items.map(item => ({
-          towelTypeId: item.towelTypeId,
-          description: item.description,
-          hsnCode: item.hsnCode,
-          quantity: item.quantity,
-          rate: item.rate
-        }))
+      api.get("/customers?isActive=true"),
+      api.get("/towel-types?isActive=true"),
+    ])
+      .then(([invRes, custRes, ttRes]) => {
+        const inv = invRes.data.data;
+        setCustomers(custRes.data.data || []);
+        setTowelTypes(ttRes.data.data || []);
+
+        setForm({
+          customerId: inv.customerId,
+          invoiceDate: new Date(inv.date).toISOString().split("T")[0],
+          vehicleNumber: inv.vehicleNumber || "",
+          notes: inv.notes || "",
+          rows: inv.items.map((item) => ({
+            towelTypeId: item.towelTypeId,
+            description: item.description,
+            hsnCode: item.hsnCode,
+            quantity: item.quantity,
+            rate: item.rate,
+          })),
+        });
       })
-    }).catch(() => {
-      toast.error('Failed to load invoice data')
-    }).finally(() => {
-      setLoading(false)
-    })
-  }, [id])
+      .catch(() => {
+        toast.error("Failed to load invoice data");
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [id]);
 
   const handleAddRow = () => {
-    setForm(f => ({
+    setForm((f) => ({
       ...f,
-      rows: [...f.rows, { towelTypeId: '', description: '', hsnCode: '520811', quantity: '', rate: '' }]
-    }))
-  }
+      rows: [
+        ...f.rows,
+        {
+          towelTypeId: "",
+          description: "",
+          hsnCode: "520811",
+          quantity: "",
+          rate: "",
+        },
+      ],
+    }));
+  };
 
   const handleRemoveRow = (index) => {
-    setForm(f => {
-      const newRows = [...f.rows]
-      newRows.splice(index, 1)
-      return { ...f, rows: newRows }
-    })
-    setRateChanges(prev => {
-      const updated = { ...prev }
-      delete updated[index]
-      return updated
-    })
-  }
+    setForm((f) => {
+      const newRows = [...f.rows];
+      newRows.splice(index, 1);
+      return { ...f, rows: newRows };
+    });
+    setRateChanges((prev) => {
+      const updated = { ...prev };
+      delete updated[index];
+      return updated;
+    });
+  };
 
   const handleRowChange = (index, field, value) => {
-    setForm(f => {
-      const newRows = [...f.rows]
-      const row = { ...newRows[index] }
-      
-      if (field === 'towelTypeId') {
+    setForm((f) => {
+      const newRows = [...f.rows];
+      const row = { ...newRows[index] };
+
+      if (field === "towelTypeId") {
         if (f.rows.some((r, i) => i !== index && r.towelTypeId === value)) {
-          toast.error("This Towel Type is already added.")
-          return f
+          toast.error("This Towel Type is already added.");
+          return f;
         }
 
-        const selectedType = towelTypes.find(t => t._id === value)
-        row.towelTypeId = value
-        
+        const selectedType = towelTypes.find((t) => t._id === value);
+        row.towelTypeId = value;
+
         if (selectedType) {
-          row.description = selectedType.name
-          row.hsnCode = '520811'
-          
+          row.description = selectedType.name;
+          row.hsnCode = "520811";
+
           if (f.customerId) {
-            const customer = customers.find(c => c._id === f.customerId)
-            const rateObj = customer?.rates?.find(r => r.towelTypeName === selectedType.name)
+            const customer = customers.find((c) => c._id === f.customerId);
+            const rateObj = customer?.rates?.find(
+              (r) => r.towelTypeName === selectedType.name,
+            );
             if (rateObj && rateObj.ratePerTowel !== undefined) {
-              row.rate = rateObj.ratePerTowel
+              row.rate = rateObj.ratePerTowel;
             } else {
-              row.rate = ''
+              row.rate = "";
             }
           }
         } else {
-          row.description = ''
-          row.rate = ''
+          row.description = "";
+          row.rate = "";
         }
       } else {
-        row[field] = value
-        
-        if (field === 'rate' && form.customerId && row.towelTypeId) {
-          const customer = customers.find(c => c._id === form.customerId)
-          const selectedType = towelTypes.find(t => t._id === row.towelTypeId)
-          const rateObj = customer?.rates?.find(r => r.towelTypeName === selectedType?.name)
-          const currentSavedRate = rateObj?.ratePerTowel
-          
-          if (value !== '' && Number(value) !== currentSavedRate) {
-             setRateChanges(prev => ({ ...prev, [index]: true }))
+        row[field] = value;
+
+        if (field === "rate" && form.customerId && row.towelTypeId) {
+          const customer = customers.find((c) => c._id === form.customerId);
+          const selectedType = towelTypes.find(
+            (t) => t._id === row.towelTypeId,
+          );
+          const rateObj = customer?.rates?.find(
+            (r) => r.towelTypeName === selectedType?.name,
+          );
+          const currentSavedRate = rateObj?.ratePerTowel;
+
+          if (value !== "" && Number(value) !== currentSavedRate) {
+            setRateChanges((prev) => ({ ...prev, [index]: true }));
           } else {
-             setRateChanges(prev => {
-               const updated = { ...prev }
-               delete updated[index]
-               return updated
-             })
+            setRateChanges((prev) => {
+              const updated = { ...prev };
+              delete updated[index];
+              return updated;
+            });
           }
         }
       }
 
-      newRows[index] = row
-      return { ...f, rows: newRows }
-    })
-  }
-  
+      newRows[index] = row;
+      return { ...f, rows: newRows };
+    });
+  };
+
   const handleCustomerChange = (customerId) => {
-    setForm(f => {
-      const customer = customers.find(c => c._id === customerId)
-      const newRows = f.rows.map(row => {
+    setForm((f) => {
+      const customer = customers.find((c) => c._id === customerId);
+      const newRows = f.rows.map((row) => {
         if (row.towelTypeId) {
-           const selectedType = towelTypes.find(t => t._id === row.towelTypeId)
-           const rateObj = customer?.rates?.find(r => r.towelTypeName === selectedType?.name)
-           const rate = rateObj && rateObj.ratePerTowel !== undefined ? rateObj.ratePerTowel : ''
-           return { ...row, rate }
+          const selectedType = towelTypes.find(
+            (t) => t._id === row.towelTypeId,
+          );
+          const rateObj = customer?.rates?.find(
+            (r) => r.towelTypeName === selectedType?.name,
+          );
+          const rate =
+            rateObj && rateObj.ratePerTowel !== undefined
+              ? rateObj.ratePerTowel
+              : "";
+          return { ...row, rate };
         }
-        return row
-      })
-      return { ...f, customerId, rows: newRows }
-    })
-    setRateChanges({})
-  }
+        return row;
+      });
+      return { ...f, customerId, rows: newRows };
+    });
+    setRateChanges({});
+  };
 
   const handleUpdateCustomerRate = async (index) => {
-    const row = form.rows[index]
-    const customer = customers.find(c => c._id === form.customerId)
-    if (!customer || !row.towelTypeId || !row.rate) return
-    
-    setUpdatingRateForCustomer(true)
-    try {
-      const selectedType = towelTypes.find(t => t._id === row.towelTypeId)
-      const newRates = [...(customer.rates || [])]
-      const existingIdx = newRates.findIndex(r => r.towelTypeName === selectedType.name)
-      if (existingIdx >= 0) {
-        newRates[existingIdx].ratePerTowel = Number(row.rate)
-      } else {
-        newRates.push({ towelTypeName: selectedType.name, ratePerTowel: Number(row.rate) })
-      }
-      
-      await api.put(`/customers/${customer._id}`, { rates: newRates })
-      
-      setCustomers(prev => prev.map(c => 
-        c._id === customer._id ? { ...c, rates: newRates } : c
-      ))
-      
-      setRateChanges(prev => {
-        const updated = { ...prev }
-        delete updated[index]
-        return updated
-      })
-      toast.success('Customer rate updated!')
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to update customer rate')
-    } finally {
-      setUpdatingRateForCustomer(false)
-    }
-  }
+    const row = form.rows[index];
+    const customer = customers.find((c) => c._id === form.customerId);
+    if (!customer || !row.towelTypeId || !row.rate) return;
 
-  const subTotal = form.rows.reduce((sum, r) => sum + (Number(r.quantity || 0) * Number(r.rate || 0)), 0)
-  const sgstAmount = subTotal * 0.025
-  const cgstAmount = subTotal * 0.025
-  const totalAmount = subTotal + sgstAmount + cgstAmount
+    setUpdatingRateForCustomer(true);
+    try {
+      const selectedType = towelTypes.find((t) => t._id === row.towelTypeId);
+      const newRates = [...(customer.rates || [])];
+      const existingIdx = newRates.findIndex(
+        (r) => r.towelTypeName === selectedType.name,
+      );
+      if (existingIdx >= 0) {
+        newRates[existingIdx].ratePerTowel = Number(row.rate);
+      } else {
+        newRates.push({
+          towelTypeName: selectedType.name,
+          ratePerTowel: Number(row.rate),
+        });
+      }
+
+      await api.put(`/customers/${customer._id}`, { rates: newRates });
+
+      setCustomers((prev) =>
+        prev.map((c) =>
+          c._id === customer._id ? { ...c, rates: newRates } : c,
+        ),
+      );
+
+      setRateChanges((prev) => {
+        const updated = { ...prev };
+        delete updated[index];
+        return updated;
+      });
+      toast.success("Customer rate updated!");
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message || "Failed to update customer rate",
+      );
+    } finally {
+      setUpdatingRateForCustomer(false);
+    }
+  };
+
+  const subTotal = form.rows.reduce(
+    (sum, r) => sum + Number(r.quantity || 0) * Number(r.rate || 0),
+    0,
+  );
+  const sgstAmount = subTotal * 0.025;
+  const cgstAmount = subTotal * 0.025;
+  const totalAmount = subTotal + sgstAmount + cgstAmount;
 
   const handleSubmit = async () => {
-    if (!form.customerId) return toast.error('Select a customer')
-    if (form.rows.length === 0) return toast.error('Add at least one item')
-    if (!form.vehicleNumber || !form.vehicleNumber.trim()) return toast.error('Vehicle number is required')
-    
+    if (!form.customerId) return toast.error("Select a customer");
+    if (form.rows.length === 0) return toast.error("Add at least one item");
+    if (!form.vehicleNumber || !form.vehicleNumber.trim())
+      return toast.error("Vehicle number is required");
+
     for (let i = 0; i < form.rows.length; i++) {
-      const row = form.rows[i]
-      if (!row.towelTypeId) return toast.error(`Row ${i+1}: Select a towel type`)
-      if (!row.description) return toast.error(`Row ${i+1}: Description is required`)
-      if (!row.hsnCode) return toast.error(`Row ${i+1}: HSN Code is required`)
-      if (!row.quantity || Number(row.quantity) <= 0) return toast.error(`Row ${i+1}: Enter valid quantity`)
-      if (!row.rate || Number(row.rate) < 0) return toast.error(`Row ${i+1}: Enter valid rate`)
+      const row = form.rows[i];
+      if (!row.towelTypeId)
+        return toast.error(`Row ${i + 1}: Select a towel type`);
+      if (!row.description)
+        return toast.error(`Row ${i + 1}: Description is required`);
+      if (!row.hsnCode)
+        return toast.error(`Row ${i + 1}: HSN Code is required`);
+      if (!row.quantity || Number(row.quantity) <= 0)
+        return toast.error(`Row ${i + 1}: Enter valid quantity`);
+      if (!row.rate || Number(row.rate) < 0)
+        return toast.error(`Row ${i + 1}: Enter valid rate`);
     }
 
-    setSaving(true)
+    setSaving(true);
     try {
       const payload = {
         customerId: form.customerId,
         invoiceDate: form.invoiceDate,
-        vehicleNumber: form.vehicleNumber || '',
+        vehicleNumber: form.vehicleNumber || "",
         notes: form.notes,
-        rows: form.rows.map(r => ({
+        rows: form.rows.map((r) => ({
           towelTypeId: r.towelTypeId,
           description: r.description,
           hsnCode: r.hsnCode,
           quantity: Number(r.quantity),
-          rate: Number(r.rate)
-        }))
-      }
-      await api.put(`/invoices/${id}`, payload)
-      toast.success('Invoice updated!')
-      navigate(`/billing/${id}`, { replace: true })
+          rate: Number(r.rate),
+        })),
+      };
+      await api.put(`/invoices/${id}`, payload);
+      toast.success("Invoice updated!");
+      navigate(`/billing/${id}`, { replace: true });
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to update invoice')
+      toast.error(err.response?.data?.message || "Failed to update invoice");
     } finally {
-      setSaving(false)
+      setSaving(false);
     }
-  }
+  };
 
   if (loading) {
     return (
-      <MainLayout title="Edit Invoice" showBack={true} onBack={() => navigate(`/billing/${id}`)}>
-        <div style={{ padding: '24px', textAlign: 'center' }}>Loading...</div>
+      <MainLayout
+        title="Edit Invoice"
+        showBack={true}
+        onBack={() => navigate(`/billing/${id}`)}
+      >
+        <div style={{ padding: "24px", textAlign: "center" }}>Loading...</div>
       </MainLayout>
-    )
+    );
   }
 
   return (
-    <MainLayout title="Edit Invoice" showBack={true} onBack={() => navigate(`/billing/${id}`)}>
-      <div className="page-content" style={{ paddingBottom: '100px' }}>
-        
-        <div className="card" style={{ marginBottom: '16px' }}>
-          <div style={{ marginBottom: '16px' }}>
+    <MainLayout
+      title="Edit Invoice"
+      showBack={true}
+      onBack={() => navigate(`/billing/${id}`)}
+    >
+      <div className="page-content edit-invoice-content">
+        <div className="card" style={{ marginBottom: "16px" }}>
+          <div style={{ marginBottom: "16px" }}>
             <label className="form-label">Customer *</label>
             <select
               className="form-input"
               value={form.customerId}
-              onChange={e => handleCustomerChange(e.target.value)}
+              onChange={(e) => handleCustomerChange(e.target.value)}
             >
               <option value="">Select Customer</option>
-              {customers.map(c => (
-                <option key={c._id} value={c._id}>{c.name}</option>
+              {customers.map((c) => (
+                <option key={c._id} value={c._id}>
+                  {c.name}
+                </option>
               ))}
             </select>
           </div>
@@ -259,51 +311,104 @@ export default function EditInvoicePage() {
               className="form-input"
               type="date"
               value={form.invoiceDate}
-              onChange={e => setForm(f => ({ ...f, invoiceDate: e.target.value }))}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, invoiceDate: e.target.value }))
+              }
             />
           </div>
-          <div style={{ marginTop: '16px' }}>
+          <div style={{ marginTop: "16px" }}>
             <label className="form-label">Vehicle Number *</label>
             <input
               className="form-input"
               type="text"
               placeholder="e.g. TN33AB1234"
               value={form.vehicleNumber}
-              onChange={e => setForm(f => ({ ...f, vehicleNumber: e.target.value }))}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, vehicleNumber: e.target.value }))
+              }
             />
           </div>
         </div>
 
-        <div className="card" style={{ marginBottom: '16px', padding: 0, overflow: 'hidden' }}>
-          <div style={{ padding: '16px', borderBottom: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontWeight: 600, color: '#111827' }}>Items</span>
+        <div
+          className="card"
+          style={{ marginBottom: "16px", padding: 0, overflow: "hidden" }}
+        >
+          <div
+            style={{
+              padding: "16px",
+              borderBottom: "1px solid #E5E7EB",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <span style={{ fontWeight: 600, color: "#111827" }}>Items</span>
             <button
               onClick={handleAddRow}
-              style={{ background: '#DCFCE7', color: '#16A34A', border: 'none', borderRadius: '6px', padding: '4px 10px', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
+              style={{
+                background: "#DCFCE7",
+                color: "#16A34A",
+                border: "none",
+                borderRadius: "6px",
+                padding: "4px 10px",
+                fontSize: "13px",
+                fontWeight: 600,
+                display: "flex",
+                alignItems: "center",
+                gap: "4px",
+                cursor: "pointer",
+              }}
             >
               <Plus size={14} /> Add
             </button>
           </div>
 
-          <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div
+            style={{
+              padding: "16px",
+              display: "flex",
+              flexDirection: "column",
+              gap: "16px",
+            }}
+          >
             {form.rows.map((row, i) => (
-              <div key={i} style={{ border: '1px solid #E5E7EB', borderRadius: '8px', padding: '12px', position: 'relative' }}>
+              <div
+                key={i}
+                style={{
+                  border: "1px solid #E5E7EB",
+                  borderRadius: "8px",
+                  padding: "12px",
+                  position: "relative",
+                }}
+              >
                 <button
                   onClick={() => handleRemoveRow(i)}
-                  style={{ position: 'absolute', top: '12px', right: '12px', background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', zIndex: 2 }}
+                  style={{
+                    position: "absolute",
+                    top: "12px",
+                    right: "12px",
+                    background: "none",
+                    border: "none",
+                    color: "#EF4444",
+                    cursor: "pointer",
+                    zIndex: 2,
+                  }}
                 >
                   <Trash2 size={16} />
                 </button>
-                
-                <div style={{ marginBottom: '12px', paddingRight: '24px' }}>
+
+                <div style={{ marginBottom: "12px", paddingRight: "24px" }}>
                   <label className="form-label">Towel Type *</label>
                   <select
                     className="form-input"
                     value={row.towelTypeId}
-                    onChange={e => handleRowChange(i, 'towelTypeId', e.target.value)}
+                    onChange={(e) =>
+                      handleRowChange(i, "towelTypeId", e.target.value)
+                    }
                   >
                     <option value="">Select Type</option>
-                    {towelTypes.map(t => (
+                    {towelTypes.map((t) => (
                       <option key={t._id} value={t._id}>
                         {t.name}
                       </option>
@@ -311,13 +416,22 @@ export default function EditInvoicePage() {
                   </select>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px', marginBottom: '12px' }}>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "2fr 1fr",
+                    gap: "12px",
+                    marginBottom: "12px",
+                  }}
+                >
                   <div>
                     <label className="form-label">Description *</label>
                     <input
                       className="form-input"
                       value={row.description}
-                      onChange={e => handleRowChange(i, 'description', e.target.value)}
+                      onChange={(e) =>
+                        handleRowChange(i, "description", e.target.value)
+                      }
                       placeholder="e.g. Cotton 380 GSM"
                     />
                   </div>
@@ -326,12 +440,14 @@ export default function EditInvoicePage() {
                     <input
                       className="form-input"
                       value={row.hsnCode}
-                      onChange={e => handleRowChange(i, 'hsnCode', e.target.value)}
+                      onChange={(e) =>
+                        handleRowChange(i, "hsnCode", e.target.value)
+                      }
                     />
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '12px' }}>
+                <div style={{ display: "flex", gap: "12px" }}>
                   <div style={{ flex: 1 }}>
                     <label className="form-label">Qty *</label>
                     <input
@@ -339,7 +455,9 @@ export default function EditInvoicePage() {
                       type="number"
                       placeholder="0"
                       value={row.quantity}
-                      onChange={e => handleRowChange(i, 'quantity', e.target.value)}
+                      onChange={(e) =>
+                        handleRowChange(i, "quantity", e.target.value)
+                      }
                     />
                   </div>
                   <div style={{ flex: 1 }}>
@@ -349,78 +467,205 @@ export default function EditInvoicePage() {
                       type="number"
                       placeholder="0.00"
                       value={row.rate}
-                      onChange={e => handleRowChange(i, 'rate', e.target.value)}
+                      onChange={(e) =>
+                        handleRowChange(i, "rate", e.target.value)
+                      }
                     />
                   </div>
                 </div>
-                
+
                 {rateChanges[i] && (
-                  <div style={{ marginTop: '12px', padding: '8px 12px', background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: '12px', color: '#0369A1' }}>Save this new rate for future invoices?</span>
-                    <button 
+                  <div
+                    style={{
+                      marginTop: "12px",
+                      padding: "8px 12px",
+                      background: "#F0F9FF",
+                      border: "1px solid #BAE6FD",
+                      borderRadius: "6px",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <span style={{ fontSize: "12px", color: "#0369A1" }}>
+                      Save this new rate for future invoices?
+                    </span>
+                    <button
                       onClick={() => handleUpdateCustomerRate(i)}
                       disabled={updatingRateForCustomer}
-                      style={{ background: '#0284C7', color: 'white', border: 'none', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                      style={{
+                        background: "#0284C7",
+                        color: "white",
+                        border: "none",
+                        borderRadius: "4px",
+                        padding: "4px 8px",
+                        fontSize: "11px",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "4px",
+                      }}
                     >
                       <Save size={12} /> Save Rate
                     </button>
                   </div>
                 )}
-                
               </div>
             ))}
             {form.rows.length === 0 && (
-              <div style={{ textAlign: 'center', padding: '20px', color: '#6B7280', fontSize: '13px' }}>
+              <div
+                style={{
+                  textAlign: "center",
+                  padding: "20px",
+                  color: "#6B7280",
+                  fontSize: "13px",
+                }}
+              >
                 No items added. Click 'Add' to add an item.
               </div>
             )}
           </div>
         </div>
 
-        <div className="card" style={{ marginBottom: '16px' }}>
+        <div className="card" style={{ marginBottom: "16px" }}>
           <div>
             <label className="form-label">Notes</label>
             <textarea
               className="form-input"
               rows={2}
               value={form.notes}
-              onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, notes: e.target.value }))
+              }
               placeholder="Any additional notes..."
             />
           </div>
         </div>
 
-        <div className="card" style={{ background: '#F8FAFC' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', color: '#4B5563' }}>
+        <div className="card" style={{ background: "#F8FAFC" }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              marginBottom: "8px",
+              color: "#4B5563",
+            }}
+          >
             <span>Subtotal</span>
-            <span>₹{subTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            <span>
+              ₹
+              {subTotal.toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', color: '#4B5563' }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              marginBottom: "8px",
+              color: "#4B5563",
+            }}
+          >
             <span>SGST (2.5%)</span>
-            <span>₹{sgstAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            <span>
+              ₹
+              {sgstAmount.toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', color: '#4B5563' }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              marginBottom: "12px",
+              color: "#4B5563",
+            }}
+          >
             <span>CGST (2.5%)</span>
-            <span>₹{cgstAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            <span>
+              ₹
+              {cgstAmount.toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #E2E8F0', paddingTop: '12px', fontWeight: 700, fontSize: '18px', color: '#111827' }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              borderTop: "1px solid #E2E8F0",
+              paddingTop: "12px",
+              fontWeight: 700,
+              fontSize: "18px",
+              color: "#111827",
+            }}
+          >
             <span>Total Amount</span>
-            <span>₹{totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            <span>
+              ₹
+              {totalAmount.toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </span>
           </div>
         </div>
-
       </div>
 
-      <div className="fixed-bottom-bar">
-        <div style={{ display: 'flex', flexWrap: 'wrap-reverse', gap: '12px', width: '100%' }}>
-          <button className="btn-secondary" style={{ flex: '1 1 100px', minWidth: '100px' }} onClick={() => navigate(`/billing/${id}`)}>
+      <div className="invoice-btn-bar">
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap-reverse",
+            gap: "12px",
+            width: "100%",
+          }}
+        >
+          <button
+            className="btn-secondary"
+            style={{ flex: "1 1 100px", minWidth: "100px" }}
+            onClick={() => navigate(`/billing/${id}`)}
+          >
             Cancel
           </button>
-          <button className="btn-primary" style={{ flex: '2 1 150px', minWidth: '150px' }} onClick={handleSubmit} disabled={saving}>
-            {saving ? 'Saving...' : 'Save Changes'}
+          <button
+            className="btn-primary"
+            style={{ flex: "2 1 150px", minWidth: "150px" }}
+            onClick={handleSubmit}
+            disabled={saving}
+          >
+            {saving ? "Saving..." : "Save Changes"}
           </button>
         </div>
       </div>
+      <style>{`
+  .edit-invoice-content { padding-bottom: 40px; }
+  .invoice-btn-bar {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid #E5E7EB;
+    background: #ffffff;
+    margin-top: 24px;
+  }
+  @media (max-width: 767px) {
+    .edit-invoice-content { padding-bottom: 230px !important; }
+    .invoice-btn-bar {
+      position: fixed !important;
+      bottom: 64px !important;
+      left: 0 !important;
+      right: 0 !important;
+      margin-top: 0 !important;
+      z-index: 50 !important;
+    }
+  }
+`}</style>
     </MainLayout>
-  )
+  );
 }
