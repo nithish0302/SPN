@@ -449,14 +449,24 @@ export default function InvoiceDetailPage() {
             </button>
           )}
           <button className="btn-primary" style={{ flex: 1 }} onClick={() => {
-            const original = document.title
             const parts = invoice.invoiceNumber.split('/')
             const billNo = parts[parts.length - 1]
             const mon = format(new Date(invoice.date), 'M')
             const yr = format(new Date(invoice.date), 'yy')
             const customer = invoice.customerSnapshot?.name || invoice.customerName
-            document.title = `${billNo} ${mon} ${yr} ${customer}`
-            window.onafterprint = () => { document.title = original }
+            const fileName = `${billNo} ${mon} ${yr} ${customer}`
+            
+            const originalTitle = document.title
+            const originalPath = window.location.pathname
+            
+            document.title = fileName
+            // Safari/Chrome on mobile sometimes uses the URL for the PDF filename
+            window.history.replaceState(null, '', `/${encodeURIComponent(fileName)}`)
+            
+            window.onafterprint = () => { 
+              document.title = originalTitle
+              window.history.replaceState(null, '', originalPath)
+            }
             window.print()
           }}>
             <Printer size={18} style={{ marginRight: '6px' }} />
