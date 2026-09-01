@@ -23,6 +23,33 @@ function numberToWords(num) {
   return str.trim() + ' Only';
 }
 
+// Breaks an address into printable lines, splitting only at comma
+// boundaries (never mid-word) and packing comma-separated segments greedily
+// so no line runs much past ~48 characters.
+function wrapAddressLines(address, maxLineLength = 48) {
+  if (!address) return [];
+  const parts = address.split(',').map(s => s.trim()).filter(Boolean);
+  if (parts.length <= 1) {
+    // No commas to safely break at — leave as one line; CSS wraps at
+    // spaces if it's still too wide for the container.
+    return [address.trim()];
+  }
+
+  const lines = [];
+  let current = '';
+  parts.forEach((part) => {
+    const candidate = current ? `${current}, ${part}` : part;
+    if (current && candidate.length > maxLineLength) {
+      lines.push(`${current},`);
+      current = part;
+    } else {
+      current = candidate;
+    }
+  });
+  if (current) lines.push(current);
+  return lines;
+}
+
 export default function InvoiceDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -242,16 +269,9 @@ export default function InvoiceDetailPage() {
               <tr>
                 <td className="company-left" style={{ verticalAlign: 'top', paddingRight: '16px' }}>
                   <h1 style={{ margin: '0 0 4px', fontSize: '22px', fontWeight: 'bold' }}>{settings?.companyName || 'S.P.N TEX'}</h1>
-                  {(() => {
-                    const [line1, ...rest] = (settings?.address || '').split('ERODE');
-                    if (rest.length === 0) return <p style={{ margin: '2px 0', fontSize: '13px' }}>{line1}</p>;
-                    return (
-                      <>
-                        <p style={{ margin: '2px 0', fontSize: '13px' }}>{line1}</p>
-                        <p style={{ margin: '2px 0', fontSize: '13px' }}>ERODE{rest.join('ERODE')}</p>
-                      </>
-                    );
-                  })()}
+                  {wrapAddressLines(settings?.address).map((line, i) => (
+                    <p key={i} style={{ margin: '2px 0', fontSize: '13px', wordBreak: 'normal', whiteSpace: 'normal' }}>{line}</p>
+                  ))}
                   {settings?.gstin && <p style={{ margin: '2px 0', fontSize: '13px' }}>GSTIN: {settings.gstin}</p>}
                   {(settings?.phone || settings?.email) && (
                     <p style={{ margin: '2px 0', fontSize: '13px' }}>
@@ -263,10 +283,10 @@ export default function InvoiceDetailPage() {
                 </td>
                 <td className="company-right" style={{ textAlign: 'left', verticalAlign: 'top', paddingLeft: '24px' }}>
                   <div style={{ marginBottom: '4px' }}>
-                    <strong>Invoice No:</strong> {invoice.invoiceNumber}
+                    <strong>Date:</strong> {invoice.date ? format(new Date(invoice.date), 'dd/MM/yyyy') : '—'}
                   </div>
                   <div style={{ marginBottom: invoice.vehicleNumber ? '4px' : '0' }}>
-                    <strong>Date:</strong> {invoice.date ? format(new Date(invoice.date), 'dd/MM/yyyy') : '—'}
+                    <strong>Invoice No:</strong> {invoice.invoiceNumber}
                   </div>
                   {invoice.vehicleNumber && (
                     <div style={{ marginBottom: '0' }}>
