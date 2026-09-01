@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Plus, Trash2, Check, Save } from 'lucide-react'
+import { Plus, Trash2, Save } from 'lucide-react'
 import api from '../../services/api'
 import toast from 'react-hot-toast'
 import MainLayout from '../../layouts/MainLayout'
@@ -143,7 +143,7 @@ export default function NewInvoicePage() {
       const res = await api.get(`/customers/${customerId}`)
       const c = res.data.data
       setSelectedCustomer(c)
-    } catch (e) {
+    } catch {
       // silent fail — invoice can still be created
     }
   }
@@ -437,7 +437,7 @@ export default function NewInvoicePage() {
         @media (max-width: 767px) {
           .invoice-btn-bar {
             position: fixed !important;
-            bottom: 64px !important;
+            bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
             left: 0 !important;
             right: 0 !important;
             margin-top: 0 !important;

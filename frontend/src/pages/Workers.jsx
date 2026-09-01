@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Search, Users, ChevronRight } from 'lucide-react'
 import api from '../services/api'
@@ -43,11 +43,11 @@ export default function Workers() {
     if (!form.name.trim()) return toast.error(t('required'))
     setSaving(true)
     try {
-      const res = await api.post('/workers', {
+      await api.post('/workers', {
         name: form.name.trim(),
         phone: form.phone.trim(),
       })
-      
+
       toast.success('Worker added. Set their rates in Master Data.')
 
       setShowAdd(false)

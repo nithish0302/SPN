@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CreditCard, ChevronRight, FileText, LogOut } from 'lucide-react'
 import api from '../services/api'
@@ -37,7 +37,7 @@ export default function More() {
           else if (r.towelTypeId && r.towelTypeId.name) rateObj[r.towelTypeId.name] = r.perTowelRate
         })
         map[w._id] = rateObj
-      } catch (e) {
+      } catch {
         map[w._id] = {}
       }
     }))
@@ -82,7 +82,9 @@ export default function More() {
         const res = await api.get('/towel-types')
         currentTypes = Array.isArray(res.data.data) ? res.data.data : []
         setTowelTypes(currentTypes)
-      } catch (e) {}
+      } catch {
+        toast.error('Failed to load towel types')
+      }
     }
 
     try {
@@ -95,7 +97,7 @@ export default function More() {
         }
       })
       setWorkerRateForm(initialForm)
-    } catch (e) {
+    } catch {
       toast.error('Failed to load existing rates')
     }
     

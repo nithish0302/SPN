@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Plus, Phone, CreditCard, Settings, MoreVertical, Trash2, Pencil, Download } from 'lucide-react'
 import * as XLSX from 'xlsx'
@@ -475,7 +475,7 @@ export default function WorkerDetail() {
                           })
                           setRateForm(initialForm)
                           setShowAddRate(true)
-                        } catch (err) {
+                        } catch {
                           toast.error('Failed to load rates')
                         }
                       }}

@@ -31,57 +31,69 @@ const recordReceipt = async (data, userId) => {
     throw new AppError("Net weight must be greater than 0", 400);
   }
 
-  const session = await mongoose.startSession();
-  session.startTransaction();
+  let attempt = 0;
+  const maxRetries = 3;
 
-  try {
-    let stock = await ConeStock.findOneAndUpdate(
-      { colorId: colorObjId },
-      { $set: { updatedAt: new Date() } },
-      { session, new: true }
-    );
+  while (attempt < maxRetries) {
+    attempt++;
 
-    if (!stock) {
-      stock = new ConeStock({
-        colorId: colorObjId,
-        colorName: color.name,
-        netWeightOnHand: 0,
-        totalNetReceived: 0,
-        totalNetIssued: 0,
-        movements: [],
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+      let stock = await ConeStock.findOneAndUpdate(
+        { colorId: colorObjId },
+        { $set: { updatedAt: new Date() } },
+        { session, new: true }
+      );
+
+      if (!stock) {
+        stock = new ConeStock({
+          colorId: colorObjId,
+          colorName: color.name,
+          netWeightOnHand: 0,
+          totalNetReceived: 0,
+          totalNetIssued: 0,
+          movements: [],
+          createdBy: userId,
+        });
+      } else {
+        stock.colorName = color.name;
+      }
+
+      const stockBefore = stock.netWeightOnHand;
+      const stockAfter = stockBefore + netWeight;
+
+      stock.totalNetReceived += netWeight;
+      stock.netWeightOnHand = stockAfter;
+      stock.updatedBy = userId;
+
+      const movement = {
+        type: "receipt",
+        netWeight,
+        notes: notes || "",
+        stockBefore,
+        stockAfter,
+        movementAt: new Date(),
         createdBy: userId,
-      });
-    } else {
-      stock.colorName = color.name;
+      };
+
+      stock.movements.push(movement);
+      await stock.save({ session });
+
+      await session.commitTransaction();
+      return stock;
+    } catch (error) {
+      await session.abortTransaction();
+      if (error.code === 112 && attempt < maxRetries) {
+        // WriteConflict from a concurrent transaction — retry the whole
+        // read-modify-save sequence.
+        continue;
+      }
+      throw error;
+    } finally {
+      session.endSession();
     }
-
-    const stockBefore = stock.netWeightOnHand;
-    const stockAfter = stockBefore + netWeight;
-
-    stock.totalNetReceived += netWeight;
-    stock.netWeightOnHand = stockAfter;
-    stock.updatedBy = userId;
-
-    const movement = {
-      type: "receipt",
-      netWeight,
-      notes: notes || "",
-      stockBefore,
-      stockAfter,
-      movementAt: new Date(),
-      createdBy: userId,
-    };
-
-    stock.movements.push(movement);
-    await stock.save({ session });
-
-    await session.commitTransaction();
-    return stock;
-  } catch (error) {
-    await session.abortTransaction();
-    throw error;
-  } finally {
-    session.endSession();
   }
 };
 
@@ -112,68 +124,80 @@ const recordIssue = async (data, userId) => {
     }
   }
 
-  const session = await mongoose.startSession();
-  session.startTransaction();
+  let attempt = 0;
+  const maxRetries = 3;
 
-  try {
-    let stock = await ConeStock.findOneAndUpdate(
-      { colorId: colorObjId },
-      { $set: { updatedAt: new Date() } },
-      { session, new: true }
-    );
+  while (attempt < maxRetries) {
+    attempt++;
 
-    if (!stock) {
-      throw new AppError("Cone stock not found for this color", 404);
-    }
+    const session = await mongoose.startSession();
+    session.startTransaction();
 
-    const stockBefore = stock.netWeightOnHand;
-    const stockAfter = stockBefore - netWeight;
+    try {
+      let stock = await ConeStock.findOneAndUpdate(
+        { colorId: colorObjId },
+        { $set: { updatedAt: new Date() } },
+        { session, new: true }
+      );
 
-    let overrideData = null;
-
-    if (stockAfter < 0) {
-      if (!override) {
-        throw new AppError("Insufficient cone stock. Manual override required.", 400);
+      if (!stock) {
+        throw new AppError("Cone stock not found for this color", 404);
       }
 
-      const exceededBy = Math.abs(stockAfter);
-      overrideData = {
-        used: true,
-        exceededBy,
-        reason: override.reason,
-        authorizedBy: userId,
+      const stockBefore = stock.netWeightOnHand;
+      const stockAfter = stockBefore - netWeight;
+
+      let overrideData = null;
+
+      if (stockAfter < 0) {
+        if (!override) {
+          throw new AppError("Insufficient cone stock. Manual override required.", 400);
+        }
+
+        const exceededBy = Math.abs(stockAfter);
+        overrideData = {
+          used: true,
+          exceededBy,
+          reason: override.reason,
+          authorizedBy: userId,
+        };
+      }
+
+      stock.totalNetIssued += netWeight;
+      stock.netWeightOnHand = stockAfter;
+      stock.updatedBy = userId;
+
+      const movement = {
+        type: "issue",
+        netWeight,
+        workerId: workerObjId,
+        notes: data.notes || "",
+        warpId: warpData?.warpId || null,
+        warpColorName: warpData?.warpColorName || null,
+        warpTowelTypeName: warpData?.warpTowelTypeName || null,
+        stockBefore,
+        stockAfter,
+        override: overrideData,
+        movementAt: new Date(),
+        createdBy: userId,
       };
+
+      stock.movements.push(movement);
+      await stock.save({ session });
+
+      await session.commitTransaction();
+      return stock;
+    } catch (error) {
+      await session.abortTransaction();
+      if (error.code === 112 && attempt < maxRetries) {
+        // WriteConflict from a concurrent transaction — retry the whole
+        // read-modify-save sequence.
+        continue;
+      }
+      throw error;
+    } finally {
+      session.endSession();
     }
-
-    stock.totalNetIssued += netWeight;
-    stock.netWeightOnHand = stockAfter;
-    stock.updatedBy = userId;
-
-    const movement = {
-      type: "issue",
-      netWeight,
-      workerId: workerObjId,
-      notes: data.notes || "",
-      warpId: warpData?.warpId || null,
-      warpColorName: warpData?.warpColorName || null,
-      warpTowelTypeName: warpData?.warpTowelTypeName || null,
-      stockBefore,
-      stockAfter,
-      override: overrideData,
-      movementAt: new Date(),
-      createdBy: userId,
-    };
-
-    stock.movements.push(movement);
-    await stock.save({ session });
-
-    await session.commitTransaction();
-    return stock;
-  } catch (error) {
-    await session.abortTransaction();
-    throw error;
-  } finally {
-    session.endSession();
   }
 };
 

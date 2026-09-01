@@ -531,7 +531,7 @@ export default function MasterData() {
   }
 
   return (
-    <MainLayout showBack={true} onBack={() => navigate(-1)}>
+    <MainLayout showBack={true} onBack={() => navigate('/more')}>
       <div className="page-content">
         <h1 style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '20px', color: '#1A1A1A', marginBottom: '20px', marginTop: '4px' }}>
           Master Data

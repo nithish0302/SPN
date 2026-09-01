@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react'
-import { ChevronRight, ChevronLeft, Package, Plus, Trash2, AlertTriangle, Download } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { ChevronRight, Package, Plus, Trash2, Download } from 'lucide-react'
 import * as XLSX from 'xlsx'
 import { useNavigate } from 'react-router-dom'
 import api from '../services/api'

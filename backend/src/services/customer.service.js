@@ -1,4 +1,4 @@
-const { Customer, Invoice } = require("../models");
+const { Customer } = require("../models");
 const AppError = require("../utils/AppError");
 const { toObjectId } = require("../utils/mongooseHelpers");
 
@@ -63,30 +63,10 @@ const toggleCustomerStatus = async (id, isActive, userId) => {
   return getCustomerById(customer._id);
 };
 
-const deleteCustomer = async (id) => {
-  const customerId = toObjectId(id, "customer id");
-  const customer = await Customer.findById(customerId);
-  if (!customer) throw new AppError("Customer not found", 404);
-
-  // Block deletion only if there are non-voided invoices
-  const nonVoidedInvoiceCount = await Invoice.countDocuments({ 
-    customerId, 
-    status: { $ne: 'voided' } 
-  });
-  
-  if (nonVoidedInvoiceCount > 0) {
-    throw new AppError("Cannot delete customer with existing invoices", 400);
-  }
-
-  await Customer.findByIdAndDelete(customerId);
-  return { success: true };
-};
-
 module.exports = {
   listCustomers,
   getCustomerById,
   createCustomer,
   updateCustomer,
   toggleCustomerStatus,
-  deleteCustomer,
 };

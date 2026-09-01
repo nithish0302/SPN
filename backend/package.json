@@ -8,9 +8,19 @@
     "dev": "nodemon src/app.js",
     "seed": "node src/scripts/seed.js",
     "reset": "node src/scripts/reset.js",
-    "cleandata": "node src/scripts/cleandata.js"
+    "cleandata": "node src/scripts/cleandata.js",
+    "test": "jest --runInBand"
   },
-
+  "jest": {
+    "testEnvironment": "node",
+    "setupFiles": [
+      "<rootDir>/tests/setup/env.js"
+    ],
+    "testMatch": [
+      "<rootDir>/tests/**/*.test.js"
+    ],
+    "testTimeout": 30000
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
@@ -26,6 +36,12 @@
     "pdfkit-table": "^0.2.11"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "jest": "^30.5.1",
+    "mongodb-memory-server": "^11.2.0",
+    "nodemon": "^3.1.14",
+    "supertest": "^7.2.2"
+  },
+  "allowScripts": {
+    "mongodb-memory-server@11.2.0": true
   }
 }

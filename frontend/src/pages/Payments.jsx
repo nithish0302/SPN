@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Plus, CreditCard, CheckCircle } from 'lucide-react'
+import { Plus, CreditCard, CheckCircle } from 'lucide-react'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useLang } from '../context/LangContext'
@@ -136,8 +136,6 @@ function PaymentSheet({ isOpen, onClose, worker, balanceDue, onSaved }) {
 
 // ─── Level 1 — Worker List ────────────────────────────────────────────
 function WorkerList({ workers, earningsMap, loadingEarnings, onSelectWorker, onPayClick }) {
-  const { t } = useLang()
-
   if (!workers.length) {
     return <EmptyState icon={CreditCard} message="No workers found" />
   }
@@ -217,7 +215,7 @@ function WorkerList({ workers, earningsMap, loadingEarnings, onSelectWorker, onP
 }
 
 // ─── Level 2 — Worker Payment Detail ─────────────────────────────────
-function WorkerPaymentDetail({ worker, earnings, payments, loadingPayments, onBack, onPayClick }) {
+function WorkerPaymentDetail({ worker, earnings, payments, loadingPayments, onPayClick }) {
   const balance = earnings?.balanceDue ?? worker?.pendingBalance ?? 0
   const isFullyPaid = balance <= 0
 
@@ -499,7 +497,6 @@ export default function Payments() {
             earnings={detailEarnings}
             payments={detailPayments}
             loadingPayments={loadingDetail}
-            onBack={goBack}
             onPayClick={openPaySheet}
           />
         )}

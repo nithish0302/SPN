@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Printer, Trash2, Edit, CreditCard } from 'lucide-react'
+import { Printer, Trash2, Edit, CreditCard } from 'lucide-react'
 import api from '../../services/api'
 import toast from 'react-hot-toast'
 import MainLayout from '../../layouts/MainLayout'
@@ -49,7 +49,7 @@ export default function InvoiceDetailPage() {
       ])
       setInvoice(invRes.data.data)
       setSettings(setRes.data.data)
-    } catch (err) {
+    } catch {
       toast.error('Failed to load invoice details')
       navigate('/billing')
     } finally {
@@ -129,16 +129,6 @@ export default function InvoiceDetailPage() {
 
   if (loading) return <MainLayout title="Invoice Details"><div className="page-content">Loading...</div></MainLayout>
   if (!invoice) return null
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'draft': return '#F59E0B'
-      case 'finalized': return '#10B981'
-      case 'paid': return '#3B82F6'
-      case 'voided': return '#EF4444'
-      default: return '#6B7280'
-    }
-  }
 
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
 
@@ -238,8 +228,9 @@ export default function InvoiceDetailPage() {
     <MainLayout title={`Invoice ${invoice.invoiceNumber}`} showBack={true} onBack={() => navigate('/billing')}>
       <div className="page-content invoice-page-content">
 
-        {/* Printable Area */}
-        <div id="printable-invoice" className="card" style={{ padding: '24px', background: '#FFFFFF', color: '#000' }}>
+        {/* Printable Area — wrapped so wide invoice tables scroll horizontally on narrow phones instead of overflowing the page */}
+        <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+        <div id="printable-invoice" className="card" style={{ padding: '24px', background: '#FFFFFF', color: '#000', minWidth: '600px' }}>
           {/* Header */}
           <div style={{ textAlign: 'center', marginBottom: '8px' }}>
             <span style={{ fontSize: '13px', fontWeight: 600, border: '1px solid #000', padding: '2px 16px', letterSpacing: '0.15em', textTransform: 'uppercase' }}>
@@ -425,6 +416,7 @@ export default function InvoiceDetailPage() {
             </div>
           </div>
         </div>
+        </div>
 
       </div>
 
@@ -577,7 +569,7 @@ export default function InvoiceDetailPage() {
             margin-top: 8px !important;
           }
           .invoice-action-bar {
-            bottom: 64px !important;
+            bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
             flex-wrap: wrap !important;
           }
           .invoice-action-bar button {

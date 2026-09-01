@@ -171,8 +171,9 @@ const createInvoice = async (data, userId) => {
       break; // Success
     } catch (error) {
       await session.abortTransaction();
-      if (error.code === 11000 && attempt < maxRetries) {
-        // duplicate key (likely invoiceNumber), retry
+      if ((error.code === 11000 || error.code === 112) && attempt < maxRetries) {
+        // 11000 = duplicate key (likely invoiceNumber), 112 = WriteConflict
+        // from a concurrent transaction — both are safe to retry.
         continue;
       }
       throw error;

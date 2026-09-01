@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Plus, Trash2, Save } from "lucide-react";
 import api from "../../services/api";
@@ -658,7 +658,7 @@ export default function EditInvoicePage() {
     .edit-invoice-content { padding-bottom: 230px !important; }
     .invoice-btn-bar {
       position: fixed !important;
-      bottom: 64px !important;
+      bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
       left: 0 !important;
       right: 0 !important;
       margin-top: 0 !important;
