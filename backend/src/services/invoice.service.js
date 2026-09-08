@@ -102,7 +102,7 @@ const createInvoice = async (data, userId) => {
     const lastInvoice = await Invoice.findOne({
       invoiceNumber: { $regex: `^${prefix}` },
     }).sort({ createdAt: -1 });
-    let nextNum = 23; // Default starting number if no previous invoices
+    let nextNum = 27; // Default starting number if no previous invoices
     if (lastInvoice) {
       const lastNumStr = lastInvoice.invoiceNumber.split("/").pop();
       const lastNum = parseInt(lastNumStr, 10);
