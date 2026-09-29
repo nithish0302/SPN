@@ -39,14 +39,57 @@ const listInvoices = async (filters = {}) => {
   const limit = parseInt(filters.limit, 10) || 10;
   const skip = (page - 1) * limit;
 
-  const [invoices, total] = await Promise.all([
-    Invoice.find(query)
-      .sort({ date: -1, createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .populate(populateAudit),
+  const pipeline = [
+    { $match: query },
+    {
+      $addFields: {
+        sortGroup: {
+          $cond: {
+            if: { $eq: ["$status", "voided"] },
+            then: 2,
+            else: {
+              $cond: {
+                if: {
+                  $or: [
+                    { $eq: ["$status", "paid"] },
+                    {
+                      $and: [
+                        { $gt: [{ $ifNull: ["$totalAmount", 0] }, 0] },
+                        { $gte: [{ $ifNull: ["$totalPaid", 0] }, { $ifNull: ["$totalAmount", 0] }] },
+                      ],
+                    },
+                  ],
+                },
+                then: 1,
+                else: 0,
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      $sort: {
+        sortGroup: 1,
+        date: 1,
+        createdAt: 1,
+      },
+    },
+    { $skip: skip },
+    { $limit: limit },
+    {
+      $project: {
+        sortGroup: 0,
+      },
+    },
+  ];
+
+  const [rawInvoices, total] = await Promise.all([
+    Invoice.aggregate(pipeline),
     Invoice.countDocuments(query),
   ]);
+
+  const invoices = await Invoice.populate(rawInvoices, populateAudit);
 
   return {
     invoices,
@@ -55,6 +98,21 @@ const listInvoices = async (filters = {}) => {
     limit,
     totalPages: Math.ceil(total / limit),
   };
+};
+
+const getNextInvoiceNumber = async () => {
+  const fyStr = getFinancialYearPrefix();
+  const prefix = `${fyStr}/`;
+  const lastInvoice = await Invoice.findOne({
+    invoiceNumber: { $regex: `^${prefix}` },
+  }).sort({ createdAt: -1 });
+  let nextNum = 27; // Default starting number if no previous invoices
+  if (lastInvoice) {
+    const lastNumStr = lastInvoice.invoiceNumber.split("/").pop();
+    const lastNum = parseInt(lastNumStr, 10);
+    if (!isNaN(lastNum)) nextNum = lastNum + 1;
+  }
+  return `${prefix}${nextNum}`;
 };
 
 const getInvoiceById = async (id) => {
@@ -335,6 +393,7 @@ const voidInvoice = async (id, reason, userId) => {
 
 module.exports = {
   listInvoices,
+  getNextInvoiceNumber,
   getInvoiceById,
   createInvoice,
   editInvoice,

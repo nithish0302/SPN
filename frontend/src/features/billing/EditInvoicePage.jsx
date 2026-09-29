@@ -15,6 +15,7 @@ export default function EditInvoicePage() {
   const [updatingRateForCustomer, setUpdatingRateForCustomer] = useState(false);
 
   const [form, setForm] = useState({
+    invoiceNumber: "",
     customerId: "",
     invoiceDate: new Date().toISOString().split("T")[0],
     vehicleNumber: "",
@@ -36,6 +37,7 @@ export default function EditInvoicePage() {
         setTowelTypes(ttRes.data.data || []);
 
         setForm({
+          invoiceNumber: inv.invoiceNumber || "",
           customerId: inv.customerId,
           invoiceDate: new Date(inv.date).toISOString().split("T")[0],
           vehicleNumber: inv.vehicleNumber || "",
@@ -217,6 +219,10 @@ export default function EditInvoicePage() {
     }
   };
 
+  const totalTowels = form.rows.reduce(
+    (sum, r) => sum + (Number(r.quantity) || 0),
+    0,
+  );
   const subTotal = form.rows.reduce(
     (sum, r) => sum + Number(r.quantity || 0) * Number(r.rate || 0),
     0,
@@ -290,6 +296,23 @@ export default function EditInvoicePage() {
     >
       <div className="page-content edit-invoice-content">
         <div className="card" style={{ marginBottom: "16px" }}>
+          <div style={{ marginBottom: "16px" }}>
+            <label className="form-label">Bill No</label>
+            <input
+              className="form-input"
+              type="text"
+              value={form.invoiceNumber || ""}
+              readOnly
+              disabled
+              style={{
+                backgroundColor: "#F3F4F6",
+                color: "#1F2937",
+                fontWeight: 700,
+                cursor: "not-allowed",
+                borderColor: "#E5E7EB",
+              }}
+            />
+          </div>
           <div style={{ marginBottom: "16px" }}>
             <label className="form-label">Customer *</label>
             <select
@@ -447,8 +470,8 @@ export default function EditInvoicePage() {
                   </div>
                 </div>
 
-                <div style={{ display: "flex", gap: "12px" }}>
-                  <div style={{ flex: 1 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.2fr", gap: "10px" }}>
+                  <div>
                     <label className="form-label">Qty *</label>
                     <input
                       className="form-input"
@@ -460,7 +483,7 @@ export default function EditInvoicePage() {
                       }
                     />
                   </div>
-                  <div style={{ flex: 1 }}>
+                  <div>
                     <label className="form-label">Rate (₹) *</label>
                     <input
                       className="form-input"
@@ -471,6 +494,35 @@ export default function EditInvoicePage() {
                         handleRowChange(i, "rate", e.target.value)
                       }
                     />
+                  </div>
+                  <div>
+                    <label className="form-label">Subtotal (₹)</label>
+                    <div
+                      style={{
+                        minHeight: "42px",
+                        display: "flex",
+                        alignItems: "center",
+                        padding: "0 10px",
+                        backgroundColor: "#F9FAFB",
+                        border: "1px solid #E5E7EB",
+                        borderRadius: "8px",
+                        fontWeight: 700,
+                        fontSize: "14px",
+                        color: "#111827",
+                        boxSizing: "border-box",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      ₹
+                      {(
+                        (Number(row.quantity) || 0) * (Number(row.rate) || 0)
+                      ).toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </div>
                   </div>
                 </div>
 
@@ -540,6 +592,38 @@ export default function EditInvoicePage() {
               }
               placeholder="Any additional notes..."
             />
+          </div>
+        </div>
+
+        <div className="card" style={{ marginBottom: "16px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+            <div style={{
+              background: "#F9FAFB",
+              border: "1px solid #E5E7EB",
+              borderRadius: "10px",
+              padding: "12px 14px",
+            }}>
+              <div style={{ fontSize: "12px", fontWeight: 500, color: "#6B7280", marginBottom: "4px" }}>
+                Total Towels Billed
+              </div>
+              <div style={{ fontSize: "20px", fontWeight: 700, color: "#1B4332", fontFamily: "'Poppins', sans-serif" }}>
+                {totalTowels.toLocaleString()}
+              </div>
+            </div>
+
+            <div style={{
+              background: "#F9FAFB",
+              border: "1px solid #E5E7EB",
+              borderRadius: "10px",
+              padding: "12px 14px",
+            }}>
+              <div style={{ fontSize: "12px", fontWeight: 500, color: "#6B7280", marginBottom: "4px" }}>
+                Subtotal (Before GST)
+              </div>
+              <div style={{ fontSize: "20px", fontWeight: 700, color: "#1B4332", fontFamily: "'Poppins', sans-serif" }}>
+                ₹{subTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+            </div>
           </div>
         </div>
 

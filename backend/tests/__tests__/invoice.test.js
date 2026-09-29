@@ -239,4 +239,110 @@ describe("Invoice", () => {
 
     expect(res.status).toBe(401);
   });
+
+  test("list invoices sorts unpaid/partial ascending by date, and moves fully paid to the end", async () => {
+    const { towelType, customer } = await setupBasics();
+
+    // Create 3 invoices with different dates
+    // Bill 1: 2026-09-01 (older)
+    const inv1Res = await request(app)
+      .post("/api/invoices")
+      .set(authHeader(token))
+      .send({
+        ...buildInvoiceBody(customer, towelType),
+        invoiceDate: "2026-09-01T00:00:00.000Z",
+      });
+    const inv1Id = inv1Res.body.data._id;
+
+    // Bill 2: 2026-09-10 (middle)
+    const inv2Res = await request(app)
+      .post("/api/invoices")
+      .set(authHeader(token))
+      .send({
+        ...buildInvoiceBody(customer, towelType),
+        invoiceDate: "2026-09-10T00:00:00.000Z",
+      });
+    const inv2Id = inv2Res.body.data._id;
+
+    // Bill 3: 2026-09-20 (newer)
+    const inv3Res = await request(app)
+      .post("/api/invoices")
+      .set(authHeader(token))
+      .send({
+        ...buildInvoiceBody(customer, towelType),
+        invoiceDate: "2026-09-20T00:00:00.000Z",
+      });
+    const inv3Id = inv3Res.body.data._id;
+
+    // 1. Initially all 3 are unpaid -> ascending order (inv1, inv2, inv3)
+    let listRes = await request(app)
+      .get("/api/invoices")
+      .set(authHeader(token));
+    expect(listRes.status).toBe(200);
+    let ids = listRes.body.data.invoices.map((i) => i._id);
+    expect(ids).toEqual([inv1Id, inv2Id, inv3Id]);
+
+    // 2. Record partial payment on inv1 -> should stay in same place
+    await request(app)
+      .post("/api/payments")
+      .set(authHeader(token))
+      .send({
+        customerId: customer._id.toString(),
+        invoiceId: inv1Id,
+        amount: 50, // partial (total is ~350)
+        paymentDate: "2026-09-02",
+      });
+
+    listRes = await request(app)
+      .get("/api/invoices")
+      .set(authHeader(token));
+    ids = listRes.body.data.invoices.map((i) => i._id);
+    expect(ids).toEqual([inv1Id, inv2Id, inv3Id]);
+
+    // 3. Record full remaining payment on inv1 -> inv1 should now move to the VERY END
+    await request(app)
+      .post("/api/payments")
+      .set(authHeader(token))
+      .send({
+        customerId: customer._id.toString(),
+        invoiceId: inv1Id,
+        amount: 300, // completes payment
+        paymentDate: "2026-09-03",
+      });
+
+    listRes = await request(app)
+      .get("/api/invoices")
+      .set(authHeader(token));
+    ids = listRes.body.data.invoices.map((i) => i._id);
+    // inv2 (Sep 10) and inv3 (Sep 20) are unpaid -> come first in ascending order; inv1 (fully paid) is at the very end
+    expect(ids).toEqual([inv2Id, inv3Id, inv1Id]);
+  });
+
+  test("get next invoice number returns expected format and increments", async () => {
+    const { towelType, customer } = await setupBasics();
+
+    const res1 = await request(app)
+      .get("/api/invoices/next-number")
+      .set(authHeader(token));
+    expect(res1.status).toBe(200);
+    const num1 = res1.body.data.nextInvoiceNumber;
+    expect(num1).toBeDefined();
+
+    // Create an invoice
+    await request(app)
+      .post("/api/invoices")
+      .set(authHeader(token))
+      .send(buildInvoiceBody(customer, towelType));
+
+    // Next number should now be incremented
+    const res2 = await request(app)
+      .get("/api/invoices/next-number")
+      .set(authHeader(token));
+    expect(res2.status).toBe(200);
+    const num2 = res2.body.data.nextInvoiceNumber;
+
+    const n1 = parseInt(num1.split("/").pop(), 10);
+    const n2 = parseInt(num2.split("/").pop(), 10);
+    expect(n2).toBe(n1 + 1);
+  });
 });

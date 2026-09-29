@@ -1,11 +1,17 @@
 const {
   listInvoices,
+  getNextInvoiceNumber,
   getInvoiceById,
   createInvoice,
   editInvoice,
   voidInvoice,
 } = require("../services/invoice.service");
 const asyncHandler = require("../utils/asyncHandler");
+
+const getNextInvoiceNumberController = asyncHandler(async (req, res) => {
+  const nextInvoiceNumber = await getNextInvoiceNumber();
+  res.json({ success: true, data: { nextInvoiceNumber } });
+});
 
 const listInvoicesController = asyncHandler(async (req, res) => {
   const result = await listInvoices(req.validated.query);
@@ -33,6 +39,7 @@ const editInvoiceController = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  getNextInvoiceNumberController,
   listInvoicesController,
   getInvoiceByIdController,
   createInvoiceController,
