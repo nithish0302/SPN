@@ -726,8 +726,8 @@ export default function AssignmentDetail() {
                         className="btn-secondary" 
                         style={{ 
                           flex: 1, 
-                          border: '1px solid #40916C', 
-                          color: '#40916C',
+                          border: '1px solid var(--color-antique-gold)', 
+                          color: 'var(--color-antique-gold)',
                           opacity: isLimitReached ? 0.5 : 1,
                           cursor: isLimitReached ? 'not-allowed' : 'pointer'
                         }} 
@@ -761,9 +761,9 @@ export default function AssignmentDetail() {
                     </div>
                   </>
                 ) : (
-                  <div style={{ background: '#FDE8D8', border: '1px solid #F4A261', borderRadius: '10px', padding: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <AlertCircle size={16} color="#C05621" />
-                    <span style={{ fontSize: '13px', color: '#7C2D12' }}>
+                  <div style={{ background: '#fbf5e6', border: '1px solid var(--color-champagne-gold)', borderRadius: '10px', padding: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <AlertCircle size={16} color="var(--color-antique-gold)" />
+                    <span style={{ fontSize: '13px', color: 'var(--color-graphite)' }}>
                       Not yet assigned to a machine. Go to Assignments to assign.
                     </span>
                   </div>
@@ -779,8 +779,8 @@ export default function AssignmentDetail() {
                     flex: 1,
                     background: 'none',
                     border: 'none',
-                    borderBottom: historyTab === 'production' ? '2px solid #16A34A' : '2px solid transparent',
-                    color: historyTab === 'production' ? '#16A34A' : '#6B7280',
+                    borderBottom: historyTab === 'production' ? '2px solid var(--color-antique-gold)' : '2px solid transparent',
+                    color: historyTab === 'production' ? 'var(--color-antique-gold)' : 'var(--color-muted-text)',
                     fontWeight: historyTab === 'production' ? 600 : 500,
                     padding: '10px',
                     fontSize: '14px',
@@ -795,8 +795,8 @@ export default function AssignmentDetail() {
                     flex: 1,
                     background: 'none',
                     border: 'none',
-                    borderBottom: historyTab === 'cone' ? '2px solid #16A34A' : '2px solid transparent',
-                    color: historyTab === 'cone' ? '#16A34A' : '#6B7280',
+                    borderBottom: historyTab === 'cone' ? '2px solid var(--color-antique-gold)' : '2px solid transparent',
+                    color: historyTab === 'cone' ? 'var(--color-antique-gold)' : 'var(--color-muted-text)',
                     fontWeight: historyTab === 'cone' ? 600 : 500,
                     padding: '10px',
                     fontSize: '14px',
@@ -819,7 +819,7 @@ export default function AssignmentDetail() {
                       <div key={entry._id} className="card" style={{ marginBottom: '8px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <div>
-                            <p style={{ fontWeight: 600, fontSize: '14px', color: '#1B4332', margin: '0 0 2px' }}>
+                            <p style={{ fontWeight: 600, fontSize: '14px', color: 'var(--color-graphite)', margin: '0 0 2px' }}>
                               +{entry.totalQuantity?.toLocaleString()} towels
                             </p>
                             <p style={{ fontSize: '12px', color: '#9CA3AF', margin: 0 }}>
@@ -827,7 +827,7 @@ export default function AssignmentDetail() {
                             </p>
                           </div>
                           <div style={{ textAlign: 'right' }}>
-                            <p style={{ fontSize: '13px', fontWeight: 600, color: '#1B4332', margin: '0 0 2px' }}>
+                            <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-graphite)', margin: '0 0 2px' }}>
                               ₹{entry.totalEarningsAmount?.toLocaleString(undefined, { minimumFractionDigits: 0 })}
                             </p>
                             {entry.notes && (
@@ -861,7 +861,7 @@ export default function AssignmentDetail() {
                                 border: '1px solid #D1D5DB'
                               }} />
                               <div>
-                                <p style={{ fontWeight: 600, fontSize: '14px', color: '#1B4332', margin: '0 0 2px' }}>
+                                <p style={{ fontWeight: 600, fontSize: '14px', color: 'var(--color-graphite)', margin: '0 0 2px' }}>
                                   {formatWeight(entry.quantity)}
                                 </p>
                                 <p style={{ fontSize: '12px', color: '#9CA3AF', margin: 0 }}>
@@ -1151,8 +1151,8 @@ export default function AssignmentDetail() {
       {/* ─── Complete Sheet ──────────────────────────────────────── */}
       <BottomSheet isOpen={showComplete} onClose={() => setShowComplete(false)} title={t('completeWork')}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{ background: '#FDE8D8', border: '1px solid #F4A261', borderRadius: '10px', padding: '12px' }}>
-            <p style={{ fontSize: '13px', color: '#7C2D12', margin: 0, fontWeight: 500 }}>
+          <div style={{ background: '#fbf5e6', border: '1px solid var(--color-champagne-gold)', borderRadius: '10px', padding: '12px' }}>
+            <p style={{ fontSize: '13px', color: 'var(--color-graphite)', margin: 0, fontWeight: 500 }}>
               ⚠️ This cannot be undone. The assignment will be permanently completed.
             </p>
           </div>

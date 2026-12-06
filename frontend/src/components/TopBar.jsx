@@ -52,7 +52,7 @@ export default function TopBar({ title, showBack = false, rightContent, onBack }
             fontFamily: "'Poppins', sans-serif",
             fontWeight: 700,
             fontSize: '18px',
-            color: '#FFFFFF',
+            color: 'var(--color-champagne-gold)',
             letterSpacing: '-0.3px',
           }}>SPN TEX</span>
         </div>

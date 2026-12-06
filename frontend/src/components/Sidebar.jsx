@@ -39,7 +39,8 @@ export default function Sidebar() {
       <div className="sidebar-logo-area">
         <div style={{
           width: '36px', height: '36px', borderRadius: '10px',
-          background: 'rgba(255,255,255,0.15)',
+          background: 'rgba(224, 180, 88, 0.16)',
+          border: '1px solid rgba(224, 180, 88, 0.45)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           fontSize: '20px', flexShrink: 0,
         }}>
@@ -50,10 +51,10 @@ export default function Sidebar() {
           />
         </div>
         <div>
-          <div style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '16px', color: '#FFFFFF', lineHeight: 1.1 }}>
+          <div style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '16px', color: 'var(--color-champagne-gold)', lineHeight: 1.1 }}>
             SPN TEX
           </div>
-          <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)', marginTop: '2px' }}>
+          <div style={{ fontSize: '11px', color: 'rgba(245, 244, 241, 0.6)', marginTop: '2px' }}>
             Production ERP
           </div>
         </div>

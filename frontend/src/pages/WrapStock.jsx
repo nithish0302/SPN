@@ -309,7 +309,7 @@ export default function WrapStock() {
                 <div key={wrap._id.toString()} className="card" style={{ marginBottom: '10px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
-                      <p style={{ fontSize: '15px', fontWeight: 600, color: '#1B4332', margin: '0 0 3px' }}>
+                      <p style={{ fontSize: '15px', fontWeight: 600, color: 'var(--color-graphite)', margin: '0 0 3px' }}>
                         {wrap.meter?.toLocaleString()}m &nbsp;·&nbsp; {wrap.weight} kg
                       </p>
                       <p style={{ fontSize: '12px', color: '#9CA3AF', margin: 0 }}>

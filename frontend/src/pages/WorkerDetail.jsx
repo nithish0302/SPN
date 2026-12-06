@@ -321,7 +321,7 @@ export default function WorkerDetail() {
                 {worker.phone && (
                   <a
                     href={`tel:${worker.phone}`}
-                    style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px', color: '#40916C', textDecoration: 'none', marginBottom: '4px' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px', color: 'var(--color-antique-gold)', textDecoration: 'none', marginBottom: '4px' }}
                   >
                     <Phone size={13} />
                     {worker.phone}
@@ -657,7 +657,7 @@ export default function WorkerDetail() {
                 }}
                 style={{ 
                   marginTop: '8px',
-                  background: '#1B4332',
+                  background: 'var(--color-antique-gold)',
                   color: 'white',
                   border: 'none',
                   padding: '8px 16px',
