@@ -444,7 +444,7 @@ export default function NewInvoicePage() {
               <div style={{ fontSize: '12px', fontWeight: 500, color: '#6B7280', marginBottom: '4px' }}>
                 Total Towels Billed
               </div>
-              <div style={{ fontSize: '20px', fontWeight: 700, color: '#1B4332', fontFamily: "'Poppins', sans-serif" }}>
+              <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--color-graphite)', fontFamily: "'Poppins', sans-serif" }}>
                 {totalTowels.toLocaleString()}
               </div>
             </div>
@@ -458,7 +458,7 @@ export default function NewInvoicePage() {
               <div style={{ fontSize: '12px', fontWeight: 500, color: '#6B7280', marginBottom: '4px' }}>
                 Subtotal (Before GST)
               </div>
-              <div style={{ fontSize: '20px', fontWeight: 700, color: '#1B4332', fontFamily: "'Poppins', sans-serif" }}>
+              <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--color-graphite)', fontFamily: "'Poppins', sans-serif" }}>
                 ₹{subTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             </div>

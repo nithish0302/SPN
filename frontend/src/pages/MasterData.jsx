@@ -589,7 +589,7 @@ export default function MasterData() {
             <p className="section-title">Customers ({customers.length})</p>
             <button
               onClick={() => setShowAddCustomer(true)}
-              style={{ background: 'none', border: 'none', color: '#40916C', fontSize: '13px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}
+              style={{ background: 'none', border: 'none', color: 'var(--color-antique-gold)', fontSize: '13px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}
             >
               <Plus size={14} /> Add Customer
             </button>
@@ -671,7 +671,7 @@ export default function MasterData() {
             <p className="section-title">Towel Types ({towelTypes.length})</p>
             <button
               onClick={() => setShowAddTowelType(true)}
-              style={{ background: 'none', border: 'none', color: '#40916C', fontSize: '13px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}
+              style={{ background: 'none', border: 'none', color: 'var(--color-antique-gold)', fontSize: '13px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}
             >
               <Plus size={14} /> Add Type
             </button>
@@ -738,7 +738,7 @@ export default function MasterData() {
             <p className="section-title">Wrap Colors ({wrapColors.length})</p>
             <button
               onClick={() => setShowAddWrapColor(true)}
-              style={{ background: 'none', border: 'none', color: '#40916C', fontSize: '13px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}
+              style={{ background: 'none', border: 'none', color: 'var(--color-antique-gold)', fontSize: '13px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}
             >
               <Plus size={14} /> Add Wrap Color
             </button>
@@ -781,7 +781,7 @@ export default function MasterData() {
             <p className="section-title">Cone Colors ({coneColors.length})</p>
             <button
               onClick={() => setShowAddConeColor(true)}
-              style={{ background: 'none', border: 'none', color: '#40916C', fontSize: '13px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}
+              style={{ background: 'none', border: 'none', color: 'var(--color-antique-gold)', fontSize: '13px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}
             >
               <Plus size={14} /> Add Cone Color
             </button>

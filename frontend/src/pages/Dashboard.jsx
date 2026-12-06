@@ -29,12 +29,12 @@ export default function Dashboard() {
       <div className="page-content">
         {/* Greeting */}
         <div style={{ marginBottom: '20px' }}>
-          <p style={{ fontSize: '13px', color: '#6B7280', margin: '0 0 2px' }}>{greeting}</p>
+          <p style={{ fontSize: '13px', color: 'var(--color-muted-text)', margin: '0 0 2px' }}>{greeting}</p>
           <h1 style={{
             fontFamily: "'Poppins', sans-serif",
             fontSize: '22px',
             fontWeight: 700,
-            color: '#1A1A1A',
+            color: 'var(--color-main-text)',
             margin: 0,
           }}>
             SPN TEX 👋
@@ -61,17 +61,17 @@ export default function Dashboard() {
               </div>
               <div
                 className="stat-card"
-                style={{ cursor: 'pointer', background: data?.totalPendingBalance > 0 ? '#FFF7ED' : undefined }}
+                style={{ cursor: 'pointer', background: data?.totalPendingBalance > 0 ? '#fbf5e6' : undefined, borderColor: data?.totalPendingBalance > 0 ? 'var(--color-champagne-gold)' : undefined }}
                 onClick={() => navigate('/payments')}
               >
-                <div className="stat-number" style={{ color: data?.totalPendingBalance > 0 ? '#C05621' : undefined }}>
+                <div className="stat-number" style={{ color: data?.totalPendingBalance > 0 ? 'var(--color-antique-gold)' : undefined }}>
                   ₹{(data?.totalPendingBalance ?? 0).toLocaleString()}
                 </div>
-                <div className="stat-label" style={{ color: data?.totalPendingBalance > 0 ? '#C05621' : undefined }}>Pending Payments</div>
+                <div className="stat-label" style={{ color: data?.totalPendingBalance > 0 ? 'var(--color-antique-gold)' : undefined }}>Pending Payments</div>
               </div>
               <div className="stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/inventory/cone-stock')}>
-                <div className="stat-number">{data?.lowStockCones?.length ?? 0}</div>
-                <div className="stat-label" style={{ color: data?.lowStockCones?.length > 0 ? '#C05621' : undefined }}>{t('lowConeStock')}</div>
+                <div className="stat-number" style={{ color: data?.lowStockCones?.length > 0 ? 'var(--color-antique-gold)' : undefined }}>{data?.lowStockCones?.length ?? 0}</div>
+                <div className="stat-label" style={{ color: data?.lowStockCones?.length > 0 ? 'var(--color-antique-gold)' : undefined }}>{t('lowConeStock')}</div>
               </div>
             </>
           )}
@@ -93,13 +93,13 @@ export default function Dashboard() {
               </div>
               <div
                 className="stat-card"
-                style={{ cursor: 'pointer', background: data?.totalCustomerPending > 0 ? '#FFF7ED' : undefined }}
+                style={{ cursor: 'pointer', background: data?.totalCustomerPending > 0 ? '#fbf5e6' : undefined, borderColor: data?.totalCustomerPending > 0 ? 'var(--color-champagne-gold)' : undefined }}
                 onClick={() => navigate('/billing')}
               >
-                <div className="stat-number" style={{ color: data?.totalCustomerPending > 0 ? '#C05621' : undefined }}>
+                <div className="stat-number" style={{ color: data?.totalCustomerPending > 0 ? 'var(--color-antique-gold)' : undefined }}>
                   ₹{(data?.totalCustomerPending ?? 0).toLocaleString('en-IN')}
                 </div>
-                <div className="stat-label" style={{ color: data?.totalCustomerPending > 0 ? '#C05621' : undefined }}>Pending Payments</div>
+                <div className="stat-label" style={{ color: data?.totalCustomerPending > 0 ? 'var(--color-antique-gold)' : undefined }}>Pending Payments</div>
               </div>
               <div className="stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/billing')}>
                 <div className="stat-number">{data?.invoicesThisMonthCount ?? 0}</div>
@@ -115,30 +115,30 @@ export default function Dashboard() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
             <button
               onClick={() => navigate('/billing')}
-              style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', padding: '12px 8px', borderRadius: '12px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}
+              style={{ background: '#ffffff', border: '1px solid rgba(138, 100, 20, 0.3)', padding: '12px 8px', borderRadius: '12px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}
             >
-              <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <FileText size={16} color="#16A34A" />
+              <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#fbf5e6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <FileText size={16} color="var(--color-antique-gold)" />
               </div>
-              <span style={{ fontSize: '11px', fontWeight: 600, color: '#166534', textAlign: 'center' }}>New<br/>Invoice</span>
+              <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-graphite)', textAlign: 'center' }}>New<br/>Invoice</span>
             </button>
             <button
               onClick={() => navigate('/inventory/cone-stock')}
-              style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', padding: '12px 8px', borderRadius: '12px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}
+              style={{ background: '#ffffff', border: '1px solid rgba(138, 100, 20, 0.3)', padding: '12px 8px', borderRadius: '12px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}
             >
-              <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Package size={16} color="#16A34A" />
+              <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#fbf5e6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Package size={16} color="var(--color-antique-gold)" />
               </div>
-              <span style={{ fontSize: '11px', fontWeight: 600, color: '#166534', textAlign: 'center' }}>Cone<br/>Stock</span>
+              <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-graphite)', textAlign: 'center' }}>Cone<br/>Stock</span>
             </button>
             <button
               onClick={() => navigate('/inventory/wrap-stock')}
-              style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', padding: '12px 8px', borderRadius: '12px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}
+              style={{ background: '#ffffff', border: '1px solid rgba(138, 100, 20, 0.3)', padding: '12px 8px', borderRadius: '12px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}
             >
-              <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Layers size={16} color="#16A34A" />
+              <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#fbf5e6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Layers size={16} color="var(--color-antique-gold)" />
               </div>
-              <span style={{ fontSize: '11px', fontWeight: 600, color: '#166534', textAlign: 'center' }}>Wrap<br/>Stock</span>
+              <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-graphite)', textAlign: 'center' }}>Wrap<br/>Stock</span>
             </button>
           </div>
         </div>
@@ -146,17 +146,17 @@ export default function Dashboard() {
         {/* Low Stock Warnings */}
         {!loading && data?.lowStockCones?.length > 0 && (
           <div style={{ marginBottom: '20px' }}>
-            <p className="section-title" style={{ color: '#C05621' }}>
+            <p className="section-title" style={{ color: 'var(--color-antique-gold)' }}>
               ⚠️ {t('lowConeStock')}
             </p>
             {data.lowStockCones.map(cone => (
               <div key={cone._id} className="low-stock-card" style={{ marginBottom: '8px' }}>
-                <AlertTriangle size={18} color="#C05621" style={{ flexShrink: 0, marginTop: '1px' }} />
+                <AlertTriangle size={18} color="var(--color-antique-gold)" style={{ flexShrink: 0, marginTop: '1px' }} />
                 <div>
-                  <p style={{ fontWeight: 600, fontSize: '14px', color: '#7C2D12', margin: '0 0 2px' }}>
+                  <p style={{ fontWeight: 600, fontSize: '14px', color: 'var(--color-graphite)', margin: '0 0 2px' }}>
                     {cone.colorName}
                   </p>
-                  <p style={{ fontSize: '12px', color: '#C05621', margin: 0 }}>
+                  <p style={{ fontSize: '12px', color: 'var(--color-antique-gold)', margin: 0 }}>
                     {cone.netWeightOnHand.toFixed(1)} {t('kg')} {t('currentStock').toLowerCase()}
                   </p>
                 </div>
@@ -171,7 +171,7 @@ export default function Dashboard() {
             <p className="section-title">{t('workersActive')}</p>
             <button
               onClick={() => navigate('/workers')}
-              style={{ background: 'none', border: 'none', fontSize: '13px', color: '#40916C', cursor: 'pointer', fontWeight: 500 }}
+              style={{ background: 'none', border: 'none', fontSize: '13px', color: 'var(--color-antique-gold)', cursor: 'pointer', fontWeight: 600 }}
             >
               {t('viewAll')}
             </button>

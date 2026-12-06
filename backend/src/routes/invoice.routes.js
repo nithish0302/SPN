@@ -2,6 +2,7 @@ const express = require("express");
 const {
   getNextInvoiceNumberController,
   listInvoicesController,
+  exportInvoicesController,
   getInvoiceByIdController,
   createInvoiceController,
   editInvoiceController,
@@ -9,6 +10,7 @@ const {
 } = require("../controllers/invoice.controller");
 const {
   validateInvoiceQuery,
+  validateExportInvoices,
   validateCreateInvoice,
   validateEditInvoice,
   validateVoidInvoice,
@@ -22,6 +24,7 @@ const router = express.Router();
 router.use(requireUser);
 
 router.get("/next-number", getNextInvoiceNumberController);
+router.get("/export", validate(validateExportInvoices, "query"), exportInvoicesController);
 router.get("/", validate(validateInvoiceQuery, "query"), listInvoicesController);
 router.get("/:id", getInvoiceByIdController);
 router.post("/", requireAdmin, validate(validateCreateInvoice, "body"), createInvoiceController);

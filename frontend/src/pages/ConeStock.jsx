@@ -317,9 +317,9 @@ export default function ConeStock() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {/* Current stock info */}
           {selectedColor && (
-            <div style={{ background: '#F1F3F0', borderRadius: '10px', padding: '10px 14px' }}>
-              <p style={{ fontSize: '12px', color: '#6B7280', margin: '0 0 2px' }}>Current Stock</p>
-              <p style={{ fontWeight: 700, fontSize: '20px', color: '#1B4332', margin: 0 }}>
+            <div style={{ background: 'var(--color-warm-ivory)', borderRadius: '10px', padding: '10px 14px' }}>
+              <p style={{ fontSize: '12px', color: 'var(--color-muted-text)', margin: '0 0 2px' }}>Current Stock</p>
+              <p style={{ fontWeight: 700, fontSize: '20px', color: 'var(--color-graphite)', margin: 0 }}>
                 {formatWeight(selectedColor.netWeightOnHand)}
               </p>
             </div>
@@ -387,8 +387,8 @@ export default function ConeStock() {
 
           {/* Override toggle — only shown if stock is low */}
           {issueForm.override && (
-            <div style={{ background: '#FDE8D8', border: '1px solid #F4A261', borderRadius: '10px', padding: '12px' }}>
-              <p style={{ fontSize: '12px', color: '#7C2D12', margin: '0 0 8px', fontWeight: 600 }}>
+            <div style={{ background: '#fbf5e6', border: '1px solid var(--color-champagne-gold)', borderRadius: '10px', padding: '12px' }}>
+              <p style={{ fontSize: '12px', color: 'var(--color-graphite)', margin: '0 0 8px', fontWeight: 600 }}>
                 ⚠️ Override: Stock will go negative
               </p>
               <label className="form-label">Override Reason *</label>
@@ -449,19 +449,19 @@ export default function ConeStock() {
       <div
         key={stock._id}
         className="card"
-        style={{ marginBottom: '10px', border: isLow ? '1px solid #F4A261' : undefined }}
+        style={{ marginBottom: '10px', border: isLow ? '1px solid var(--color-champagne-gold)' : undefined }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            {isLow && <AlertTriangle size={16} color="#C05621" style={{ flexShrink: 0 }} />}
-            <span style={{ fontWeight: 600, fontSize: '15px', color: '#1A1A1A' }}>{stock.colorName}</span>
+            {isLow && <AlertTriangle size={16} color="var(--color-antique-gold)" style={{ flexShrink: 0 }} />}
+            <span style={{ fontWeight: 600, fontSize: '15px', color: 'var(--color-main-text)' }}>{stock.colorName}</span>
           </div>
           <div style={{ textAlign: 'right' }}>
             <p style={{
               fontFamily: "'Poppins', sans-serif",
               fontWeight: 700,
               fontSize: '20px',
-              color: isLow ? '#C05621' : '#1B4332',
+              color: isLow ? 'var(--color-antique-gold)' : 'var(--color-graphite)',
               margin: 0,
             }}>
               {formatWeight(stock.netWeightOnHand)}
@@ -497,7 +497,7 @@ export default function ConeStock() {
               style={{
                 background: 'none',
                 border: 'none',
-                color: '#40916C',
+                color: 'var(--color-antique-gold)',
                 fontSize: '12px',
                 cursor: 'pointer',
                 marginTop: '8px',

@@ -156,8 +156,8 @@ export default function More() {
               style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px' }}
               onClick={() => navigate('/payments')}
             >
-              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <CreditCard size={20} color="#1B4332" />
+              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#fbf5e6', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <CreditCard size={20} color="var(--color-antique-gold)" />
               </div>
               <span style={{ flex: 1, fontWeight: 500, fontSize: '15px', color: '#1A1A1A' }}>{t('workerPayments')}</span>
               <ChevronRight size={16} color="#9CA3AF" />

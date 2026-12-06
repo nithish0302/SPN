@@ -240,7 +240,7 @@ describe("Invoice", () => {
     expect(res.status).toBe(401);
   });
 
-  test("list invoices sorts unpaid/partial ascending by date, and moves fully paid to the end", async () => {
+  test("list invoices sorts unpaid/partial descending by date by default, supports ascending via sortOrder=asc, and moves fully paid/voided to the end", async () => {
     const { towelType, customer } = await setupBasics();
 
     // Create 3 invoices with different dates
@@ -274,15 +274,22 @@ describe("Invoice", () => {
       });
     const inv3Id = inv3Res.body.data._id;
 
-    // 1. Initially all 3 are unpaid -> ascending order (inv1, inv2, inv3)
+    // 1. Default sorting is descending (newest first): inv3, inv2, inv1
     let listRes = await request(app)
       .get("/api/invoices")
       .set(authHeader(token));
     expect(listRes.status).toBe(200);
     let ids = listRes.body.data.invoices.map((i) => i._id);
-    expect(ids).toEqual([inv1Id, inv2Id, inv3Id]);
+    expect(ids).toEqual([inv3Id, inv2Id, inv1Id]);
 
-    // 2. Record partial payment on inv1 -> should stay in same place
+    // Explicit ascending sort: inv1, inv2, inv3
+    let ascRes = await request(app)
+      .get("/api/invoices?sortOrder=asc")
+      .set(authHeader(token));
+    expect(ascRes.status).toBe(200);
+    expect(ascRes.body.data.invoices.map((i) => i._id)).toEqual([inv1Id, inv2Id, inv3Id]);
+
+    // 2. Record partial payment on inv1 -> stays in unpaid/partial group (group 0)
     await request(app)
       .post("/api/payments")
       .set(authHeader(token))
@@ -297,9 +304,9 @@ describe("Invoice", () => {
       .get("/api/invoices")
       .set(authHeader(token));
     ids = listRes.body.data.invoices.map((i) => i._id);
-    expect(ids).toEqual([inv1Id, inv2Id, inv3Id]);
+    expect(ids).toEqual([inv3Id, inv2Id, inv1Id]);
 
-    // 3. Record full remaining payment on inv1 -> inv1 should now move to the VERY END
+    // 3. Record full remaining payment on inv1 -> inv1 moves to paid group (after unpaid/partial)
     await request(app)
       .post("/api/payments")
       .set(authHeader(token))
@@ -314,8 +321,158 @@ describe("Invoice", () => {
       .get("/api/invoices")
       .set(authHeader(token));
     ids = listRes.body.data.invoices.map((i) => i._id);
-    // inv2 (Sep 10) and inv3 (Sep 20) are unpaid -> come first in ascending order; inv1 (fully paid) is at the very end
-    expect(ids).toEqual([inv2Id, inv3Id, inv1Id]);
+    expect(ids).toEqual([inv3Id, inv2Id, inv1Id]);
+
+    ascRes = await request(app)
+      .get("/api/invoices?sortOrder=asc")
+      .set(authHeader(token));
+    expect(ascRes.body.data.invoices.map((i) => i._id)).toEqual([inv2Id, inv3Id, inv1Id]);
+  });
+
+  test("list invoices sorts across complete result set before pagination", async () => {
+    const { towelType, customer } = await setupBasics();
+
+    const dates = [
+      "2026-01-05",
+      "2026-03-10",
+      "2026-02-15",
+      "2026-04-20",
+    ];
+    for (const d of dates) {
+      await request(app)
+        .post("/api/invoices")
+        .set(authHeader(token))
+        .send({ ...buildInvoiceBody(customer, towelType), invoiceDate: d });
+    }
+
+    const page1Desc = await request(app)
+      .get("/api/invoices?page=1&limit=2&sortOrder=desc")
+      .set(authHeader(token));
+    const page2Desc = await request(app)
+      .get("/api/invoices?page=2&limit=2&sortOrder=desc")
+      .set(authHeader(token));
+
+    const combinedDescDates = [
+      ...page1Desc.body.data.invoices,
+      ...page2Desc.body.data.invoices,
+    ].map((i) => new Date(i.date).toISOString().slice(0, 10));
+    expect(combinedDescDates).toEqual(["2026-04-20", "2026-03-10", "2026-02-15", "2026-01-05"]);
+
+    const page1Asc = await request(app)
+      .get("/api/invoices?page=1&limit=2&sortOrder=asc")
+      .set(authHeader(token));
+    expect(page1Asc.body.data.invoices.map((i) => new Date(i.date).toISOString().slice(0, 10))).toEqual([
+      "2026-01-05",
+      "2026-02-15",
+    ]);
+  });
+
+  test("export invoices by calendar month includes all statuses, uses Invoice.date, ignores pagination, and sorts oldest-to-newest", async () => {
+    const { towelType, customer } = await setupBasics();
+    const { Invoice } = require("../../src/models");
+
+    // Create 12 invoices in November 2026 (including boundary Nov 1 and Nov 30) plus Oct 31 and Dec 1
+    await Invoice.create({
+      invoiceNumber: "26-27/100",
+      date: new Date("2026-10-31T00:00:00.000Z"),
+      customerId: customer._id,
+      customerName: customer.name,
+      items: [{ towelTypeId: towelType._id, towelTypeName: towelType.name, description: "Oct", quantity: 1, rate: 10, amount: 10 }],
+      subTotal: 10, sgstAmount: 0.25, cgstAmount: 0.25, totalAmount: 10.5, status: "finalized",
+      createdBy: userId, updatedBy: userId,
+    });
+
+    const novDates = [
+      { day: 30, status: "voided" },
+      { day: 1, status: "draft" },
+      { day: 15, status: "paid" },
+      { day: 5, status: "finalized" },
+      { day: 8, status: "finalized" },
+      { day: 10, status: "finalized" },
+      { day: 12, status: "finalized" },
+      { day: 18, status: "finalized" },
+      { day: 20, status: "finalized" },
+      { day: 22, status: "finalized" },
+      { day: 25, status: "finalized" },
+      { day: 28, status: "finalized" },
+    ];
+
+    for (let i = 0; i < novDates.length; i++) {
+      const { day, status } = novDates[i];
+      await Invoice.create({
+        invoiceNumber: `25-26/${200 + i}`, // deliberately different FY prefix in invoiceNumber to ensure date is used
+        date: new Date(`2026-11-${String(day).padStart(2, "0")}T00:00:00.000Z`),
+        customerId: customer._id,
+        customerName: customer.name,
+        items: [{ towelTypeId: towelType._id, towelTypeName: towelType.name, description: "Nov", quantity: 1, rate: 10, amount: 10 }],
+        subTotal: 10, sgstAmount: 0.25, cgstAmount: 0.25, totalAmount: 10.5, status,
+        createdBy: userId, updatedBy: userId,
+      });
+    }
+
+    await Invoice.create({
+      invoiceNumber: "26-27/300",
+      date: new Date("2026-12-01T00:00:00.000Z"),
+      customerId: customer._id,
+      customerName: customer.name,
+      items: [{ towelTypeId: towelType._id, towelTypeName: towelType.name, description: "Dec", quantity: 1, rate: 10, amount: 10 }],
+      subTotal: 10, sgstAmount: 0.25, cgstAmount: 0.25, totalAmount: 10.5, status: "finalized",
+      createdBy: userId, updatedBy: userId,
+    });
+
+    const res = await request(app)
+      .get("/api/invoices/export?month=11&year=2026")
+      .set(authHeader(token));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.count).toBe(12);
+    const exported = res.body.data.invoices;
+    const exportedDates = exported.map((inv) => new Date(inv.date).toISOString().slice(0, 10));
+    expect(exportedDates[0]).toBe("2026-11-01");
+    expect(exportedDates[exportedDates.length - 1]).toBe("2026-11-30");
+    // Sorted ascending chronologically
+    for (let i = 1; i < exportedDates.length; i++) {
+      expect(exportedDates[i] >= exportedDates[i - 1]).toBe(true);
+    }
+    const statuses = new Set(exported.map((inv) => inv.status));
+    expect(statuses.has("draft")).toBe(true);
+    expect(statuses.has("finalized")).toBe(true);
+    expect(statuses.has("paid")).toBe(true);
+    expect(statuses.has("voided")).toBe(true);
+  });
+
+  test("export invoices by custom date range spans months/years, includes both boundaries, and rejects From > To", async () => {
+    const { towelType, customer } = await setupBasics();
+    const { Invoice } = require("../../src/models");
+
+    const sampleDates = ["2026-11-09", "2026-11-10", "2026-12-15", "2027-01-05", "2027-01-06"];
+    for (let i = 0; i < sampleDates.length; i++) {
+      await Invoice.create({
+        invoiceNumber: `26-27/${50 + i}`,
+        date: new Date(`${sampleDates[i]}T00:00:00.000Z`),
+        customerId: customer._id,
+        customerName: customer.name,
+        items: [{ towelTypeId: towelType._id, towelTypeName: towelType.name, description: "Towels", quantity: 1, rate: 10, amount: 10 }],
+        subTotal: 10, sgstAmount: 0.25, cgstAmount: 0.25, totalAmount: 10.5, status: i === 2 ? "voided" : "finalized",
+        createdBy: userId, updatedBy: userId,
+      });
+    }
+
+    const badRes = await request(app)
+      .get("/api/invoices/export?startDate=2026-12-05&endDate=2026-11-10")
+      .set(authHeader(token));
+    expect(badRes.status).toBe(400);
+
+    const res = await request(app)
+      .get("/api/invoices/export?startDate=2026-11-10&endDate=2027-01-05")
+      .set(authHeader(token));
+    expect(res.status).toBe(200);
+    expect(res.body.data.count).toBe(3);
+    expect(res.body.data.invoices.map((i) => new Date(i.date).toISOString().slice(0, 10))).toEqual([
+      "2026-11-10",
+      "2026-12-15",
+      "2027-01-05",
+    ]);
   });
 
   test("get next invoice number returns expected format and increments", async () => {

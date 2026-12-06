@@ -39,6 +39,8 @@ const listInvoices = async (filters = {}) => {
   const limit = parseInt(filters.limit, 10) || 10;
   const skip = (page - 1) * limit;
 
+  const sortDir = filters.sortOrder === "asc" ? 1 : -1;
+
   const pipeline = [
     { $match: query },
     {
@@ -71,8 +73,8 @@ const listInvoices = async (filters = {}) => {
     {
       $sort: {
         sortGroup: 1,
-        date: 1,
-        createdAt: 1,
+        date: sortDir,
+        createdAt: sortDir,
       },
     },
     { $skip: skip },
@@ -391,8 +393,28 @@ const voidInvoice = async (id, reason, userId) => {
   }
 };
 
+const exportInvoices = async (filters = {}) => {
+  const query = {
+    date: {
+      $gte: filters.startDate,
+      $lte: filters.endDate,
+    },
+  };
+
+  const invoices = await Invoice.find(query)
+    .sort({ date: 1, createdAt: 1 })
+    .populate(populateAudit)
+    .lean();
+
+  return {
+    invoices,
+    count: invoices.length,
+  };
+};
+
 module.exports = {
   listInvoices,
+  exportInvoices,
   getNextInvoiceNumber,
   getInvoiceById,
   createInvoice,

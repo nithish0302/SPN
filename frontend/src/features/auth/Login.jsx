@@ -31,7 +31,7 @@ const Login = () => {
   return (
     <div style={{
       minHeight: '100svh',
-      background: 'linear-gradient(160deg, #1B4332 0%, #40916C 60%, #F8F9FA 100%)',
+      background: 'var(--gradient-login)',
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
@@ -47,12 +47,12 @@ const Login = () => {
           position: 'absolute',
           top: '20px',
           right: '20px',
-          background: 'rgba(255,255,255,0.2)',
-          border: '1px solid rgba(255,255,255,0.4)',
+          background: 'rgba(38, 34, 28, 0.45)',
+          border: '1px solid rgba(224, 180, 88, 0.5)',
           borderRadius: '8px',
           padding: '6px 12px',
           cursor: 'pointer',
-          color: '#FFFFFF',
+          color: 'var(--color-champagne-gold)',
           fontFamily: lang === 'ta' ? "'Noto Sans Tamil', sans-serif" : "'Inter', sans-serif",
           fontSize: '12px',
           fontWeight: 600,
@@ -62,13 +62,12 @@ const Login = () => {
       </button>
 
       {/* Logo */}
-      {/* Logo */}
       <div style={{ marginBottom: '40px' }}>
         <div
           style={{
             display: 'flex',
             justifyContent: 'center',
-            marginBottom: '5px',
+            marginBottom: '8px',
           }}
         >
           <img
@@ -78,7 +77,9 @@ const Login = () => {
               height: '90px',
               width: '90px',
               objectFit: 'contain',
-              borderRadius: '4px',
+              borderRadius: '50%',
+              border: '2px solid var(--color-champagne-gold)',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.28)',
             }}
           />
         </div>
@@ -88,7 +89,7 @@ const Login = () => {
             fontFamily: "'Poppins', sans-serif",
             fontWeight: 700,
             fontSize: '28px',
-            color: '#FFFFFF',
+            color: 'var(--color-champagne-gold)',
             margin: '0 0 6px',
             letterSpacing: '-0.5px',
             textAlign: 'center',
@@ -99,7 +100,7 @@ const Login = () => {
 
         <p
           style={{
-            color: 'rgba(255,255,255,0.75)',
+            color: 'rgba(245, 244, 241, 0.85)',
             fontFamily:
               lang === 'ta'
                 ? "'Noto Sans Tamil', sans-serif"
@@ -115,18 +116,18 @@ const Login = () => {
 
       {/* Card */}
       <div style={{
-        background: '#FFFFFF',
+        background: 'var(--color-card)',
         borderRadius: '20px',
         padding: '28px 24px',
         width: '100%',
         maxWidth: '390px',
-        boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
+        boxShadow: '0 20px 60px rgba(0,0,0,0.28)',
       }}>
         <h2 style={{
           fontFamily: "'Poppins', sans-serif",
           fontWeight: 600,
           fontSize: '18px',
-          color: '#1A1A1A',
+          color: 'var(--color-main-text)',
           margin: '0 0 20px',
         }}>
           {lang === 'ta' ? 'உள்நுழைய' : 'Sign In'}

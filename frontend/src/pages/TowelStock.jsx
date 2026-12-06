@@ -113,12 +113,12 @@ export default function TowelStock() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <div style={{
                         width: '12px', height: '12px', borderRadius: '50%',
-                        background: '#40916C', flexShrink: 0,
+                        background: 'var(--color-antique-gold)', flexShrink: 0,
                       }} />
-                      <span style={{ fontWeight: 600, fontSize: '14px', color: '#1A1A1A' }}>{stock.colorName}</span>
+                      <span style={{ fontWeight: 600, fontSize: '14px', color: 'var(--color-main-text)' }}>{stock.colorName}</span>
                     </div>
                     <div style={{ textAlign: 'right' }}>
-                      <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '18px', color: '#1B4332', margin: 0 }}>
+                      <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '18px', color: 'var(--color-graphite)', margin: 0 }}>
                         {stock.quantity?.toLocaleString()}
                       </p>
                       <p style={{ fontSize: '11px', color: '#9CA3AF', margin: 0 }}>{t('towels').toLowerCase()}</p>

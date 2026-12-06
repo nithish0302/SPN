@@ -28,7 +28,7 @@ function today() {
   return new Date().toISOString().split('T')[0]
 }
 
-const AMBER = '#F4A261'
+const AMBER = '#8a6414'
 const GREEN = '#16A34A'
 
 // ─── Payment Sheet ────────────────────────────────────────────────────
@@ -222,7 +222,7 @@ function WorkerPaymentDetail({ worker, earnings, payments, loadingPayments, onPa
   return (
     <div>
       {/* Summary card */}
-      <div className="card" style={{ background: 'linear-gradient(135deg, #1B4332, #2D6A4F)', marginBottom: '20px' }}>
+      <div className="card" style={{ background: 'var(--gradient-brand)', marginBottom: '20px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
           <WorkerAvatar name={worker.name} size={44} />
           <div>
@@ -237,20 +237,20 @@ function WorkerPaymentDetail({ worker, earnings, payments, loadingPayments, onPa
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
           <div>
-            <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.6)', margin: '0 0 2px', fontWeight: 500 }}>EARNED</p>
+            <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.65)', margin: '0 0 2px', fontWeight: 500 }}>EARNED</p>
             <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '15px', color: '#FFFFFF', margin: 0 }}>
               ₹{fmt(earnings?.totalEarned)}
             </p>
           </div>
           <div>
-            <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.6)', margin: '0 0 2px', fontWeight: 500 }}>PAID</p>
-            <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '15px', color: '#95D5B2', margin: 0 }}>
+            <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.65)', margin: '0 0 2px', fontWeight: 500 }}>PAID</p>
+            <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '15px', color: '#e0b458', margin: 0 }}>
               ₹{fmt(earnings?.totalPaid)}
             </p>
           </div>
           <div>
-            <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.6)', margin: '0 0 2px', fontWeight: 500 }}>BALANCE</p>
-            <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '15px', color: isFullyPaid ? '#95D5B2' : AMBER, margin: 0 }}>
+            <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.65)', margin: '0 0 2px', fontWeight: 500 }}>BALANCE</p>
+            <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '15px', color: isFullyPaid ? '#e0b458' : '#FFFFFF', margin: 0 }}>
               {isFullyPaid ? '✓ 0' : `₹${fmt(balance)}`}
             </p>
           </div>
@@ -271,7 +271,7 @@ function WorkerPaymentDetail({ worker, earnings, payments, loadingPayments, onPa
           {payments.map(p => (
             <div key={p._id} className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <div>
-                <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '17px', color: '#1B4332', margin: '0 0 3px' }}>
+                <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '17px', color: 'var(--color-graphite)', margin: '0 0 3px' }}>
                   ₹{fmt(p.amount)}
                 </p>
                 <p style={{ fontSize: '12px', color: '#9CA3AF', margin: 0 }}>

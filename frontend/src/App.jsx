@@ -49,29 +49,29 @@ function AppInit({ children }) {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'linear-gradient(160deg, #1B4332 0%, #40916C 60%, #F8F9FA 100%)',
+        background: 'var(--gradient-login)',
         gap: '16px',
       }}>
-        <img src="/Small_Logo_round.png" alt="SPN Logo" style={{ width: '90px', height: '90px', borderRadius: '50%', boxShadow: '0 4px 24px rgba(0,0,0,0.25)' }} />
+        <img src="/Small_Logo_round.png" alt="SPN Logo" style={{ width: '90px', height: '90px', borderRadius: '50%', boxShadow: '0 4px 24px rgba(0,0,0,0.28)', border: '2px solid var(--color-champagne-gold)' }} />
         <div style={{
           fontFamily: "'Poppins', sans-serif",
           fontWeight: 600,
           fontSize: '16px',
-          color: '#FFFFFF',
-          opacity: 0.85,
+          color: 'var(--color-champagne-gold)',
+          opacity: 0.95,
         }}>
           SPN TEX ERP
         </div>
         <div style={{
           width: '32px',
           height: '3px',
-          background: 'rgba(255,255,255,0.4)',
+          background: 'rgba(255,255,255,0.25)',
           borderRadius: '2px',
           overflow: 'hidden',
         }}>
           <div style={{
             height: '100%',
-            background: '#F4A261',
+            background: 'var(--color-champagne-gold)',
             animation: 'shimmer 1.5s infinite',
             borderRadius: '2px',
           }} />

@@ -1,5 +1,6 @@
 const {
   listInvoices,
+  exportInvoices,
   getNextInvoiceNumber,
   getInvoiceById,
   createInvoice,
@@ -15,6 +16,11 @@ const getNextInvoiceNumberController = asyncHandler(async (req, res) => {
 
 const listInvoicesController = asyncHandler(async (req, res) => {
   const result = await listInvoices(req.validated.query);
+  res.json({ success: true, data: result });
+});
+
+const exportInvoicesController = asyncHandler(async (req, res) => {
+  const result = await exportInvoices(req.validated.query);
   res.json({ success: true, data: result });
 });
 
@@ -41,6 +47,7 @@ const editInvoiceController = asyncHandler(async (req, res) => {
 module.exports = {
   getNextInvoiceNumberController,
   listInvoicesController,
+  exportInvoicesController,
   getInvoiceByIdController,
   createInvoiceController,
   editInvoiceController,

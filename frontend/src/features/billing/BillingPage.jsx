@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, FileText, CheckCircle, XCircle, CreditCard, Printer } from 'lucide-react'
+import { Plus, Search, FileText, CheckCircle, CreditCard, Printer, ArrowUpDown, Calendar, CalendarRange, Download } from 'lucide-react'
 import api from '../../services/api'
 import toast from 'react-hot-toast'
 import MainLayout from '../../layouts/MainLayout'
@@ -8,6 +8,14 @@ import BottomSheet from '../../components/BottomSheet'
 import { SkeletonList } from '../../components/SkeletonLoader'
 import { format } from 'date-fns'
 import { useLang } from '../../context/LangContext'
+import {
+  MONTH_NAMES,
+  getPreviousCalendarMonth,
+  getMonthlyExportFilename,
+  getCustomRangeExportFilename,
+  buildInvoicePdfDocument,
+  downloadPdfDocument,
+} from '../../utils/invoicePdf'
 
 export default function BillingPage() {
   const navigate = useNavigate()
@@ -25,6 +33,21 @@ export default function BillingPage() {
 
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
+  const [sortOrder, setSortOrder] = useState('desc')
+
+  // Monthly export sheet
+  const [showMonthlyExport, setShowMonthlyExport] = useState(false)
+  const [exportMonth, setExportMonth] = useState(() => getPreviousCalendarMonth().month)
+  const [exportYear, setExportYear] = useState(() => getPreviousCalendarMonth().year)
+  const [exportingMonthly, setExportingMonthly] = useState(false)
+  const [monthlyProgress, setMonthlyProgress] = useState('')
+
+  // Custom date-range export sheet
+  const [showRangeExport, setShowRangeExport] = useState(false)
+  const [rangeFromDate, setRangeFromDate] = useState('')
+  const [rangeToDate, setRangeToDate] = useState('')
+  const [exportingRange, setExportingRange] = useState(false)
+  const [rangeProgress, setRangeProgress] = useState('')
 
   // Payment sheet logic
   const [showPaymentSheet, setShowPaymentSheet] = useState(false)
@@ -37,13 +60,13 @@ export default function BillingPage() {
   })
   const [savingPayment, setSavingPayment] = useState(false)
 
-  const fetchInvoices = async (p, s) => {
+  const fetchInvoices = async (p, s, order = sortOrder) => {
     try {
       setLoading(true)
-      const res = await api.get('/invoices', { params: { page: p, limit: 10, search: s } })
+      const res = await api.get('/invoices', { params: { page: p, limit: 10, search: s, sortOrder: order } })
       setInvoices(res.data.data.invoices)
       setTotalPages(res.data.data.totalPages || 1)
-    } catch (err) {
+    } catch {
       toast.error('Failed to fetch invoices')
     } finally {
       setLoading(false)
@@ -52,14 +75,122 @@ export default function BillingPage() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchInvoices(page, search)
+      fetchInvoices(page, search, sortOrder)
     }, 300)
     return () => clearTimeout(timer)
-  }, [page, search])
+  }, [page, search, sortOrder])
 
   const handleSearch = (e) => {
     setSearch(e.target.value)
     setPage(1)
+  }
+
+  const handleSortOrderChange = (order) => {
+    if (order === sortOrder) return
+    setSortOrder(order)
+    setPage(1)
+  }
+
+  const openMonthlyExportSheet = () => {
+    const prev = getPreviousCalendarMonth(new Date())
+    setExportMonth(prev.month)
+    setExportYear(prev.year)
+    setMonthlyProgress('')
+    setShowMonthlyExport(true)
+  }
+
+  const openRangeExportSheet = () => {
+    const todayStr = new Date().toISOString().split('T')[0]
+    if (!rangeFromDate) setRangeFromDate(todayStr)
+    if (!rangeToDate) setRangeToDate(todayStr)
+    setRangeProgress('')
+    setShowRangeExport(true)
+  }
+
+  const handleMonthlyExport = async () => {
+    const m = Number(exportMonth)
+    const y = Number(exportYear)
+    if (!Number.isInteger(m) || m < 1 || m > 12) {
+      return toast.error('Select a valid month')
+    }
+    if (!Number.isInteger(y) || y < 1900 || y > 2100) {
+      return toast.error('Enter a valid 4-digit year')
+    }
+
+    setExportingMonthly(true)
+    setMonthlyProgress('Fetching invoices...')
+    try {
+      const [expRes, setRes] = await Promise.all([
+        api.get('/invoices/export', { params: { month: m, year: y } }),
+        api.get('/settings'),
+      ])
+      const list = expRes.data.data?.invoices || []
+      const settings = setRes.data.data
+      if (list.length === 0) {
+        toast.error(`No invoices found for ${MONTH_NAMES[m - 1]} ${y}`)
+        return
+      }
+
+      const filename = getMonthlyExportFilename(m, y)
+      const pdf = await buildInvoicePdfDocument(list, settings, {
+        title: filename,
+        onProgress: (current, total) => setMonthlyProgress(`Rendering ${current} / ${total}...`),
+      })
+      const result = await downloadPdfDocument(pdf, filename)
+      if (result.method === 'open') {
+        toast.success(`Opened ${filename} (${list.length} invoices)`)
+      } else if (result.method !== 'cancelled') {
+        toast.success(`Exported ${list.length} invoice${list.length === 1 ? '' : 's'} to ${filename}`)
+      }
+      setShowMonthlyExport(false)
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Failed to export monthly invoices')
+    } finally {
+      setExportingMonthly(false)
+      setMonthlyProgress('')
+    }
+  }
+
+  const handleRangeExport = async () => {
+    if (!rangeFromDate || !rangeToDate) {
+      return toast.error('Both From date and To date are required')
+    }
+    if (rangeFromDate > rangeToDate) {
+      return toast.error('From date cannot be later than To date')
+    }
+
+    setExportingRange(true)
+    setRangeProgress('Fetching invoices...')
+    try {
+      const [expRes, setRes] = await Promise.all([
+        api.get('/invoices/export', { params: { startDate: rangeFromDate, endDate: rangeToDate } }),
+        api.get('/settings'),
+      ])
+      const list = expRes.data.data?.invoices || []
+      const settings = setRes.data.data
+      if (list.length === 0) {
+        toast.error(`No invoices found between ${rangeFromDate} and ${rangeToDate}`)
+        return
+      }
+
+      const filename = getCustomRangeExportFilename(rangeFromDate, rangeToDate)
+      const pdf = await buildInvoicePdfDocument(list, settings, {
+        title: filename,
+        onProgress: (current, total) => setRangeProgress(`Rendering ${current} / ${total}...`),
+      })
+      const result = await downloadPdfDocument(pdf, filename)
+      if (result.method === 'open') {
+        toast.success(`Opened ${filename} (${list.length} invoices)`)
+      } else if (result.method !== 'cancelled') {
+        toast.success(`Exported ${list.length} invoice${list.length === 1 ? '' : 's'} to ${filename}`)
+      }
+      setShowRangeExport(false)
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Failed to export invoices')
+    } finally {
+      setExportingRange(false)
+      setRangeProgress('')
+    }
   }
 
   const getStatusColor = (status) => {
@@ -113,24 +244,62 @@ export default function BillingPage() {
   return (
     <MainLayout title={t('billingAndInvoices')} showBack={true} onBack={() => navigate('/more')}>
       <div className="page-content">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
           <button className="btn-primary" onClick={() => navigate('/billing/new')} style={{ width: '100%', justifyContent: 'center' }}>
             <Plus size={18} /> {t('new')}
           </button>
-          <div style={{ position: 'relative' }}>
-            <Search size={18} color="#6B7280" style={{ position: 'absolute', left: '12px', top: '11px' }} />
-            <input
-              className="form-input"
-              style={{ 
-                paddingLeft: '38px', 
-                width: '100%',
-                backgroundColor: '#F3F4F6',
-                borderColor: '#9CA3AF'
-              }}
-              placeholder={t('searchInvoices')}
-              value={search}
-              onChange={handleSearch}
-            />
+
+          {/* Export options */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={openMonthlyExportSheet}
+              style={{ padding: '9px 12px', fontSize: '13px' }}
+            >
+              <Calendar size={15} /> Monthly Export
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={openRangeExportSheet}
+              style={{ padding: '9px 12px', fontSize: '13px' }}
+            >
+              <CalendarRange size={15} /> Date Range Export
+            </button>
+          </div>
+
+          {/* Search & Date Sorting */}
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ position: 'relative', flex: '1 1 200px' }}>
+              <Search size={18} color="#6b6977" style={{ position: 'absolute', left: '12px', top: '12px' }} />
+              <input
+                className="form-input"
+                style={{ 
+                  paddingLeft: '38px', 
+                  width: '100%',
+                  backgroundColor: '#ffffff',
+                  borderColor: '#d1d5db'
+                }}
+                placeholder={t('searchInvoices')}
+                value={search}
+                onChange={handleSearch}
+              />
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '0 0 auto' }}>
+              <ArrowUpDown size={15} color="#6b6977" />
+              <select
+                aria-label="Sort invoices by date"
+                className="form-select"
+                value={sortOrder}
+                onChange={(e) => handleSortOrderChange(e.target.value)}
+                style={{ width: 'auto', minWidth: '175px', padding: '10px 34px 10px 12px', fontSize: '13px', fontWeight: 500 }}
+              >
+                <option value="desc">Newest First (Desc)</option>
+                <option value="asc">Oldest First (Asc)</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -284,6 +453,118 @@ export default function BillingPage() {
           </div>
         )}
       </div>
+
+      {/* Monthly Combined PDF Export Sheet */}
+      <BottomSheet isOpen={showMonthlyExport} onClose={() => !exportingMonthly && setShowMonthlyExport(false)} title="Monthly Invoice Export">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div style={{ background: 'var(--color-accent-light)', border: '1px solid var(--color-champagne-gold)', borderRadius: '10px', padding: '10px 14px' }}>
+            <p style={{ fontSize: '12px', color: 'var(--color-muted-text)', margin: '0 0 2px' }}>Selected Period</p>
+            <p style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-graphite)', margin: 0 }}>
+              {MONTH_NAMES[Number(exportMonth) - 1] || ''} {exportYear}
+            </p>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '10px' }}>
+            <div>
+              <label className="form-label" htmlFor="monthly-export-month">Month *</label>
+              <select
+                id="monthly-export-month"
+                className="form-select"
+                value={exportMonth}
+                onChange={(e) => setExportMonth(Number(e.target.value))}
+                disabled={exportingMonthly}
+              >
+                {MONTH_NAMES.map((name, idx) => (
+                  <option key={name} value={idx + 1}>{name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="form-label" htmlFor="monthly-export-year">Year *</label>
+              <input
+                id="monthly-export-year"
+                type="number"
+                className="form-input"
+                min="1900"
+                max="2100"
+                step="1"
+                value={exportYear}
+                onChange={(e) => setExportYear(e.target.value)}
+                disabled={exportingMonthly}
+              />
+            </div>
+          </div>
+
+          <p style={{ fontSize: '12px', color: 'var(--color-muted-text)', margin: 0 }}>
+            Exports all invoices in {MONTH_NAMES[Number(exportMonth) - 1] || ''} {exportYear} (all statuses, oldest to newest) into one combined PDF.
+          </p>
+
+          <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
+            <button type="button" className="btn-secondary" onClick={() => setShowMonthlyExport(false)} disabled={exportingMonthly}>
+              Cancel
+            </button>
+            <button type="button" className="btn-primary" onClick={handleMonthlyExport} disabled={exportingMonthly}>
+              <Download size={16} />
+              {exportingMonthly ? (monthlyProgress || 'Exporting...') : 'Export PDF'}
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* Custom Date-Range Combined PDF Export Sheet */}
+      <BottomSheet isOpen={showRangeExport} onClose={() => !exportingRange && setShowRangeExport(false)} title="Custom Date-Range Export">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div>
+              <label className="form-label" htmlFor="range-export-from">From Date *</label>
+              <input
+                id="range-export-from"
+                type="date"
+                className="form-input"
+                value={rangeFromDate}
+                onChange={(e) => setRangeFromDate(e.target.value)}
+                disabled={exportingRange}
+              />
+            </div>
+            <div>
+              <label className="form-label" htmlFor="range-export-to">To Date *</label>
+              <input
+                id="range-export-to"
+                type="date"
+                className="form-input"
+                value={rangeToDate}
+                onChange={(e) => setRangeToDate(e.target.value)}
+                disabled={exportingRange}
+              />
+            </div>
+          </div>
+
+          {rangeFromDate && rangeToDate && rangeFromDate > rangeToDate && (
+            <p className="form-error" style={{ margin: 0 }}>
+              From date cannot be later than To date.
+            </p>
+          )}
+
+          <p style={{ fontSize: '12px', color: 'var(--color-muted-text)', margin: 0 }}>
+            Both boundary dates are inclusive. Exports all matching invoices (all statuses, oldest to newest) into one combined PDF.
+          </p>
+
+          <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
+            <button type="button" className="btn-secondary" onClick={() => setShowRangeExport(false)} disabled={exportingRange}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={handleRangeExport}
+              disabled={exportingRange || !rangeFromDate || !rangeToDate || rangeFromDate > rangeToDate}
+            >
+              <Download size={16} />
+              {exportingRange ? (rangeProgress || 'Exporting...') : 'Export PDF'}
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
 
       {/* Record Payment Sheet */}
       <BottomSheet isOpen={showPaymentSheet} onClose={() => setShowPaymentSheet(false)} title="Record Receipt">

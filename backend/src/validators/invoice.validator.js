@@ -8,6 +8,36 @@ const parseDate = (dateStr) => {
   return isNaN(d.getTime()) ? null : d;
 };
 
+const parseUtcDayBoundary = (dateStr, boundary = "start") => {
+  if (typeof dateStr !== "string") return null;
+  const trimmed = dateStr.trim();
+  const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (ymdMatch) {
+    const year = Number(ymdMatch[1]);
+    const month = Number(ymdMatch[2]);
+    const day = Number(ymdMatch[3]);
+    const candidate = new Date(
+      boundary === "end"
+        ? Date.UTC(year, month - 1, day, 23, 59, 59, 999)
+        : Date.UTC(year, month - 1, day, 0, 0, 0, 0)
+    );
+    if (
+      candidate.getUTCFullYear() !== year ||
+      candidate.getUTCMonth() !== month - 1 ||
+      candidate.getUTCDate() !== day
+    ) {
+      return null;
+    }
+    return candidate;
+  }
+  const parsed = parseDate(trimmed);
+  if (!parsed) return null;
+  if (boundary === "end") {
+    parsed.setUTCHours(23, 59, 59, 999);
+  }
+  return parsed;
+};
+
 const validateInvoiceQuery = (query) => {
   const errors = [];
   const value = {};
@@ -34,18 +64,30 @@ const validateInvoiceQuery = (query) => {
   }
 
   if (query.startDate !== undefined) {
-    const d = parseDate(query.startDate);
+    const d = parseUtcDayBoundary(query.startDate, "start");
     if (!d) errors.push("startDate must be a valid date");
     else value.startDate = d;
   }
 
   if (query.endDate !== undefined) {
-    const d = parseDate(query.endDate);
+    const d = parseUtcDayBoundary(query.endDate, "end");
     if (!d) errors.push("endDate must be a valid date");
-    else {
-      d.setHours(23, 59, 59, 999);
-      value.endDate = d;
+    else value.endDate = d;
+  }
+
+  if (value.startDate && value.endDate && value.startDate > value.endDate) {
+    errors.push("startDate cannot be after endDate");
+  }
+
+  if (query.sortOrder !== undefined) {
+    const sortOrder = trimString(query.sortOrder)?.toLowerCase();
+    if (sortOrder !== "asc" && sortOrder !== "desc") {
+      errors.push("sortOrder must be one of: asc, desc");
+    } else {
+      value.sortOrder = sortOrder;
     }
+  } else {
+    value.sortOrder = "desc";
   }
 
   if (query.page !== undefined) {
@@ -198,8 +240,55 @@ const validateVoidInvoice = (body) => {
   return errors.length ? { valid: false, errors } : { valid: true, value };
 };
 
+const validateExportInvoices = (query) => {
+  const errors = [];
+  const hasMonthParams = query.month !== undefined || query.year !== undefined;
+  const hasRangeParams = query.startDate !== undefined || query.endDate !== undefined;
+
+  if (!hasMonthParams && !hasRangeParams) {
+    errors.push("Provide either month and year, or startDate and endDate");
+    return { valid: false, errors };
+  }
+
+  if (hasMonthParams && hasRangeParams) {
+    errors.push("Provide either month/year or startDate/endDate, not both");
+    return { valid: false, errors };
+  }
+
+  if (hasMonthParams) {
+    const month = Number(query.month);
+    const year = Number(query.year);
+    if (!Number.isInteger(month) || month < 1 || month > 12) {
+      errors.push("month must be an integer between 1 and 12");
+    }
+    if (!Number.isInteger(year) || year < 1900 || year > 2100) {
+      errors.push("year must be a valid 4-digit year");
+    }
+    if (errors.length) return { valid: false, errors };
+
+    const startDate = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
+    const endDate = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
+    return { valid: true, value: { mode: "monthly", month, year, startDate, endDate } };
+  }
+
+  const startDate = parseUtcDayBoundary(query.startDate, "start");
+  const endDate = parseUtcDayBoundary(query.endDate, "end");
+
+  if (!startDate) errors.push("startDate is required and must be a valid date");
+  if (!endDate) errors.push("endDate is required and must be a valid date");
+
+  if (startDate && endDate && startDate > endDate) {
+    errors.push("From date cannot be later than To date");
+  }
+
+  return errors.length
+    ? { valid: false, errors }
+    : { valid: true, value: { mode: "range", startDate, endDate } };
+};
+
 module.exports = {
   validateInvoiceQuery,
+  validateExportInvoices,
   validateCreateInvoice,
   validateEditInvoice,
   validateVoidInvoice,
