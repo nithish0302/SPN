@@ -1,3 +1,4 @@
+const { historicalInvoices } = require("./historical-profile");
 const { setTimeout: delay } = require("node:timers/promises");
 const isWriteConflict = require("../utils/writeConflict");
 const money = value => Number(value.toFixed(2));
@@ -178,7 +179,7 @@ const getInvoiceById = async (id) => {
     populateAudit,
   );
   if (!invoice) throw new AppError("Invoice not found", 404);
-  return invoice;
+  return historicalInvoices([invoice])[0];
 };
 
 const createInvoice = async (data, userId, requestKey) => {
@@ -470,7 +471,7 @@ const exportInvoices = async (filters = {}) => {
     .lean();
 
   return {
-    invoices,
+    invoices: historicalInvoices(invoices),
     count: invoices.length,
   };
 };
