@@ -127,16 +127,19 @@ const validateRow = (row, index, errors, valueRows) => {
     valueRow.description = trimString(row.description);
   }
 
-  if (row.hsnCode !== undefined) {
-    valueRow.hsnCode = trimString(row.hsnCode);
-  } else {
+  if (row.hsnCode === undefined) {
     valueRow.hsnCode = "520811";
+  } else if (typeof row.hsnCode !== "string" || !row.hsnCode.trim()) {
+    errors.push(`rows[${index}].hsnCode is required`);
+  } else {
+    valueRow.hsnCode = row.hsnCode.trim();
   }
 
   if (row.quantity === undefined || row.quantity === null) {
     errors.push(`rows[${index}].quantity is required`);
   } else {
-    const qty = Number(row.quantity);
+    const qty = typeof row.quantity === "number" ? row.quantity :
+      typeof row.quantity === "string" && /^\d+$/.test(row.quantity) ? Number(row.quantity) : NaN;
     if (!Number.isSafeInteger(qty) || qty <= 0) {
       errors.push(`rows[${index}].quantity must be a positive integer`);
     } else {

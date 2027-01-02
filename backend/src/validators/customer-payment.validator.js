@@ -109,10 +109,12 @@ const validateCreateCustomerPayment = (body) => {
     }
   }
 
-  if (body.notes !== undefined) {
-    const notes = trimString(body.notes);
-    if (notes.length > 500) errors.push("notes must be at most 500 characters");
-    else value.notes = notes;
+  if (body.notes != null) {
+    if (typeof body.notes !== "string" || body.notes.trim().length > 500) {
+      errors.push("notes must be text of at most 500 characters");
+    } else {
+      value.notes = body.notes.trim();
+    }
   }
 
   if (!Array.isArray(body.allocations) || body.allocations.length === 0) {

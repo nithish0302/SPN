@@ -40,6 +40,10 @@ async function updateInvoice(invoiceId, customerId, delta, session) {
 
 const createCustomerPayment = async (data, userId, key) => {
   if (key !== undefined && !/^[a-zA-Z0-9-]{16,80}$/.test(key)) throw new AppError("Invalid payment key", 400);
+  // Both the direct payment form and the allocation API use this service.
+  if (data.notes != null && (typeof data.notes !== "string" || data.notes.trim().length > 500)) {
+    throw new AppError("Notes must be text of at most 500 characters", 400);
+  }
   const submissionKey = key ? String(userId) + ":" + key : undefined;
   const requestDigest = require("node:crypto").createHash("sha256").update(JSON.stringify(data)).digest("hex");
   const groupId = require("node:crypto").randomUUID();
