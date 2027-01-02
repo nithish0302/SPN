@@ -54,6 +54,7 @@ export default function InvoiceDetailPage() {
       const company = await historicalSettings([bill], signal)
       if (signal?.aborted) return
       if (!company) return navigate('/billing')
+      setReadySharePdf(null)
       setInvoice(bill)
       setSettings(company)
     } catch {

@@ -297,7 +297,7 @@ export default function EditInvoicePage() {
             <input
               className="form-input"
               type="text"
-              value={form.invoiceNumber || ""}
+              aria-label="Invoice number" value={form.invoiceNumber || ""}
               readOnly
               disabled
               style={{
@@ -313,7 +313,7 @@ export default function EditInvoicePage() {
             <label className="form-label">Customer *</label>
             <select
               className="form-input"
-              value={form.customerId}
+              aria-label="Customer" value={form.customerId}
               onChange={(e) => handleCustomerChange(e.target.value)}
             >
               <option value="">Select Customer</option>
@@ -329,7 +329,7 @@ export default function EditInvoicePage() {
             <input
               className="form-input"
               type="date"
-              value={form.invoiceDate}
+              aria-label="Invoice date" value={form.invoiceDate}
               onChange={(e) =>
                 setForm((f) => ({ ...f, invoiceDate: e.target.value }))
               }
@@ -341,7 +341,7 @@ export default function EditInvoicePage() {
               className="form-input"
               type="text"
               placeholder="e.g. TN33AB1234"
-              value={form.vehicleNumber}
+              aria-label="Vehicle number" value={form.vehicleNumber}
               onChange={(e) =>
                 setForm((f) => ({ ...f, vehicleNumber: e.target.value }))
               }
@@ -402,7 +402,7 @@ export default function EditInvoicePage() {
                 }}
               >
                 <button
-                  onClick={() => handleRemoveRow(i)}
+                  aria-label={"Remove item " + (i + 1)} onClick={() => handleRemoveRow(i)}
                   style={{
                     position: "absolute",
                     top: "12px",
@@ -421,7 +421,7 @@ export default function EditInvoicePage() {
                   <label className="form-label">Towel Type *</label>
                   <select
                     className="form-input"
-                    value={row.towelTypeId}
+                    aria-label="Towel type" value={row.towelTypeId}
                     onChange={(e) =>
                       handleRowChange(i, "towelTypeId", e.target.value)
                     }
@@ -447,7 +447,7 @@ export default function EditInvoicePage() {
                     <label className="form-label">Description *</label>
                     <input
                       className="form-input"
-                      value={row.description}
+                      aria-label="Description" value={row.description}
                       onChange={(e) =>
                         handleRowChange(i, "description", e.target.value)
                       }
@@ -458,7 +458,7 @@ export default function EditInvoicePage() {
                     <label className="form-label">HSN Code *</label>
                     <input
                       className="form-input"
-                      value={row.hsnCode}
+                      aria-label="HSN code" value={row.hsnCode}
                       onChange={(e) =>
                         handleRowChange(i, "hsnCode", e.target.value)
                       }
@@ -473,7 +473,7 @@ export default function EditInvoicePage() {
                       className="form-input"
                       type="number"
                       placeholder="0"
-                      value={row.quantity}
+                      aria-label="Quantity" value={row.quantity}
                       onChange={(e) =>
                         handleRowChange(i, "quantity", e.target.value)
                       }
@@ -485,7 +485,7 @@ export default function EditInvoicePage() {
                       className="form-input"
                       type="number"
                       placeholder="0.00"
-                      value={row.rate}
+                      aria-label="Unit price" value={row.rate}
                       onChange={(e) =>
                         handleRowChange(i, "rate", e.target.value)
                       }
@@ -582,7 +582,7 @@ export default function EditInvoicePage() {
             <textarea
               className="form-input"
               rows={2}
-              value={form.notes}
+              aria-label="Notes" value={form.notes}
               onChange={(e) =>
                 setForm((f) => ({ ...f, notes: e.target.value }))
               }

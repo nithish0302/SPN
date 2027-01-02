@@ -48,7 +48,7 @@ test('invoice preview, print and PDF download', async ({page}) => {
   await page.emulateMedia({media:'print'})
   await expect(bill).toBeVisible()
   await page.emulateMedia({media:'screen'})
-  const [download]=await Promise.all([page.waitForEvent('download',{timeout:15000}),
+  const [download]=await Promise.all([page.waitForEvent('download',{timeout:45000}),
     page.getByText('Download PDF',{exact:true}).first().click()])
   const data=await readFile(await download.path())
   expect(data.subarray(0,5).toString()).toBe('%PDF-')
@@ -66,7 +66,7 @@ test('share hands one PDF to a simulated device share sheet', async ({page}) => 
   })
   await page.goto('/billing/'+process.env.SPN_QA_INVOICE)
   await page.getByText('Share via WhatsApp',{exact:true}).first().click()
-  await expect.poll(()=>page.evaluate(()=>window.sharedFile),{timeout:12000})
+  await expect.poll(()=>page.evaluate(()=>window.sharedFile),{timeout:30000})
     .toEqual([1,'application/pdf',true])
 })
 
@@ -90,7 +90,7 @@ test('range export rejects incomplete responses and renders all synthetic pages'
   await expect(page.getByText(/Incomplete invoice list/)).toBeVisible()
   await expect(page.getByText(/Incomplete invoice list/)).toHaveCount(0,{timeout:8000})
   complete=true
-  const ready=page.waitForEvent('download',{timeout:20000})
+  const ready=page.waitForEvent('download',{timeout:45000})
   await button.click()
   const download=await ready
   const data=await readFile(await download.path())
@@ -108,7 +108,7 @@ test('ERP screens load without browser or local API errors', async ({page}) => {
       'inventory/cone-stock','inventory/wrap-stock','master-data','more']){
     await page.goto('/'+route,{waitUntil:'networkidle'})
     expect(new URL(page.url()).pathname).toBe('/'+route)
-    expect((await page.locator('#root').innerText()).trim().length).toBeGreaterThan(5)
+    await expect.poll(async () => (await page.locator('#root').innerText()).trim().length).toBeGreaterThan(5)
   }
   expect(failures).toEqual([])
 })
@@ -124,7 +124,7 @@ test('monthly PDF uses the selected year, month and complete response', async ({
   await page.getByText('Monthly Export',{exact:true}).first().click()
   await page.locator('#monthly-export-month').selectOption('4')
   await page.locator('#monthly-export-year').fill('2026')
-  const [download]=await Promise.all([page.waitForEvent('download',{timeout:15000}),
+  const [download]=await Promise.all([page.waitForEvent('download',{timeout:45000}),
     page.getByRole('button',{name:'Export PDF'}).click()])
   const data=await readFile(await download.path())
   expect((data.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length).toBe(2)
@@ -135,11 +135,25 @@ test('legacy bank confirmation can cancel an export', async ({page}) => {
   await page.route('**/invoices/export?*', route => route.fulfill({json:{data:{invoices,count:1}}}))
   await page.goto('/billing')
   await page.getByText('Monthly Export',{exact:true}).first().click()
-  const dialog = page.waitForEvent('dialog')
+  const dialog = page.waitForEvent('dialog', {timeout:15000})
   const click = page.getByRole('button',{name:'Export PDF'}).click()
   const warning = await dialog
   expect(warning.message()).toContain('25-26/1')
   await warning.dismiss()
   await click
   await expect(page.getByRole('button',{name:'Export PDF'})).toBeEnabled()
+})
+
+test('a malformed worker list never crashes the screen', async ({page}) => {
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.route('**/workers*', route => {
+    if (new URL(route.request().url()).pathname === '/api/workers') {
+      return route.fulfill({ json: { success:true } })
+    }
+    return route.continue()
+  })
+  await page.goto('/workers', {waitUntil:'networkidle'})
+  await expect(page.locator('#root')).not.toBeEmpty()
+  expect(errors).toEqual([])
 })

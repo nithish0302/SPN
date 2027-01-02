@@ -16,7 +16,7 @@ export default function TopBar({ title, showBack = false, rightContent, onBack }
       {/* Left: back button (detail pages) or SPN TEX logo (mobile home pages) */}
       {showBack ? (
         <button
-          onClick={handleBack}
+          aria-label="Go back" onClick={handleBack}
           style={{
             background: 'rgba(255,255,255,0.15)',
             border: 'none',
@@ -76,7 +76,7 @@ export default function TopBar({ title, showBack = false, rightContent, onBack }
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
         {rightContent}
         <button
-          onClick={toggleLang}
+          aria-label="Change language" onClick={toggleLang}
           style={{
             background: 'rgba(255,255,255,0.15)',
             border: '1px solid rgba(255,255,255,0.3)',

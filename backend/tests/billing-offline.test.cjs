@@ -68,3 +68,25 @@ test('billing search treats punctuation literally', async () => {
   assert.equal(new RegExp(pattern).test('A.B [sample]'),true)
   assert.equal(new RegExp(pattern).test('AxB s'),false)
 })
+
+test('unrelated edit retains issued addresses, rate labels and bank', async () => {
+  const original = {
+    date:new Date('2026-04-01'),customerId:'a',status:'finalized',
+    customerSnapshot:{address:'Original'},shipToSnapshot:{address:'Dispatch'},
+    companySnapshot:{bankName:'Original'},totalAmount:131.26,
+    items:[{towelTypeId:'t',quantity:25,rate:5}]
+  }
+  const before = JSON.stringify([original.customerSnapshot,original.shipToSnapshot,original.companySnapshot])
+  customer.address = 'Updated address'
+  original.save = async () => {}
+  original.session = () => original
+  original.populate = () => original
+  original.items[0].towelTypeName = 'Original type'
+  Invoice.findById = () => original
+  await service.editInvoice('i', {customerId:'a',invoiceDate:original.date,rows:[{
+    towelTypeId:'t',quantity:10,rate:5
+  }]},'user')
+  assert.equal(original.items[0].towelTypeName,'Original type')
+  assert.equal(JSON.stringify([original.customerSnapshot,original.shipToSnapshot,original.companySnapshot]),before)
+  assert.equal(original.totalAmount,52.5)
+})

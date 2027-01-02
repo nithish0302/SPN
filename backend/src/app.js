@@ -12,13 +12,14 @@ const app = express();
 app.disable("x-powered-by");
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store");
+  res.set("Referrer-Policy", "no-referrer");
+  res.set("X-Frame-Options", "DENY");
   res.set("X-Content-Type-Options", "nosniff");
   next();
 });
 
 const allowedOrigins = [
-  "http://localhost:5173",
-  "http://localhost:5174",
+  ...(process.env.NODE_ENV === "production" ? [] : ["http://localhost:5173", "http://localhost:5174"]),
   "https://spntex.vercel.app",
   "https://spn-drab.vercel.app",
   process.env.FRONTEND_URL,
@@ -31,7 +32,7 @@ app.use(
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(new Error("Not allowed by CORS"));
+        callback(new (require("./utils/AppError"))("Origin not allowed", 403));
       }
     },
     credentials: true,

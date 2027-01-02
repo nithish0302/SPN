@@ -47,6 +47,18 @@ async function main(){
       const rate=await WorkerRate.create({workerId:maker._id,towelTypeId:type._id,perTowelRate:2,effectiveFrom:now,createdBy:uid})
       const assignment={assignedMachineId:machine._id,assignedWorkerId:maker._id,assignedMachineNumber:name}
       await Warp.updateOne({_id:one._id},assignment)
+      const {assignWarp}=require('../src/services/warp.service')
+      await assert.rejects(assignWarp(two._id,{workerId:maker._id,machineNumber:name},uid), /already has an active warp/)
+      const {Customer}=require('../src/models')
+      const buyer=await Customer.create({name,createdBy:uid})
+      const {updateRate}=require('../src/services/customer.service')
+      await updateRate(buyer._id,{towelTypeId:type._id,rate:12.25},uid)
+      await TowelType.updateOne({_id:type._id},{$set:{name:name+' renamed'}})
+      const prices=await updateRate(buyer._id,{towelTypeId:type._id,rate:13.25},uid)
+      assert.equal(prices.length,1)
+      assert.equal(prices[0].ratePerTowel,13.25)
+      await TowelType.updateOne({_id:type._id},{$set:{name}})
+      console.log('PASS occupied machine and stable customer price after rename')
       const {recordPair}=require('../src/services/cone.service')
       const pair=[]
       for (const suffix of ['a','b']) {

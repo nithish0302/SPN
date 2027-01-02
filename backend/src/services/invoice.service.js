@@ -222,7 +222,7 @@ const createInvoice = async (data, userId, requestKey) => {
           {
             invoiceNumber,
             submissionKey, requestDigest,
-            companySnapshot: companySnapshot,
+            companySnapshot,
             date: data.invoiceDate,
             customerId: customer._id,
             customerName: customer.name,
@@ -264,7 +264,7 @@ const createInvoice = async (data, userId, requestKey) => {
       await customerToUpdate.save({ session });
 
       await session.commitTransaction();
-      invoiceCreated = await getInvoiceById(invoice._id);
+      invoiceCreated = invoice._id;
       break; // Success
     } catch (error) {
       if (session.inTransaction()) await session.abortTransaction();
@@ -279,7 +279,7 @@ const createInvoice = async (data, userId, requestKey) => {
     }
   }
 
-  return invoiceCreated;
+  return getInvoiceById(invoiceCreated);
 };
 
 async function checkInvoiceVersion(invoice, session) {
