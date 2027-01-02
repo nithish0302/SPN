@@ -56,3 +56,9 @@ export function invoiceLineError(row) {
   if (!Number.isSafeInteger(quantity * Math.round(rate * 100))) return 'Line amount is too large'
   return null
 }
+
+// Subtract integer paise so the receipt input always satisfies its 0.01 step.
+export function receiptRemainder({ totalAmount, totalPaid = 0 }) {
+  const due = Math.round(totalAmount * 100) - Math.round(totalPaid * 100)
+  return Number.isSafeInteger(due) && due > 0 ? (due / 100).toFixed(2) : ''
+}

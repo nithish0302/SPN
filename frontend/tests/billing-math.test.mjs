@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { amountInWords, billingToday, invoiceLineError, invoiceTotals } from '../src/features/billing/billingMath.js'
+import { receiptRemainder, amountInWords, billingToday, invoiceLineError, invoiceTotals } from '../src/features/billing/billingMath.js'
 
 test('rounded totals', () => {
   assert.equal(invoiceTotals([{quantity:25, rate:5}]).totalAmount, 131.26)
@@ -31,4 +31,12 @@ test('new and edit forms validate the same line fields before sending', () => {
   for (const field of ['description','hsnCode'])
     assert.ok(invoiceLineError({...row,[field]:'   '}))
   assert.ok(invoiceLineError({...row,quantity:Number.MAX_SAFE_INTEGER,rate:10}))
+})
+
+test('receipt remainder is an exact monetary input after partial payments', () => {
+  for (const [totalAmount, totalPaid, expected] of [
+    [157.50, 157.49, '0.01'], [131.26, 10.5, '120.76'], [100, 99.99, '0.01'],
+    [0.30, 0.1, '0.20'], [500, 250, '250.00'], [20, undefined, '20.00'],
+    [5, 5, ''], [5, 6, ''],
+  ]) assert.equal(receiptRemainder({ totalAmount, totalPaid }), expected)
 })

@@ -1,7 +1,7 @@
 import ReceiptHistory from './ReceiptHistory'
 import { submitOnce } from './submitOnce'
 import { historicalSettings } from './historicalSettings'
-import { billingToday } from './billingMath'
+import { billingToday, receiptRemainder } from './billingMath'
 import { useScreenLoad } from '../../hooks/useScreenLoad'
 import { useState, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
@@ -110,9 +110,8 @@ export default function InvoiceDetailPage() {
   }
 
   const openPaymentSheet = () => {
-    const remaining = (invoice.totalAmount || 0) - (invoice.totalPaid || 0)
     setPaymentForm({
-      amount: remaining > 0 ? remaining : '',
+      amount: receiptRemainder(invoice),
       paymentDate: billingToday(),
       paymentMode: 'NEFT',
       notes: ''

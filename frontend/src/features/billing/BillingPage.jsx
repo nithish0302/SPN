@@ -1,6 +1,6 @@
 import { submitOnce } from './submitOnce'
 import { historicalSettings } from './historicalSettings'
-import { billingToday } from './billingMath'
+import { billingToday, receiptRemainder } from './billingMath'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Search, FileText, CheckCircle, CreditCard, Printer, ArrowUpDown, Calendar, CalendarRange, Download } from 'lucide-react'
@@ -236,10 +236,9 @@ export default function BillingPage() {
 
   const openPaymentSheet = (inv, e) => {
     e.stopPropagation()
-    const remaining = (inv.totalAmount || 0) - (inv.totalPaid || 0)
     setSelectedInvoice(inv)
     setPaymentForm({
-      amount: remaining > 0 ? remaining : '',
+      amount: receiptRemainder(inv),
       paymentDate: billingToday(),
       paymentMode: 'NEFT',
       notes: ''
