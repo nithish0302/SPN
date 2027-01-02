@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useScreenLoad } from '../hooks/useScreenLoad'
+import { useState } from 'react'
 import { ChevronRight, Package, Plus, Trash2, Download } from 'lucide-react'
 import * as XLSX from 'xlsx'
 import { useNavigate } from 'react-router-dom'
@@ -62,7 +63,7 @@ export default function WrapStock() {
     }
   }
 
-  useEffect(() => { fetchSummary() }, [])
+  useScreenLoad(() => { fetchSummary() })
 
   const handleExport = () => {
     if (summary.length === 0) return toast.error('No data to export')
@@ -177,9 +178,9 @@ export default function WrapStock() {
 
   // ── Add wrap button (shown in all levels) ──────────────────────────
   const addWrapBtn = (
-    <div style={{ display: 'flex', gap: '8px' }}>
+    <div className="wrap-actions" style={{ display: 'flex', gap: '8px' }}>
       <button
-        onClick={handleExport}
+        aria-label="Export wrap stock" onClick={handleExport}
         style={{
           background: 'rgba(255,255,255,0.2)',
           border: '1px solid rgba(255,255,255,0.3)',
@@ -194,7 +195,7 @@ export default function WrapStock() {
           gap: '4px',
         }}
       >
-        <Download size={14} /> Export
+        <Download size={14} /> <span>Export</span>
       </button>
       <button
         onClick={openAdd}
@@ -236,7 +237,7 @@ export default function WrapStock() {
       title={titles[level]}
       rightContent={addWrapBtn}
     >
-      <div className="page-content">
+      <div className="page-content compact-screen">
 
         {/* ── LEVEL 1 — Towel Types ─────────────────────────────────── */}
         {level === 'type' && (

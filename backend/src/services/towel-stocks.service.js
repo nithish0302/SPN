@@ -93,49 +93,22 @@ const createManualTowelStock = async (data, userId) => {
   if (!color) throw new AppError("Color not found", 404);
 
   const stockKey = `${towelType._id}_${color._id}`;
-  let stock = await TowelStock.findOne({ towelTypeId: towelType._id, colorId: color._id });
-
-  const now = new Date();
-  if (stock) {
+  const stockId = await mongoose.connection.transaction(async session => {
+    const filter = { towelTypeId: towelType._id, colorId: color._id };
+    const stock = await TowelStock.findOne(filter).session(session) || new TowelStock({
+      ...filter, stockKey, towelTypeName: towelType.name, colorName: color.name,
+    });
     const stockBefore = stock.quantity;
-    const stockAfter = stockBefore + data.quantity;
-    stock.quantity = stockAfter;
-    stock.totalProduced += data.quantity;
+    stock.quantity += data.quantity;
     stock.movements.push({
-      type: "manual_addition",
-      quantity: data.quantity,
-      referenceId: stock._id,
-      referenceType: "manual",
-      stockBefore,
-      stockAfter,
-      movementAt: now,
-      createdBy: userId,
+      type: "manual_addition", quantity: data.quantity, referenceId: stock._id,
+      referenceType: "manual", stockBefore, stockAfter: stock.quantity,
+      movementAt: new Date(), createdBy: userId,
     });
-    await stock.save();
-  } else {
-    stock = await TowelStock.create({
-      stockKey,
-      towelTypeId: towelType._id,
-      towelTypeName: towelType.name,
-      colorId: color._id,
-      colorName: color.name,
-      quantity: data.quantity,
-      totalProduced: data.quantity,
-      totalInvoiced: 0,
-      movements: [{
-        type: "manual_addition",
-        quantity: data.quantity,
-        referenceId: new mongoose.Types.ObjectId(),
-        referenceType: "manual",
-        stockBefore: 0,
-        stockAfter: data.quantity,
-        movementAt: now,
-        createdBy: userId,
-      }],
-    });
-  }
-
-  return TowelStock.findById(stock._id, { movements: 0 })
+    await stock.save({ session });
+    return stock._id;
+  });
+  return TowelStock.findById(stockId, { movements: 0 })
     .populate("towelTypeId", "name isActive")
     .populate("colorId", "name isActive");
 };

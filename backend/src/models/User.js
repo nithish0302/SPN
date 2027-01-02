@@ -16,6 +16,7 @@ const userSchema = new mongoose.Schema(
       trim: true,
       maxlength: 50,
     },
+    sessionVersion: { type: Number, default: 0 },
     passwordHash: {
       type: String,
       required: true,

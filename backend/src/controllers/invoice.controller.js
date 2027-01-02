@@ -10,7 +10,7 @@ const {
 const asyncHandler = require("../utils/asyncHandler");
 
 const getNextInvoiceNumberController = asyncHandler(async (req, res) => {
-  const nextInvoiceNumber = await getNextInvoiceNumber();
+  const nextInvoiceNumber = await getNextInvoiceNumber(req.query.invoiceDate);
   res.json({ success: true, data: { nextInvoiceNumber } });
 });
 
@@ -30,12 +30,12 @@ const getInvoiceByIdController = asyncHandler(async (req, res) => {
 });
 
 const createInvoiceController = asyncHandler(async (req, res) => {
-  const result = await createInvoice(req.validated.body, req.user._id);
+  const result = await createInvoice(req.validated.body, req.user._id, req.get("Idempotency-Key"));
   res.status(201).json({ success: true, data: result });
 });
 
 const voidInvoiceController = asyncHandler(async (req, res) => {
-  const result = await voidInvoice(req.params.id, req.validated.body.reason, req.user._id);
+  const result = await voidInvoice(req.params.id, req.validated.body.reason, req.user._id, req.body.version);
   res.json({ success: true, data: result });
 });
 

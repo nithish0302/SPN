@@ -3,6 +3,9 @@ const { auditFields, enums } = require("./common");
 
 const customerPaymentSchema = new mongoose.Schema(
   {
+    groupId: String,
+    requestDigest: { type: String, select: false },
+    submissionKey: { type: String, unique: true, sparse: true, select: false },
     customerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",

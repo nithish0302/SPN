@@ -1,7 +1,7 @@
 const AppError = require("../utils/AppError");
 
 const validate = (schemaFn, source = "body") => (req, res, next) => {
-  const result = schemaFn(req[source], req);
+  const result = schemaFn(req[source] ?? {}, req);
 
   if (!result.valid) {
     throw new AppError("Validation failed", 400, result.errors);

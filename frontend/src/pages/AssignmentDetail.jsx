@@ -1,4 +1,8 @@
-import React, { useState, useEffect } from 'react'
+import { submitOnce } from '../features/billing/submitOnce'
+import { useScreenLoad } from '../hooks/useScreenLoad'
+import { netConeWeight } from '../utils/coneWeight'
+import { billingToday } from '../features/billing/billingMath'
+import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowRightLeft, CheckCircle, Plus, AlertCircle, Pencil, Package } from 'lucide-react'
 import api from '../services/api'
@@ -29,7 +33,7 @@ export default function AssignmentDetail() {
   const [recordForm, setRecordForm] = useState({
     quantity: '',
     notes: '',
-    productionDate: new Date().toISOString().split('T')[0],
+    productionDate: billingToday(),
   })
   const [transferForm, setTransferForm] = useState({ toWorkerId: '', toMachineNumber: '', reason: '' })
   const [completeForm, setCompleteForm] = useState({
@@ -98,10 +102,10 @@ export default function AssignmentDetail() {
     } catch { /* silent */ }
   }
 
-  useEffect(() => { fetchWarp() }, [id])
+  useScreenLoad(() => { fetchWarp() }, id)
 
   // When warp loads, fetch production and issued cones
-  useEffect(() => {
+  useScreenLoad(() => {
     if (warp?._id) {
       fetchProduction(warp._id)
       
@@ -144,7 +148,7 @@ export default function AssignmentDetail() {
       }
       fetchTowelDetailsAndIssued()
     }
-  }, [warp?._id])
+  }, warp?._id)
 
   // ─── Open Edit: pre-fill form + load warp colors ────────────
   const openEdit = async () => {
@@ -238,7 +242,7 @@ export default function AssignmentDetail() {
         perTowelRate: Number(inlineRateInput),
         towelTypeId,
         towelTypeName,
-        effectiveFrom: new Date().toISOString().split('T')[0]
+        effectiveFrom: billingToday()
       })
       toast.success(`Rate updated to ₹${inlineRateInput}/towel`)
       setWorkerRate(Number(inlineRateInput))
@@ -281,7 +285,7 @@ export default function AssignmentDetail() {
       })
       toast.success('Production recorded! 🧵')
       setShowRecord(false)
-      setRecordForm({ quantity: '', notes: '', productionDate: new Date().toISOString().split('T')[0] })
+      setRecordForm({ quantity: '', notes: '', productionDate: billingToday() })
       // Refresh both warp (for progress) and production history
       await fetchWarp()
       await fetchProduction(id)
@@ -388,15 +392,12 @@ export default function AssignmentDetail() {
       const c = colors.find(c => c.name?.toLowerCase() === returnColor?.toLowerCase())
       if (!c) throw new Error(`Cone color ${returnColor} not found in colors master`)
       
-      await api.post(`/cone-stocks/${c._id}/receipt`, {
-        netWeight: netWeightToReturn,
-        notes: `Returned from warp assignment`
-      })
 
       await api.post(`/cone-stocks/return-for-warp`, {
         warpId: warp._id,
         colorName: returnColor,
         quantityKg: netWeightToReturn,
+        returnToStock: true,
         movementDate: new Date().toISOString()
       })
 
@@ -431,13 +432,7 @@ export default function AssignmentDetail() {
       await api.post(`/cone-stocks/return-for-warp`, {
         warpId: warp._id,
         colorName: returnColor,
-        quantityKg: qty,
-        movementDate: new Date().toISOString()
-      })
-
-      await api.post(`/cone-stocks/add-for-warp`, {
-        warpId: returnForm.targetWarpId,
-        colorName: returnColor,
+        targetWarpId: returnForm.targetWarpId,
         quantityKg: qty,
         movementDate: new Date().toISOString()
       })
@@ -464,30 +459,14 @@ export default function AssignmentDetail() {
   }
 
   // Recalculate net weights live
-  useEffect(() => {
-    const calcNet = (totalStr, numStr, type) => {
-      const total = Number(totalStr)
-      const num = Number(numStr)
-      if (isNaN(total) || isNaN(num)) return 0
-      const cardboardKg = type === 'small' ? 0.030 : 0.050
-      return Math.max(0, total - (cardboardKg * num))
-    }
-    
-    setIssueConeForm(f => ({
-      ...f,
-      whiteNetWeight: calcNet(f.whiteTotalWeight, f.whiteNumCones, f.whiteCardboardType),
-      colorNetWeight: calcNet(f.colorTotalWeight, f.colorNumCones, f.colorCardboardType)
-    }))
-  }, [
-    issueConeForm.whiteTotalWeight, issueConeForm.whiteNumCones, issueConeForm.whiteCardboardType,
-    issueConeForm.colorTotalWeight, issueConeForm.colorNumCones, issueConeForm.colorCardboardType
-  ])
+  const whiteNetWeight = netConeWeight(issueConeForm.whiteTotalWeight, issueConeForm.whiteNumCones, issueConeForm.whiteCardboardType)
+  const colorNetWeight = netConeWeight(issueConeForm.colorTotalWeight, issueConeForm.colorNumCones, issueConeForm.colorCardboardType)
 
   const handleIssueCone = async () => {
     const workerId = typeof warp?.assignedWorkerId === 'object' ? warp.assignedWorkerId._id : warp.assignedWorkerId
 
     if (usesTwoColors) {
-      if (!issueConeForm.whiteNetWeight || issueConeForm.whiteNetWeight <= 0) {
+      if (!whiteNetWeight || whiteNetWeight <= 0) {
         return toast.error(`${secondaryColorName} cone net weight must be > 0`)
       }
       if (!secondaryConeColorId) {
@@ -495,7 +474,7 @@ export default function AssignmentDetail() {
       }
     }
     
-    if (!issueConeForm.colorNetWeight || issueConeForm.colorNetWeight <= 0) {
+    if (!colorNetWeight || colorNetWeight <= 0) {
       return toast.error('Color cone net weight must be > 0')
     }
     if (!wrapConeColorId) {
@@ -507,21 +486,19 @@ export default function AssignmentDetail() {
 
     setIssuingCones(true)
     try {
-      if (usesTwoColors) {
-        await api.post(`/cone-stocks/${secondaryConeColorId}/issue`, {
-          workerId,
-          netWeight: issueConeForm.whiteNetWeight,
-          warpId: warp._id,
-          notes: `${secondaryColorName} cone for ${warp?.colorName} ${warp?.towelTypeName}`
-        })
+      const primary = {
+        workerId, netWeight: colorNetWeight, warpId: warp._id,
+        notes: `${warp.colorName} cone for ${warp.towelTypeName} assignment`
       }
-      
-      await api.post(`/cone-stocks/${wrapConeColorId}/issue`, {
-        workerId,
-        netWeight: issueConeForm.colorNetWeight,
-        warpId: warp._id,
-        notes: `${warp?.colorName} cone for ${warp?.towelTypeName} assignment`
-      })
+      if (usesTwoColors) {
+        await submitOnce('/cone-stocks/issue-pair', { rows: [
+          { colorId: secondaryConeColorId, workerId, netWeight: whiteNetWeight, warpId: warp._id,
+            notes: `${secondaryColorName} cone for ${warp.colorName} ${warp.towelTypeName}` },
+          { colorId: wrapConeColorId, ...primary }
+        ] })
+      } else {
+        await api.post(`/cone-stocks/${wrapConeColorId}/issue`, primary)
+      }
 
       toast.success(usesTwoColors ? `Issued ${secondaryColorName} + Color cones successfully` : 'Issued Color cone successfully')
       setShowIssueCone(false)
@@ -615,8 +592,8 @@ export default function AssignmentDetail() {
   const primaryHardCapKg = primaryLimitKg + bufferKg
   const secondaryHardCapKg = secondaryLimitKg + bufferKg
 
-  const newPrimaryTotalKg = primaryIssuedSoFar + issueConeForm.colorNetWeight
-  const newSecondaryTotalKg = secondaryIssuedSoFar + issueConeForm.whiteNetWeight
+  const newPrimaryTotalKg = primaryIssuedSoFar + colorNetWeight
+  const newSecondaryTotalKg = secondaryIssuedSoFar + whiteNetWeight
 
   const primaryBlocked = newPrimaryTotalKg > primaryHardCapKg
   const secondaryBlocked = usesTwoColors && newSecondaryTotalKg > secondaryHardCapKg
@@ -1243,7 +1220,7 @@ export default function AssignmentDetail() {
                 </div>
               </div>
               <p style={{ fontSize: '14px', margin: 0, color: newSecondaryTotalKg > secondaryHardCapKg ? '#DC2626' : (newSecondaryTotalKg > secondaryLimitKg ? '#D97706' : '#16A34A'), fontWeight: 600 }}>
-                Net Weight: {formatWeight(issueConeForm.whiteNetWeight)}
+                Net Weight: {formatWeight(whiteNetWeight)}
               </p>
               {newSecondaryTotalKg > secondaryLimitKg && newSecondaryTotalKg <= secondaryHardCapKg && (
                 <p style={{ fontSize: '12px', color: '#D97706', margin: '4px 0 0' }}>
@@ -1278,7 +1255,7 @@ export default function AssignmentDetail() {
               </div>
             </div>
             <p style={{ fontSize: '14px', margin: 0, color: newPrimaryTotalKg > primaryHardCapKg ? '#DC2626' : (newPrimaryTotalKg > primaryLimitKg ? '#D97706' : '#16A34A'), fontWeight: 600 }}>
-              Net Weight: {formatWeight(issueConeForm.colorNetWeight)}
+              Net Weight: {formatWeight(colorNetWeight)}
             </p>
             {newPrimaryTotalKg > primaryLimitKg && newPrimaryTotalKg <= primaryHardCapKg && (
               <p style={{ fontSize: '12px', color: '#D97706', margin: '4px 0 0' }}>
@@ -1466,9 +1443,9 @@ export default function AssignmentDetail() {
 
   function renderConeSummaryCard(colorName, limitKg, issuedKg) {
     const diff = issuedKg - limitKg;
-    let badgeText = '';
-    let badgeColor = '';
-    let badgeBg = '';
+    let badgeText;
+    let badgeColor;
+    let badgeBg;
 
     const buffer = usesTwoColors ? 3 : 5;
 

@@ -1,4 +1,3 @@
-import React from 'react'
 
 function SkeletonBlock({ height = 20, width = '100%', radius = 8, style = {} }) {
   return (

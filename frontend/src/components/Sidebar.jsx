@@ -1,4 +1,3 @@
-import React from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Home, Users, ClipboardList, Package, MoreHorizontal, LogOut, FileText } from 'lucide-react'
 import { useLang } from '../context/LangContext'

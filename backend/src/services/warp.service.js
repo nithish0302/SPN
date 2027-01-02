@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const { Warp, TowelType, Color, Worker, Machine, WrapStock } = require("../models");
 const AppError = require("../utils/AppError");
 const { toObjectId } = require("../utils/mongooseHelpers");
@@ -75,7 +76,7 @@ const resolveWorkerMachine = async (workerId, machineNumber) => {
 };
 
 
-const assertMachineAvailable = async (machineId, excludeWarpId = null) => {
+const assertMachineAvailable = async (machineId, excludeWarpId = null, session) => {
   const query = {
     assignedMachineId: toObjectId(machineId, "machineId"),
     status: "active",
@@ -86,7 +87,10 @@ const assertMachineAvailable = async (machineId, excludeWarpId = null) => {
     query._id = { $ne: toObjectId(excludeWarpId, "warp id") };
   }
 
-  const existing = await Warp.exists(query);
+  // Serialize competing reservations on the destination machine.
+  const locked = await Machine.updateOne({ _id: machineId, isActive: true }, { $inc: { __v: 1 } }, { session });
+  if (!locked.matchedCount) throw new AppError("Machine is no longer available", 409);
+  const existing = await Warp.exists(query).session(session);
   if (existing) {
     throw new AppError("This machine already has an active warp assigned", 409);
   }
@@ -191,16 +195,19 @@ const createWarp = async (data, userId) => {
   }
 
   try {
-    const warp = await Warp.create(payload);
-
-    if (wrapStock) {
-      wrapStock.status = "in-use";
-      wrapStock.assignedWarpId = warp._id;
-      wrapStock.updatedBy = userId;
-      await wrapStock.save();
-    }
-
-    const populated = await Warp.findById(warp._id).populate(warpPopulate);
+    const warpId = await mongoose.connection.transaction(async session => {
+      const [warp] = await Warp.create([payload], { session });
+      if (wrapStock) {
+        const result = await WrapStock.updateOne(
+          { _id: wrapStock._id, status: "available" },
+          { $set: { status: "in-use", assignedWarpId: warp._id, updatedBy: userId } },
+          { session }
+        );
+        if (!result.matchedCount) throw new AppError("Wrap availability changed", 409);
+      }
+      return warp._id;
+    });
+    const populated = await Warp.findById(warpId).populate(warpPopulate);
     return formatWarpDetail(populated);
   } catch (error) {
     if (error.code === 11000) {
@@ -211,86 +218,90 @@ const createWarp = async (data, userId) => {
 };
 
 const assignWarp = async (id, data, userId) => {
-  const warp = await Warp.findById(toObjectId(id, "warp id"));
-  if (!warp) throw new AppError("Warp not found", 404);
-  if (warp.status !== "active") {
-    throw new AppError("Only active warps can be assigned", 400);
-  }
-  if (warp.assignedMachineId) {
-    throw new AppError("Warp is already assigned; use transfer instead", 400);
-  }
+  await mongoose.connection.transaction(async session => {
+    const warp = await Warp.findById(toObjectId(id, "warp id")).session(session);
+    if (!warp) throw new AppError("Warp not found", 404);
+    if (warp.status !== "active") {
+      throw new AppError("Only active warps can be assigned", 400);
+    }
+    if (warp.assignedMachineId) {
+      throw new AppError("Warp is already assigned; use transfer instead", 400);
+    }
 
-  const { worker, machine } = await resolveWorkerMachine(
-    data.workerId,
-    data.machineNumber
-  );
-  await assertMachineAvailable(machine._id);
+    const { worker, machine } = await resolveWorkerMachine(
+      data.workerId,
+      data.machineNumber
+    );
+    await assertMachineAvailable(machine._id, null, session);
 
-  const assignedAt = new Date();
-  warp.assignedWorkerId = worker._id;
-  warp.assignedMachineId = machine._id;
-  warp.assignedMachineNumber = machine.machineNumber;
-  warp.assignedAt = assignedAt;
-  warp.assignmentHistory.push({
-    workerId: worker._id,
-    machineId: machine._id,
-    machineNumber: machine.machineNumber,
-    action: "assigned",
-    assignedAt,
-    assignedBy: userId,
+    const assignedAt = new Date();
+    warp.assignedWorkerId = worker._id;
+    warp.assignedMachineId = machine._id;
+    warp.assignedMachineNumber = machine.machineNumber;
+    warp.assignedAt = assignedAt;
+    warp.assignmentHistory.push({
+      workerId: worker._id,
+      machineId: machine._id,
+      machineNumber: machine.machineNumber,
+      action: "assigned",
+      assignedAt,
+      assignedBy: userId,
+    });
+    warp.updatedBy = userId;
+
+    await warp.save({ session });
   });
-  warp.updatedBy = userId;
-
-  await warp.save();
-  return getWarpById(warp._id);
+  return getWarpById(id);
 };
 
 const transferWarp = async (id, data, userId) => {
-  const warp = await Warp.findById(toObjectId(id, "warp id"));
-  if (!warp) throw new AppError("Warp not found", 404);
-  if (warp.status !== "active") {
-    throw new AppError("Only active warps can be transferred", 400);
-  }
-  if (!warp.assignedWorkerId || !warp.assignedMachineId) {
-    throw new AppError("Warp must be assigned before it can be transferred", 400);
-  }
+  await mongoose.connection.transaction(async session => {
+    const warp = await Warp.findById(toObjectId(id, "warp id")).session(session);
+    if (!warp) throw new AppError("Warp not found", 404);
+    if (warp.status !== "active") {
+      throw new AppError("Only active warps can be transferred", 400);
+    }
+    if (!warp.assignedWorkerId || !warp.assignedMachineId) {
+      throw new AppError("Warp must be assigned before it can be transferred", 400);
+    }
 
-  const { worker: toWorker, machine: toMachine } = await resolveWorkerMachine(
-    data.toWorkerId,
-    data.toMachineNumber
-  );
-  await assertMachineAvailable(toMachine._id, warp._id);
+    const { worker: toWorker, machine: toMachine } = await resolveWorkerMachine(
+      data.toWorkerId,
+      data.toMachineNumber
+    );
+    await assertMachineAvailable(toMachine._id, warp._id, session);
 
-  const transferredAt = new Date();
+    const transferredAt = new Date();
 
-  warp.transferHistory.push({
-    fromWorkerId: warp.assignedWorkerId,
-    fromMachineId: warp.assignedMachineId,
-    fromMachineNumber: warp.assignedMachineNumber,
-    toWorkerId: toWorker._id,
-    toMachineId: toMachine._id,
-    toMachineNumber: toMachine.machineNumber,
-    reason: data.reason,
-    transferredAt,
-    transferredBy: userId,
+    warp.transferHistory.push({
+      fromWorkerId: warp.assignedWorkerId,
+      fromMachineId: warp.assignedMachineId,
+      fromMachineNumber: warp.assignedMachineNumber,
+      toWorkerId: toWorker._id,
+      toMachineId: toMachine._id,
+      toMachineNumber: toMachine.machineNumber,
+      reason: data.reason,
+      transferredAt,
+      transferredBy: userId,
+    });
+
+    warp.assignedWorkerId = toWorker._id;
+    warp.assignedMachineId = toMachine._id;
+    warp.assignedMachineNumber = toMachine.machineNumber;
+    warp.assignedAt = transferredAt;
+    warp.assignmentHistory.push({
+      workerId: toWorker._id,
+      machineId: toMachine._id,
+      machineNumber: toMachine.machineNumber,
+      action: "transferred",
+      assignedAt: transferredAt,
+      assignedBy: userId,
+    });
+    warp.updatedBy = userId;
+
+    await warp.save({ session });
   });
-
-  warp.assignedWorkerId = toWorker._id;
-  warp.assignedMachineId = toMachine._id;
-  warp.assignedMachineNumber = toMachine.machineNumber;
-  warp.assignedAt = transferredAt;
-  warp.assignmentHistory.push({
-    workerId: toWorker._id,
-    machineId: toMachine._id,
-    machineNumber: toMachine.machineNumber,
-    action: "transferred",
-    assignedAt: transferredAt,
-    assignedBy: userId,
-  });
-  warp.updatedBy = userId;
-
-  await warp.save();
-  return getWarpById(warp._id);
+  return getWarpById(id);
 };
 
 const updateWarp = async (id, data, userId) => {
@@ -314,32 +325,34 @@ const updateWarp = async (id, data, userId) => {
 };
 
 const completeWarp = async (id, data, userId) => {
-  const warp = await Warp.findById(toObjectId(id, "warp id"));
-  if (!warp) throw new AppError("Warp not found", 404);
-  if (warp.status !== "active") {
-    throw new AppError("Only active warps can be completed", 400);
-  }
+  await mongoose.connection.transaction(async session => {
+    const warp = await Warp.findById(toObjectId(id, "warp id")).session(session);
+    if (!warp) throw new AppError("Warp not found", 404);
+    if (warp.status !== "active") {
+      throw new AppError("Only active warps can be completed", 400);
+    }
 
-  warp.status = "completed";
-  warp.completedAt = data.completedDate;
-  if (data.completionReason) warp.completionReason = data.completionReason;
-  if (data.shortageQuantity !== undefined) warp.shortageQuantity = data.shortageQuantity;
-  warp.completionNotes = data.notes ?? "";
-  warp.assignedWorkerId = null;
-  warp.assignedMachineId = null;
-  warp.assignedMachineNumber = null;
-  warp.assignedAt = null;
-  warp.updatedBy = userId;
+    warp.status = "completed";
+    warp.completedAt = data.completedDate;
+    if (data.completionReason) warp.completionReason = data.completionReason;
+    if (data.shortageQuantity !== undefined) warp.shortageQuantity = data.shortageQuantity;
+    warp.completionNotes = data.notes ?? "";
+    warp.assignedWorkerId = null;
+    warp.assignedMachineId = null;
+    warp.assignedMachineNumber = null;
+    warp.assignedAt = null;
+    warp.updatedBy = userId;
 
-  await warp.save();
+    await warp.save({session});
 
-  // Mark linked wrap stock as consumed
-  await WrapStock.findOneAndUpdate(
-    { assignedWarpId: warp._id, status: "in-use" },
-    { status: "consumed", updatedBy: userId }
-  );
+    // Mark linked wrap stock as consumed
+    await WrapStock.findOneAndUpdate(
+      { assignedWarpId: warp._id, status: "in-use" },
+      { status: "consumed", updatedBy: userId }, {session}
+    );
 
-  return getWarpById(warp._id);
+  });
+  return getWarpById(id);
 };
 
 module.exports = {

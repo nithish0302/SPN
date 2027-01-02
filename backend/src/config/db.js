@@ -1,12 +1,13 @@
-const dns = require('dns');
-dns.setDefaultResultOrder('ipv4first');
-dns.setServers(['8.8.8.8', '8.8.4.4']);
-
 const mongoose = require("mongoose");
 
 const connectDB = async () => {
   try {
-    await mongoose.connect(process.env.MONGO_URI, {
+    const uri = process.env.MONGO_URI;
+    if (process.env.SPN_LOCAL_QA === "1" || process.env.NODE_ENV === "test") {
+      const allowed = "mongodb://127.0.0.1:27017/spntex_test?replicaSet=spnLocal&directConnection=true";
+      if (uri !== allowed) throw new Error("Local QA database mismatch");
+    }
+    await mongoose.connect(uri, {
       serverSelectionTimeoutMS: 10000,
       socketTimeoutMS: 45000,
     });
@@ -16,7 +17,7 @@ const connectDB = async () => {
     });
     console.log("✅ MongoDB Connected");
   } catch (error) {
-    console.error("❌ MongoDB Error:", error.message);
+    console.error("Database connection failed", error.name, error.code);
     process.exit(1);
   }
 };

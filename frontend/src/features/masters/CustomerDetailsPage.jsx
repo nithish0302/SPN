@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useScreenLoad } from '../../hooks/useScreenLoad'
+import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
@@ -32,7 +33,7 @@ const CustomerDetailsPage = () => {
       setCustomer(customerRes.data.data);
       setRates(ratesRes.data.data);
       setTowelTypes(towelRes.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load customer details');
       navigate('/masters/customers');
     } finally {
@@ -40,9 +41,9 @@ const CustomerDetailsPage = () => {
     }
   };
 
-  useEffect(() => {
+  useScreenLoad(() => {
     fetchData();
-  }, [id]);
+  }, id);
 
   const openRateModal = () => {
     resetRate();

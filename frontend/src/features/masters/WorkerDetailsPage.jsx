@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useScreenLoad } from '../../hooks/useScreenLoad'
+import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
@@ -39,7 +40,7 @@ const WorkerDetailsPage = () => {
       setWorker(workerRes.data.data);
       setMachines(machinesRes.data.data);
       setRates(ratesRes.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load worker details');
       navigate('/masters/workers');
     } finally {
@@ -47,9 +48,9 @@ const WorkerDetailsPage = () => {
     }
   };
 
-  useEffect(() => {
+  useScreenLoad(() => {
     fetchData();
-  }, [id]);
+  }, id);
 
   // --- Machine Actions ---
   const openMachineModal = (machine = null) => {

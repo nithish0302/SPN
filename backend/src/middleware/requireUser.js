@@ -20,14 +20,14 @@ const requireUser = asyncHandler(async (req, res, next) => {
   }
 
   const user = await User.findOne({ _id: decoded.id, isActive: true }).select(
-    "_id name username role"
+    "_id name username role sessionVersion"
   );
 
-  if (!user) {
+  if (!user || (decoded.version ?? 0) !== user.sessionVersion) {
     throw new AppError("The user belonging to this token does no longer exist or is inactive.", 401);
   }
 
-  req.user = user;
+  req.user = { _id: user._id, name: user.name, username: user.username, role: user.role };
   next();
 });
 

@@ -3,12 +3,13 @@ const asyncHandler = require("../utils/asyncHandler");
 const { Worker, Warp, ConeStock, Invoice, Customer } = require("../models");
 
 const router = express.Router();
+router.use(require("../middleware/requireUser"));
 
 // GET /api/dashboard — summary stats for the mobile dashboard
 router.get("/", asyncHandler(async (req, res) => {
-  const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+  const now = new Date(Date.now() + 330 * 60000); // Indian business date
+  const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const endOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
 
   const [activeWarps, coneStocks, workers, invoicesThisMonth, customers] = await Promise.all([
     Warp.find({ status: "active", assignedWorkerId: { $ne: null } })
@@ -19,10 +20,10 @@ router.get("/", asyncHandler(async (req, res) => {
     ConeStock.find().lean(),
     Worker.find({ isActive: true }).lean(),
     Invoice.find({
-      date: { $gte: startOfMonth, $lte: endOfMonth },
+      date: { $gte: startOfMonth, $lt: endOfMonth },
       status: { $ne: "voided" }
     }).lean(),
-    Customer.find({ isActive: true }).lean(),
+    Customer.find({}).select("pendingBalance").lean(),
   ]);
 
   // Low stock: below 10 kg

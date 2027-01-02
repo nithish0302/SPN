@@ -1,3 +1,4 @@
+import { billingToday, invoiceLineError, invoiceTotals } from './billingMath'
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Plus, Trash2, Save } from "lucide-react";
@@ -17,7 +18,7 @@ export default function EditInvoicePage() {
   const [form, setForm] = useState({
     invoiceNumber: "",
     customerId: "",
-    invoiceDate: new Date().toISOString().split("T")[0],
+    invoiceDate: billingToday(),
     vehicleNumber: "",
     notes: "",
     rows: [],
@@ -33,10 +34,21 @@ export default function EditInvoicePage() {
     ])
       .then(([invRes, custRes, ttRes]) => {
         const inv = invRes.data.data;
-        setCustomers(custRes.data.data || []);
-        setTowelTypes(ttRes.data.data || []);
+        const customers = [...(custRes.data.data || [])];
+        if (!customers.some(c => c._id === inv.customerId)) {
+          customers.push({ _id: inv.customerId, name: inv.customerName + " (archived)" });
+        }
+        const types = [...(ttRes.data.data || [])];
+        for (const item of inv.items) {
+          if (!types.some(t => t._id === item.towelTypeId)) {
+            types.push({ _id: item.towelTypeId, name: item.towelTypeName + " (archived)" });
+          }
+        }
+        setCustomers(customers);
+        setTowelTypes(types);
 
         setForm({
+          version: inv.updatedAt,
           invoiceNumber: inv.invoiceNumber || "",
           customerId: inv.customerId,
           invoiceDate: new Date(inv.date).toISOString().split("T")[0],
@@ -109,7 +121,7 @@ export default function EditInvoicePage() {
           if (f.customerId) {
             const customer = customers.find((c) => c._id === f.customerId);
             const rateObj = customer?.rates?.find(
-              (r) => r.towelTypeName === selectedType.name,
+              (r) => r.towelTypeId ? r.towelTypeId === selectedType?._id : r.towelTypeName === selectedType?.name,
             );
             if (rateObj && rateObj.ratePerTowel !== undefined) {
               row.rate = rateObj.ratePerTowel;
@@ -130,7 +142,7 @@ export default function EditInvoicePage() {
             (t) => t._id === row.towelTypeId,
           );
           const rateObj = customer?.rates?.find(
-            (r) => r.towelTypeName === selectedType?.name,
+            (r) => r.towelTypeId ? r.towelTypeId === selectedType?._id : r.towelTypeName === selectedType?.name,
           );
           const currentSavedRate = rateObj?.ratePerTowel;
 
@@ -160,7 +172,7 @@ export default function EditInvoicePage() {
             (t) => t._id === row.towelTypeId,
           );
           const rateObj = customer?.rates?.find(
-            (r) => r.towelTypeName === selectedType?.name,
+            (r) => r.towelTypeId ? r.towelTypeId === selectedType?._id : r.towelTypeName === selectedType?.name,
           );
           const rate =
             rateObj && rateObj.ratePerTowel !== undefined
@@ -183,21 +195,10 @@ export default function EditInvoicePage() {
     setUpdatingRateForCustomer(true);
     try {
       const selectedType = towelTypes.find((t) => t._id === row.towelTypeId);
-      const newRates = [...(customer.rates || [])];
-      const existingIdx = newRates.findIndex(
-        (r) => r.towelTypeName === selectedType.name,
-      );
-      if (existingIdx >= 0) {
-        newRates[existingIdx].ratePerTowel = Number(row.rate);
-      } else {
-        newRates.push({
-          towelTypeName: selectedType.name,
-          ratePerTowel: Number(row.rate),
-        });
-      }
-
-      await api.put(`/customers/${customer._id}`, { rates: newRates });
-
+      const result = await api.put('/customers/' + customer._id + '/rate', {
+        towelTypeId: selectedType._id, rate: Number(row.rate)
+      })
+      const newRates = result.data.data
       setCustomers((prev) =>
         prev.map((c) =>
           c._id === customer._id ? { ...c, rates: newRates } : c,
@@ -223,13 +224,7 @@ export default function EditInvoicePage() {
     (sum, r) => sum + (Number(r.quantity) || 0),
     0,
   );
-  const subTotal = form.rows.reduce(
-    (sum, r) => sum + Number(r.quantity || 0) * Number(r.rate || 0),
-    0,
-  );
-  const sgstAmount = subTotal * 0.025;
-  const cgstAmount = subTotal * 0.025;
-  const totalAmount = subTotal + sgstAmount + cgstAmount;
+  const { subTotal, sgstAmount, cgstAmount, totalAmount } = invoiceTotals(form.rows)
 
   const handleSubmit = async () => {
     if (!form.customerId) return toast.error("Select a customer");
@@ -238,30 +233,22 @@ export default function EditInvoicePage() {
       return toast.error("Vehicle number is required");
 
     for (let i = 0; i < form.rows.length; i++) {
-      const row = form.rows[i];
-      if (!row.towelTypeId)
-        return toast.error(`Row ${i + 1}: Select a towel type`);
-      if (!row.description)
-        return toast.error(`Row ${i + 1}: Description is required`);
-      if (!row.hsnCode)
-        return toast.error(`Row ${i + 1}: HSN Code is required`);
-      if (!row.quantity || Number(row.quantity) <= 0)
-        return toast.error(`Row ${i + 1}: Enter valid quantity`);
-      if (!row.rate || Number(row.rate) < 0)
-        return toast.error(`Row ${i + 1}: Enter valid rate`);
+      const message = invoiceLineError(form.rows[i])
+      if (message) return toast.error(`Row ${i + 1}: ${message}`)
     }
 
     setSaving(true);
     try {
       const payload = {
+        version: form.version,
         customerId: form.customerId,
         invoiceDate: form.invoiceDate,
         vehicleNumber: form.vehicleNumber || "",
         notes: form.notes,
         rows: form.rows.map((r) => ({
           towelTypeId: r.towelTypeId,
-          description: r.description,
-          hsnCode: r.hsnCode,
+          description: r.description.trim(),
+          hsnCode: r.hsnCode.trim(),
           quantity: Number(r.quantity),
           rate: Number(r.rate),
         })),
@@ -301,7 +288,7 @@ export default function EditInvoicePage() {
             <input
               className="form-input"
               type="text"
-              value={form.invoiceNumber || ""}
+              aria-label="Invoice number" value={form.invoiceNumber || ""}
               readOnly
               disabled
               style={{
@@ -317,7 +304,7 @@ export default function EditInvoicePage() {
             <label className="form-label">Customer *</label>
             <select
               className="form-input"
-              value={form.customerId}
+              aria-label="Customer" value={form.customerId}
               onChange={(e) => handleCustomerChange(e.target.value)}
             >
               <option value="">Select Customer</option>
@@ -333,7 +320,7 @@ export default function EditInvoicePage() {
             <input
               className="form-input"
               type="date"
-              value={form.invoiceDate}
+              aria-label="Invoice date" value={form.invoiceDate}
               onChange={(e) =>
                 setForm((f) => ({ ...f, invoiceDate: e.target.value }))
               }
@@ -345,7 +332,7 @@ export default function EditInvoicePage() {
               className="form-input"
               type="text"
               placeholder="e.g. TN33AB1234"
-              value={form.vehicleNumber}
+              aria-label="Vehicle number" value={form.vehicleNumber}
               onChange={(e) =>
                 setForm((f) => ({ ...f, vehicleNumber: e.target.value }))
               }
@@ -406,7 +393,7 @@ export default function EditInvoicePage() {
                 }}
               >
                 <button
-                  onClick={() => handleRemoveRow(i)}
+                  aria-label={"Remove item " + (i + 1)} onClick={() => handleRemoveRow(i)}
                   style={{
                     position: "absolute",
                     top: "12px",
@@ -425,7 +412,7 @@ export default function EditInvoicePage() {
                   <label className="form-label">Towel Type *</label>
                   <select
                     className="form-input"
-                    value={row.towelTypeId}
+                    aria-label="Towel type" value={row.towelTypeId}
                     onChange={(e) =>
                       handleRowChange(i, "towelTypeId", e.target.value)
                     }
@@ -451,7 +438,7 @@ export default function EditInvoicePage() {
                     <label className="form-label">Description *</label>
                     <input
                       className="form-input"
-                      value={row.description}
+                      aria-label="Description" value={row.description}
                       onChange={(e) =>
                         handleRowChange(i, "description", e.target.value)
                       }
@@ -462,7 +449,7 @@ export default function EditInvoicePage() {
                     <label className="form-label">HSN Code *</label>
                     <input
                       className="form-input"
-                      value={row.hsnCode}
+                      aria-label="HSN code" value={row.hsnCode}
                       onChange={(e) =>
                         handleRowChange(i, "hsnCode", e.target.value)
                       }
@@ -477,7 +464,7 @@ export default function EditInvoicePage() {
                       className="form-input"
                       type="number"
                       placeholder="0"
-                      value={row.quantity}
+                      aria-label="Quantity" value={row.quantity}
                       onChange={(e) =>
                         handleRowChange(i, "quantity", e.target.value)
                       }
@@ -489,7 +476,7 @@ export default function EditInvoicePage() {
                       className="form-input"
                       type="number"
                       placeholder="0.00"
-                      value={row.rate}
+                      aria-label="Unit price" value={row.rate}
                       onChange={(e) =>
                         handleRowChange(i, "rate", e.target.value)
                       }
@@ -586,7 +573,7 @@ export default function EditInvoicePage() {
             <textarea
               className="form-input"
               rows={2}
-              value={form.notes}
+              aria-label="Notes" value={form.notes}
               onChange={(e) =>
                 setForm((f) => ({ ...f, notes: e.target.value }))
               }

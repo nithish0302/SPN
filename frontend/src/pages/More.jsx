@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useScreenLoad } from '../hooks/useScreenLoad'
+import { billingToday } from '../features/billing/billingMath'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CreditCard, ChevronRight, FileText, LogOut } from 'lucide-react'
 import api from '../services/api'
@@ -67,10 +69,10 @@ export default function More() {
     }
   }
 
-  useEffect(() => { 
+  useScreenLoad(() => {
     fetchAll()
     fetchTowelTypes()
-  }, [])
+  })
 
   const openEditWorkerRate = async (worker) => {
     setEditingWorker(worker)
@@ -116,7 +118,7 @@ export default function More() {
           perTowelRate: Number(rate),
           towelTypeId,
           towelTypeName: towelType?.name,
-          effectiveFrom: new Date().toISOString().split('T')[0]
+          effectiveFrom: billingToday()
         })
       }
       if (!updatedAny) {
@@ -195,7 +197,7 @@ export default function More() {
             <p className="section-title">Worker Rates ({workers.length})</p>
           </div>
           {loading ? <SkeletonList count={2} /> : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))', gap: '12px' }}>
               {workers.map(worker => (
                 <div key={worker._id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

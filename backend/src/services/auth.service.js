@@ -18,7 +18,7 @@ const loginUser = async (data) => {
   user.lastLoginAt = new Date();
   await user.save();
 
-  const token = generateToken(user._id, user.role);
+  const token = generateToken(user._id, user.role, user.sessionVersion);
 
   return {
     token,

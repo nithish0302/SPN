@@ -13,15 +13,15 @@ const comparePassword = async (password, hash) => {
   return bcrypt.compare(password, hash);
 };
 
-const generateToken = (userId, role) => {
-  return jwt.sign({ id: userId, role }, JWT_SECRET, {
+const generateToken = (userId, role, version = 0) => {
+  return jwt.sign({ id: userId, role, version }, JWT_SECRET, {
     expiresIn: JWT_EXPIRES_IN,
   });
 };
 
 const verifyToken = (token) => {
   try {
-    return jwt.verify(token, JWT_SECRET);
+    return jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
   } catch (error) {
     return null;
   }

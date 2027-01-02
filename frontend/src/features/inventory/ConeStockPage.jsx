@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useScreenLoad } from '../../hooks/useScreenLoad'
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { PlusCircle, MinusCircle } from 'lucide-react';
@@ -17,7 +18,6 @@ const ConeStockPage = () => {
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
   
-  const [selectedColorId, setSelectedColorId] = useState(null);
 
   const { register: registerReceipt, handleSubmit: handleSubmitReceipt, reset: resetReceipt, formState: { errors: errorsReceipt, isSubmitting: isSubmittingReceipt } } = useForm();
   const { register: registerIssue, handleSubmit: handleSubmitIssue, reset: resetIssue, formState: { errors: errorsIssue, isSubmitting: isSubmittingIssue } } = useForm();
@@ -33,38 +33,34 @@ const ConeStockPage = () => {
       setConeStocks(stocksRes.data.data);
       setColors(colorsRes.data.data);
       setWorkers(workersRes.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load cone stock data');
     } finally {
       setIsLoading(false);
     }
   };
 
-  useEffect(() => {
+  useScreenLoad(() => {
     fetchData();
-  }, []);
+  });
 
   const handleOpenReceiptModal = (colorId = null) => {
-    setSelectedColorId(colorId);
     resetReceipt({ colorId: colorId || '' });
     setIsReceiptModalOpen(true);
   };
 
   const handleCloseReceiptModal = () => {
     setIsReceiptModalOpen(false);
-    setSelectedColorId(null);
     resetReceipt();
   };
 
   const handleOpenIssueModal = (colorId = null) => {
-    setSelectedColorId(colorId);
     resetIssue({ colorId: colorId || '' });
     setIsIssueModalOpen(true);
   };
 
   const handleCloseIssueModal = () => {
     setIsIssueModalOpen(false);
-    setSelectedColorId(null);
     resetIssue();
   };
 

@@ -5,7 +5,8 @@ const trimString = (value) => (typeof value === "string" ? value.trim() : value)
 
 const parseDate = (dateStr) => {
   const d = new Date(dateStr);
-  return isNaN(d.getTime()) ? null : d;
+  return typeof dateStr === "string" && Number.isFinite(d.getTime()) &&
+    d.toISOString().slice(0, 10) === dateStr ? d : null;
 };
 
 const parseUtcDayBoundary = (dateStr, boundary = "start") => {
@@ -103,13 +104,15 @@ const validateInvoiceQuery = (query) => {
   }
 
   if (query.search !== undefined) {
-    value.search = trimString(query.search);
+    if (typeof query.search !== "string" || query.search.length > 200) errors.push("Invalid search");
+    else value.search = trimString(query.search);
   }
 
   return errors.length ? { valid: false, errors } : { valid: true, value };
 };
 
 const validateRow = (row, index, errors, valueRows) => {
+  if (!row || typeof row !== "object") return errors.push("Invalid invoice row");
   const valueRow = {};
 
   if (!isValidObjectId(row.towelTypeId)) {
@@ -118,33 +121,37 @@ const validateRow = (row, index, errors, valueRows) => {
     valueRow.towelTypeId = row.towelTypeId;
   }
 
-  if (row.description === undefined || row.description === null || trimString(row.description) === "") {
+  if (typeof row.description !== "string" || trimString(row.description) === "") {
     errors.push(`rows[${index}].description is required`);
   } else {
     valueRow.description = trimString(row.description);
   }
 
-  if (row.hsnCode !== undefined) {
-    valueRow.hsnCode = trimString(row.hsnCode);
-  } else {
+  if (row.hsnCode === undefined) {
     valueRow.hsnCode = "520811";
+  } else if (typeof row.hsnCode !== "string" || !row.hsnCode.trim()) {
+    errors.push(`rows[${index}].hsnCode is required`);
+  } else {
+    valueRow.hsnCode = row.hsnCode.trim();
   }
 
   if (row.quantity === undefined || row.quantity === null) {
     errors.push(`rows[${index}].quantity is required`);
   } else {
-    const qty = Number(row.quantity);
-    if (!Number.isInteger(qty) || qty <= 0) {
+    const qty = typeof row.quantity === "number" ? row.quantity :
+      typeof row.quantity === "string" && /^\d+$/.test(row.quantity) ? Number(row.quantity) : NaN;
+    if (!Number.isSafeInteger(qty) || qty <= 0) {
       errors.push(`rows[${index}].quantity must be a positive integer`);
     } else {
       valueRow.quantity = qty;
     }
   }
 
-  if (row.rate !== undefined) {
+  {
     const rate = Number(row.rate);
-    if (Number.isNaN(rate) || rate < 0) {
-      errors.push(`rows[${index}].rate must be a positive number`);
+    if (!["number", "string"].includes(typeof row.rate) || !/^\d+(\.\d{1,2})?$/.test(String(row.rate)) ||
+        rate <= 0 || !Number.isSafeInteger(Math.round(rate * 100) * valueRow.quantity)) {
+      errors.push(`rows[${index}].rate must be positive with at most two decimal places`);
     } else {
       valueRow.rate = rate;
     }
@@ -173,19 +180,20 @@ const validateCreateInvoice = (body) => {
 
   if (body.consigneeName !== undefined) {
     const name = trimString(body.consigneeName);
-    if (name.length > 200) errors.push("consigneeName must be at most 200 characters");
+    if (typeof name !== "string" || name.length > 200) errors.push("consigneeName must be at most 200 characters");
     else value.consigneeName = name;
   }
 
   if (body.consigneeAddress !== undefined) {
     const address = trimString(body.consigneeAddress);
-    if (address.length > 500) errors.push("consigneeAddress must be at most 500 characters");
+    if (typeof address !== "string" || address.length > 500) errors.push("consigneeAddress must be at most 500 characters");
     else value.consigneeAddress = address;
   }
 
-  if (body.vehicleNumber !== undefined) {
+  if (typeof body.vehicleNumber !== "string" || !body.vehicleNumber.trim()) errors.push("Vehicle number is required");
+  else {
     const vn = trimString(body.vehicleNumber);
-    if (vn.length > 50) errors.push("vehicleNumber must be at most 50 characters");
+    if (typeof vn !== "string" || vn.length > 50) errors.push("vehicleNumber must be at most 50 characters");
     else value.vehicleNumber = vn;
   }
 
@@ -207,7 +215,7 @@ const validateCreateInvoice = (body) => {
 
   if (body.notes !== undefined) {
     const notes = trimString(body.notes);
-    if (notes.length > 500) errors.push("notes must be at most 500 characters");
+    if (typeof notes !== "string" || notes.length > 500) errors.push("notes must be at most 500 characters");
     else value.notes = notes;
   }
 
@@ -222,7 +230,9 @@ const validateCreateInvoice = (body) => {
 };
 
 const validateEditInvoice = (body) => {
-  return validateCreateInvoice(body);
+  const result = validateCreateInvoice(body);
+  if (result.valid) result.value.version = body.version;
+  return result;
 };
 
 const validateVoidInvoice = (body) => {
@@ -233,7 +243,7 @@ const validateVoidInvoice = (body) => {
     errors.push("reason is required");
   } else {
     const reason = trimString(body.reason);
-    if (reason.length > 500) errors.push("reason must be at most 500 characters");
+    if (typeof reason !== "string" || reason.length > 500) errors.push("reason must be at most 500 characters");
     else value.reason = reason;
   }
 

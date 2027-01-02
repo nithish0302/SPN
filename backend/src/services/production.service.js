@@ -84,14 +84,11 @@ const recordProduction = async (data, userId) => {
     }
 
     const rate = await resolveWorkerRate(worker._id, data.productionDate, towelType._id);
-    const rateSnapshot = rate ? {
+    if (!rate) throw new AppError("Set a worker rate for this production date first", 400);
+    const rateSnapshot = {
       perTowelRate: rate.perTowelRate,
       workerRateId: rate._id,
       effectiveFrom: rate.effectiveFrom,
-    } : {
-      perTowelRate: 0,
-      workerRateId: null,
-      effectiveFrom: null,
     };
 
     const earningsAmount = row.goodQuantity * rateSnapshot.perTowelRate;
@@ -101,21 +98,18 @@ const recordProduction = async (data, userId) => {
       towelTypeName: towelType.name,
       colorId: inheritedColorId,
       colorName: inheritedColorName,
-      quantity: row.goodQuantity,
+      quantity: row.goodQuantity + (row.defectiveQuantity || 0),
       goodQuantity: row.goodQuantity,
       defectiveQuantity: row.defectiveQuantity || 0,
       rateSnapshot,
       earningsAmount,
     });
 
-    totalQuantity += row.goodQuantity;
+    totalQuantity += row.goodQuantity + (row.defectiveQuantity || 0);
     totalEarningsAmount += earningsAmount;
   }
 
-  const session = await mongoose.startSession();
-  session.startTransaction();
-
-  try {
+  const entryId = await mongoose.connection.transaction(async session => {
     const [entry] = await ProductionEntry.create(
       [
         {
@@ -136,7 +130,9 @@ const recordProduction = async (data, userId) => {
       { session }
     );
 
+    // Defects count toward total output but never enter saleable stock.
     for (const row of processedRows) {
+      if (!row.goodQuantity) continue;
       let towelStock = await TowelStock.findOne({
         towelTypeId: row.towelTypeId,
         colorId: row.colorId,
@@ -157,12 +153,12 @@ const recordProduction = async (data, userId) => {
       }
 
       const stockBefore = towelStock.quantity;
-      towelStock.quantity += row.quantity;
-      towelStock.totalProduced += row.quantity;
+      towelStock.quantity += row.goodQuantity;
+      towelStock.totalProduced += row.goodQuantity;
 
       towelStock.movements.push({
         type: "production_in",
-        quantity: row.quantity,
+        quantity: row.goodQuantity,
         referenceId: entry._id,
         referenceType: "productionEntry",
         stockBefore,
@@ -181,19 +177,26 @@ const recordProduction = async (data, userId) => {
     await workerToUpdate.save({ session });
 
     // Update Warp Progress
-    activeWarp.goodProduced += processedRows.reduce((sum, r) => sum + r.goodQuantity, 0);
-    activeWarp.defectiveProduced += processedRows.reduce((sum, r) => sum + r.defectiveQuantity, 0);
-    await activeWarp.save({ session });
+    const progress = await Warp.updateOne(
+      { _id: activeWarp._id, assignedMachineId: machine._id, status: "active" },
+      { $inc: {
+        goodProduced: processedRows.reduce((sum, r) => sum + r.goodQuantity, 0),
+        defectiveProduced: processedRows.reduce((sum, r) => sum + r.defectiveQuantity, 0),
+      } }, { session }
+    );
+    if (!progress.matchedCount) throw new AppError("Assignment changed. Refresh before recording.", 409);
 
-    await session.commitTransaction();
-    return getProductionEntryById(entry._id);
-  } catch (error) {
-    await session.abortTransaction();
-    throw error;
-  } finally {
-    session.endSession();
-  }
+    return entry._id;
+  });
+  return getProductionEntryById(entryId);
 };
+
+async function checkEntry(entry, session) {
+  const current = await ProductionEntry.findById(entry._id).session(session);
+  if (!current || current.status !== "active" || current.updatedAt?.getTime() !== entry.updatedAt?.getTime()) {
+    throw new AppError("Production changed. Reload before continuing.", 409);
+  }
+}
 
 const editProduction = async (id, data, userId) => {
   const entry = await ProductionEntry.findById(toObjectId(id, "production id"));
@@ -219,15 +222,13 @@ const editProduction = async (id, data, userId) => {
       throw new AppError(`Towel type ${row.towelTypeId} is invalid or inactive`, 400);
     }
 
-    const rate = await resolveWorkerRate(worker._id, entry.productionDate, towelType._id);
-    const rateSnapshot = rate ? {
+    const previous = previousRows.find(r => String(r.towelTypeId) === String(towelType._id));
+    const rate = previous ? null : await resolveWorkerRate(worker._id, entry.productionDate, towelType._id);
+    if (!previous && !rate) throw new AppError("Set a worker rate for this production date first", 400);
+    const rateSnapshot = previous ? previous.rateSnapshot : {
       perTowelRate: rate.perTowelRate,
       workerRateId: rate._id,
       effectiveFrom: rate.effectiveFrom,
-    } : {
-      perTowelRate: 0,
-      workerRateId: null,
-      effectiveFrom: null,
     };
 
     const earningsAmount = row.goodQuantity * rateSnapshot.perTowelRate;
@@ -237,14 +238,14 @@ const editProduction = async (id, data, userId) => {
       towelTypeName: towelType.name,
       colorId: entryColorId,
       colorName: entryColorName,
-      quantity: row.goodQuantity,
+      quantity: row.goodQuantity + (row.defectiveQuantity || 0),
       goodQuantity: row.goodQuantity,
       defectiveQuantity: row.defectiveQuantity || 0,
       rateSnapshot,
       earningsAmount,
     });
 
-    newTotalQuantity += row.goodQuantity;
+    newTotalQuantity += row.goodQuantity + (row.defectiveQuantity || 0);
     newTotalEarnings += earningsAmount;
   }
 
@@ -252,17 +253,15 @@ const editProduction = async (id, data, userId) => {
   
   for (const row of previousRows) {
     const key = row.towelTypeId.toString();
-    deltas.set(key, (deltas.get(key) || 0) - row.quantity);
+    deltas.set(key, (deltas.get(key) || 0) - row.goodQuantity);
   }
   for (const row of newRows) {
     const key = row.towelTypeId.toString();
-    deltas.set(key, (deltas.get(key) || 0) + row.quantity);
+    deltas.set(key, (deltas.get(key) || 0) + row.goodQuantity);
   }
 
-  const session = await mongoose.startSession();
-  session.startTransaction();
-
-  try {
+  const entryId = await mongoose.connection.transaction(async session => {
+    await checkEntry(entry, session);
     for (const [towelTypeIdStr, delta] of deltas.entries()) {
       if (delta === 0) continue;
 
@@ -336,10 +335,8 @@ const editProduction = async (id, data, userId) => {
     workerToUpdate.pendingBalance = workerToUpdate.totalEarnings - workerToUpdate.totalPaid;
     await workerToUpdate.save({ session });
 
-    const activeWarp = await Warp.findOne({
-      assignedMachineId: entry.machineId,
-      status: "active",
-    }).session(session);
+    const activeWarp = await Warp.findById(entry.warpId).session(session);
+    if (!activeWarp) throw new AppError("Original assignment is missing", 409);
 
     if (activeWarp) {
       const prevGood = previousRows.reduce((sum, r) => sum + r.goodQuantity, 0);
@@ -352,14 +349,9 @@ const editProduction = async (id, data, userId) => {
       await activeWarp.save({ session });
     }
 
-    await session.commitTransaction();
-    return getProductionEntryById(entry._id);
-  } catch (error) {
-    await session.abortTransaction();
-    throw error;
-  } finally {
-    session.endSession();
-  }
+    return entry._id;
+  });
+  return getProductionEntryById(entryId);
 };
 
 const voidProduction = async (id, reason, userId) => {
@@ -367,14 +359,13 @@ const voidProduction = async (id, reason, userId) => {
   if (!entry) throw new AppError("Production entry not found", 404);
   if (entry.status !== "active") throw new AppError("Production entry is already voided", 400);
 
-  const session = await mongoose.startSession();
-  session.startTransaction();
-
-  try {
+  const entryId = await mongoose.connection.transaction(async session => {
+    await checkEntry(entry, session);
     const aggregatedRows = new Map();
     for (const row of entry.rows) {
+      if (!row.goodQuantity) continue;
       const key = row.towelTypeId.toString();
-      aggregatedRows.set(key, (aggregatedRows.get(key) || 0) + row.quantity);
+      aggregatedRows.set(key, (aggregatedRows.get(key) || 0) + row.goodQuantity);
     }
 
     const entryColorId = entry.rows[0].colorId;
@@ -418,10 +409,8 @@ const voidProduction = async (id, reason, userId) => {
     workerToUpdate.pendingBalance = workerToUpdate.totalEarnings - workerToUpdate.totalPaid;
     await workerToUpdate.save({ session });
 
-    const activeWarp = await Warp.findOne({
-      assignedMachineId: entry.machineId,
-      status: "active",
-    }).session(session);
+    const activeWarp = await Warp.findById(entry.warpId).session(session);
+    if (!activeWarp) throw new AppError("Original assignment is missing", 409);
 
     if (activeWarp) {
       const voidGood = entry.rows.reduce((sum, r) => sum + r.goodQuantity, 0);
@@ -431,14 +420,9 @@ const voidProduction = async (id, reason, userId) => {
       await activeWarp.save({ session });
     }
 
-    await session.commitTransaction();
-    return getProductionEntryById(entry._id);
-  } catch (error) {
-    await session.abortTransaction();
-    throw error;
-  } finally {
-    session.endSession();
-  }
+    return entry._id;
+  });
+  return getProductionEntryById(entryId);
 };
 
 const getProductionByDate = async (dateStr) => {

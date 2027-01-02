@@ -20,9 +20,17 @@ api.interceptors.request.use(
 
 // Response Interceptor: Handle 401 Unauthorized globally
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const path = response.config.url?.split('?')[0]
+    const listPaths = ['/workers', '/towel-types', '/colors', '/beams', '/customers', '/warps']
+    if (response.config.method === 'get' && listPaths.includes(path) && !Array.isArray(response.data?.data)) {
+      throw new Error('Incomplete list response. Reload this screen.')
+    }
+    return response
+  },
   (error) => {
-    if (error.response && error.response.status === 401) {
+    if (error.response?.status === 401 && useAuthStore.getState().token &&
+        error.config?.headers?.Authorization === 'Bearer ' + useAuthStore.getState().token) {
       // Token is expired or invalid, auto-logout
       useAuthStore.getState().logout();
     }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm, useWatch } from 'react-hook-form';
 import toast from 'react-hot-toast';
@@ -13,7 +13,7 @@ const RecordWorkerPaymentPage = () => {
   const [selectedWorkerDetails, setSelectedWorkerDetails] = useState(null);
   const [isLoadingWorkers, setIsLoadingWorkers] = useState(true);
   
-  const { register, control, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm({
+  const { register, control, handleSubmit, formState: { errors, isSubmitting } } = useForm({
     defaultValues: {
       workerId: '',
       paymentDate: new Date().toISOString().split('T')[0],
@@ -23,7 +23,7 @@ const RecordWorkerPaymentPage = () => {
     }
   });
 
-  const watchWorkerId = watch("workerId");
+  const watchWorkerId = useWatch({ control, name: "workerId" });
   const watchAmount = useWatch({ control, name: "amount" });
 
   useEffect(() => {
@@ -32,7 +32,7 @@ const RecordWorkerPaymentPage = () => {
         setIsLoadingWorkers(true);
         const res = await api.get('/workers?isActive=true');
         setWorkers(res.data.data);
-      } catch (err) {
+      } catch {
         toast.error('Failed to load workers');
       } finally {
         setIsLoadingWorkers(false);
@@ -50,7 +50,7 @@ const RecordWorkerPaymentPage = () => {
       try {
         const res = await api.get(`/workers/${watchWorkerId}`);
         setSelectedWorkerDetails(res.data.data);
-      } catch (err) {
+      } catch {
         toast.error('Failed to load worker details');
       }
     };

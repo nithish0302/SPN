@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
@@ -20,7 +20,7 @@ const WorkersProductionPage = () => {
         ]);
         setWorkers(workersRes.data.data);
         setActiveWarps(warpsRes.data.data.filter(w => w.assignedWorkerId));
-      } catch (err) {
+      } catch {
         toast.error('Failed to load production data');
       } finally {
         setIsLoading(false);
@@ -74,7 +74,7 @@ const WorkersProductionPage = () => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {workerStats.map(({ worker, machineCount, remainingTowels, activeWarpsCount }) => (
+        {workerStats.map(({ worker, machineCount, remainingTowels }) => (
           <div 
             key={worker._id} 
             onClick={() => navigate(`/production/workers/${worker._id}/machines`)}

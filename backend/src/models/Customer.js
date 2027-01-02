@@ -78,6 +78,7 @@ const customerSchema = new mongoose.Schema(
     rates: {
       type: [
         {
+          towelTypeId: { type: mongoose.Schema.Types.ObjectId, ref: "TowelType" },
           towelTypeName: { type: String, required: true },
           ratePerTowel: { type: Number, required: true }
         }

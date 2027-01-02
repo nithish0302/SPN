@@ -39,6 +39,8 @@ const invoiceItemSchema = new mongoose.Schema({
 
 const invoiceSchema = new mongoose.Schema(
   {
+    requestDigest: { type: String, select: false },
+    submissionKey: { type: String, unique: true, sparse: true, select: false },
     invoiceNumber: {
       type: String,
       required: true,
@@ -56,6 +58,16 @@ const invoiceSchema = new mongoose.Schema(
     customerName: {
       type: String,
       required: true,
+    },
+    // Optional for bills issued before seller snapshots were introduced.
+    companySnapshot: {
+      type: new mongoose.Schema({
+        companyName: String, address: String, gstin: String, phone: String,
+        email: String, bankName: String, bankAccountHolder: String,
+        bankAccountNo: String, bankIfsc: String, bankBranch: String,
+        declaration: String,
+      }, { _id: false }),
+      default: undefined,
     },
     customerSnapshot: {
       name: { type: String, default: "" },

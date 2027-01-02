@@ -1,6 +1,5 @@
 const express = require("express");
 const warpController = require("../controllers/warp.controller");
-const requireUser = require("../middleware/requireUser");
 const requireAdmin = require("../middleware/requireAdmin");
 const validate = require("../validators/validate");
 const {
@@ -13,6 +12,7 @@ const {
 } = require("../validators/warp.validator");
 
 const router = express.Router();
+router.use(require("../middleware/requireUser"));
 
 router.get(
   "/",
@@ -24,35 +24,30 @@ router.get("/:id", warpController.getWarp);
 
 router.post(
   "/",
-  requireUser,
   validate(validateCreateWarp, "body"),
   warpController.createWarp
 );
 
 router.patch(
   "/:id",
-  requireUser,
   validate(validateUpdateWarp, "body"),
   warpController.updateWarp
 );
 
 router.post(
   "/:id/assign",
-  requireUser,
   validate(validateAssignWarp, "body"),
   warpController.assignWarp
 );
 
 router.post(
   "/:id/transfer",
-  requireUser,
   validate(validateTransferWarp, "body"),
   warpController.transferWarp
 );
 
 router.post(
   "/:id/complete",
-  requireUser,
   validate(validateCompleteWarp, "body"),
   warpController.completeWarp
 );

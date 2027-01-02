@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import { useScreenLoad } from '../hooks/useScreenLoad'
+import { netConeWeight } from '../utils/coneWeight'
+import { useState } from 'react'
 import { AlertTriangle, Plus, TrendingDown, TrendingUp, Download } from 'lucide-react'
 import * as XLSX from 'xlsx'
 import { useNavigate } from 'react-router-dom'
@@ -45,10 +47,10 @@ export default function ConeStock() {
       .catch(() => {})
   }
 
-  useEffect(() => {
+  useScreenLoad(() => {
     fetchStocks()
     fetchWorkers()
-  }, [])
+  })
 
   const handleExport = () => {
     if (stocks.length === 0) return toast.error('No stock data to export')
@@ -88,26 +90,7 @@ export default function ConeStock() {
     XLSX.writeFile(workbook, "Cone_Stock_Ledger.xlsx")
   }
 
-  useEffect(() => {
-    const calcNet = (totalStr, numStr, type) => {
-      const total = Number(totalStr)
-      const num = Number(numStr)
-      if (isNaN(total) || isNaN(num)) return 0
-      const cardboardKg = type === 'small' ? 0.030 : 0.050
-      return Math.max(0, total - (cardboardKg * num))
-    }
-    
-    setIssueForm(f => ({
-      ...f,
-      netWeight: calcNet(f.totalWeight, f.numCones, f.cardboardType)
-    }))
-  }, [issueForm.totalWeight, issueForm.numCones, issueForm.cardboardType])
-
-  const openIssue = (stock) => {
-    setSelectedColor(stock)
-    setIssueForm({ workerId: '', totalWeight: '', numCones: '', cardboardType: 'small', netWeight: 0, override: false, overrideReason: '' })
-    setShowIssue(true)
-  }
+  const netWeight = netConeWeight(issueForm.totalWeight, issueForm.numCones, issueForm.cardboardType)
 
   const openReceive = (stock) => {
     setSelectedColor(stock)
@@ -129,12 +112,12 @@ export default function ConeStock() {
   // Issue: POST /cone-stocks/:colorId/issue  { workerId, netWeight, override? }
   const handleIssue = async () => {
     if (!issueForm.workerId) return toast.error('Please select a worker')
-    if (!issueForm.netWeight || Number(issueForm.netWeight) <= 0) return toast.error('Enter net weight (kg)')
+    if (!netWeight || Number(netWeight) <= 0) return toast.error('Enter net weight (kg)')
     setSaving(true)
     try {
       const body = {
         workerId: issueForm.workerId,
-        netWeight: Number(issueForm.netWeight),
+        netWeight: Number(netWeight),
       }
       if (issueForm.override && issueForm.overrideReason) {
         body.override = { reason: issueForm.overrideReason }
@@ -381,7 +364,7 @@ export default function ConeStock() {
           </div>
           <div>
             <p style={{ fontSize: '14px', margin: 0, color: '#16A34A', fontWeight: 600 }}>
-              Net Weight: {formatWeight(issueForm.netWeight)}
+              Net Weight: {formatWeight(netWeight)}
             </p>
           </div>
 

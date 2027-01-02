@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useScreenLoad } from '../../hooks/useScreenLoad'
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { Edit2, Eye } from 'lucide-react';
@@ -22,16 +23,16 @@ const CustomersPage = () => {
       setIsLoading(true);
       const res = await api.get('/customers');
       setCustomers(res.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load customers');
     } finally {
       setIsLoading(false);
     }
   };
 
-  useEffect(() => {
+  useScreenLoad(() => {
     fetchCustomers();
-  }, []);
+  });
 
   const handleOpenModal = (customer = null) => {
     setEditingCustomer(customer);

@@ -2,11 +2,16 @@ import { create } from 'zustand';
 
 // Attempt to parse existing data from localStorage on load
 const storedToken = localStorage.getItem('token');
-const storedUser = localStorage.getItem('user');
+let storedUser = null;
+try {
+  storedUser = JSON.parse(localStorage.getItem('user'));
+} catch {
+  localStorage.removeItem('user');
+}
 
 export const useAuthStore = create((set) => ({
   token: storedToken || null,
-  user: storedUser ? JSON.parse(storedUser) : null,
+  user: storedUser,
   isAuthenticated: !!storedToken,
 
   login: (token, user) => {

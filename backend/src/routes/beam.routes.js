@@ -4,6 +4,8 @@ const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
 
 const router = express.Router();
+router.use(require("../middleware/requireUser"));
+const requireAdmin = require("../middleware/requireAdmin");
 
 // GET /api/beams — all beams
 router.get("/", asyncHandler(async (req, res) => {
@@ -18,7 +20,7 @@ router.get("/available", asyncHandler(async (req, res) => {
 }));
 
 // POST /api/beams — create beam
-router.post("/", asyncHandler(async (req, res) => {
+router.post("/", requireAdmin, asyncHandler(async (req, res) => {
   const { beamNumber, notes } = req.body;
   if (!beamNumber || !beamNumber.trim()) {
     throw new AppError("Beam number is required", 400);
@@ -35,7 +37,7 @@ router.post("/", asyncHandler(async (req, res) => {
 }));
 
 // PUT /api/beams/:id — update beam status, beamNumber, or notes
-router.put("/:id", asyncHandler(async (req, res) => {
+router.put("/:id", requireAdmin, asyncHandler(async (req, res) => {
   const { status, notes, beamNumber } = req.body;
   const beam = await Beam.findById(req.params.id);
   if (!beam) throw new AppError("Beam not found", 404);
@@ -57,13 +59,14 @@ router.put("/:id", asyncHandler(async (req, res) => {
 }));
 
 // DELETE /api/beams/:id — only if status = 'available'
-router.delete("/:id", asyncHandler(async (req, res) => {
+router.delete("/:id", requireAdmin, asyncHandler(async (req, res) => {
   const beam = await Beam.findById(req.params.id);
   if (!beam) throw new AppError("Beam not found", 404);
   if (beam.status === "in-use") {
     throw new AppError("Cannot delete beam that is currently in use.", 400);
   }
-  await Beam.deleteOne({ _id: beam._id });
+  const deleted = await Beam.deleteOne({ _id: beam._id, status: "available" });
+  if (!deleted.deletedCount) throw new AppError("Beam availability changed", 409);
   res.json({ success: true, message: "Beam deleted" });
 }));
 

@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useScreenLoad } from '../hooks/useScreenLoad'
+import { useState } from 'react'
 import { Package, Plus } from 'lucide-react'
 import api from '../services/api'
 import toast from 'react-hot-toast'
@@ -25,7 +26,7 @@ export default function TowelStock() {
       .finally(() => setLoading(false))
   }
 
-  useEffect(() => { fetchStocks() }, [])
+  useScreenLoad(() => { fetchStocks() })
 
   const openAddSheet = async () => {
     setAddForm({ towelTypeId: '', colorId: '', quantity: '', notes: '' })

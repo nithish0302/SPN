@@ -1,3 +1,6 @@
+import { invoiceNotice } from './saveNotice'
+import { submitOnce } from './submitOnce'
+import { billingToday, invoiceLineError, invoiceTotals } from './billingMath'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Trash2, Save } from 'lucide-react'
@@ -12,15 +15,16 @@ export default function NewInvoicePage() {
   const [nextInvoiceNumber, setNextInvoiceNumber] = useState('')
   const [saving, setSaving] = useState(false)
   const [updatingRateForCustomer, setUpdatingRateForCustomer] = useState(false)
-  const [selectedCustomer, setSelectedCustomer] = useState(null)
 
   const [form, setForm] = useState({
     customerId: '',
-    invoiceDate: new Date().toISOString().split('T')[0],
+    invoiceDate: billingToday(),
     vehicleNumber: '',
     notes: '',
     rows: []
   })
+
+  const selectedCustomer = customers.find(c => c._id === form.customerId)
 
   // To track if a rate was manually changed and differs from customer profile
   const [rateChanges, setRateChanges] = useState({})
@@ -28,16 +32,28 @@ export default function NewInvoicePage() {
   useEffect(() => {
     Promise.all([
       api.get('/customers?isActive=true'),
-      api.get('/towel-types?isActive=true'),
-      api.get('/invoices/next-number')
-    ]).then(([custRes, ttRes, nextNumRes]) => {
+      api.get('/towel-types?isActive=true')
+    ]).then(([custRes, ttRes]) => {
       setCustomers(custRes.data.data || [])
       setTowelTypes(ttRes.data.data || [])
-      setNextInvoiceNumber(nextNumRes.data.data?.nextInvoiceNumber || '')
     }).catch(() => {
       toast.error('Failed to load form data')
     })
   }, [])
+
+  useEffect(() => {
+    const invoiceDate = form.invoiceDate
+    if (!invoiceDate) return
+    const controller = new AbortController()
+    api.get('/invoices/next-number', { params: { invoiceDate }, signal: controller.signal })
+      .then(res => {
+        if (!controller.signal.aborted) setNextInvoiceNumber(res.data.data.nextInvoiceNumber)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setNextInvoiceNumber('Assigned on save')
+      })
+    return () => controller.abort()
+  }, [form.invoiceDate])
 
   const handleAddRow = () => {
     setForm(f => ({
@@ -83,7 +99,7 @@ export default function NewInvoicePage() {
           // Lookup rate from customer if selected
           if (f.customerId) {
             const customer = customers.find(c => c._id === f.customerId)
-            const rateObj = customer?.rates?.find(r => r.towelTypeName === selectedType.name)
+            const rateObj = customer?.rates?.find(r => r.towelTypeId ? r.towelTypeId === selectedType?._id : r.towelTypeName === selectedType?.name)
             if (rateObj && rateObj.ratePerTowel !== undefined) {
               row.rate = rateObj.ratePerTowel
             } else {
@@ -101,7 +117,7 @@ export default function NewInvoicePage() {
         if (field === 'rate' && form.customerId && row.towelTypeId) {
           const customer = customers.find(c => c._id === form.customerId)
           const selectedType = towelTypes.find(t => t._id === row.towelTypeId)
-          const rateObj = customer?.rates?.find(r => r.towelTypeName === selectedType?.name)
+          const rateObj = customer?.rates?.find(r => r.towelTypeId ? r.towelTypeId === selectedType?._id : r.towelTypeName === selectedType?.name)
           const currentSavedRate = rateObj?.ratePerTowel
 
           if (value !== '' && Number(value) !== currentSavedRate) {
@@ -122,13 +138,13 @@ export default function NewInvoicePage() {
   }
 
   // Also recalculate rates if customer changes
-  const handleCustomerChange = async (customerId) => {
+  const handleCustomerChange = (customerId) => {
     setForm(f => {
       const customer = customers.find(c => c._id === customerId)
       const newRows = f.rows.map(row => {
         if (row.towelTypeId) {
           const selectedType = towelTypes.find(t => t._id === row.towelTypeId)
-          const rateObj = customer?.rates?.find(r => r.towelTypeName === selectedType?.name)
+          const rateObj = customer?.rates?.find(r => r.towelTypeId ? r.towelTypeId === selectedType?._id : r.towelTypeName === selectedType?.name)
           const rate = rateObj && rateObj.ratePerTowel !== undefined ? rateObj.ratePerTowel : ''
           return { ...row, rate }
         }
@@ -138,17 +154,6 @@ export default function NewInvoicePage() {
     })
     setRateChanges({})
 
-    if (!customerId) {
-      setSelectedCustomer(null)
-      return
-    }
-    try {
-      const res = await api.get(`/customers/${customerId}`)
-      const c = res.data.data
-      setSelectedCustomer(c)
-    } catch {
-      // silent fail — invoice can still be created
-    }
   }
 
   const handleUpdateCustomerRate = async (index) => {
@@ -159,17 +164,10 @@ export default function NewInvoicePage() {
     setUpdatingRateForCustomer(true)
     try {
       const selectedType = towelTypes.find(t => t._id === row.towelTypeId)
-      const newRates = [...(customer.rates || [])]
-      const existingIdx = newRates.findIndex(r => r.towelTypeName === selectedType.name)
-      if (existingIdx >= 0) {
-        newRates[existingIdx].ratePerTowel = Number(row.rate)
-      } else {
-        newRates.push({ towelTypeName: selectedType.name, ratePerTowel: Number(row.rate) })
-      }
-
-      await api.put(`/customers/${customer._id}`, { rates: newRates })
-
-      // Update local state
+      const result = await api.put('/customers/' + customer._id + '/rate', {
+        towelTypeId: selectedType._id, rate: Number(row.rate)
+      })
+      const newRates = result.data.data
       setCustomers(prev => prev.map(c =>
         c._id === customer._id ? { ...c, rates: newRates } : c
       ))
@@ -188,10 +186,7 @@ export default function NewInvoicePage() {
   }
 
   const totalTowels = form.rows.reduce((sum, r) => sum + (Number(r.quantity) || 0), 0)
-  const subTotal = form.rows.reduce((sum, r) => sum + (Number(r.quantity || 0) * Number(r.rate || 0)), 0)
-  const sgstAmount = subTotal * 0.025
-  const cgstAmount = subTotal * 0.025
-  const totalAmount = subTotal + sgstAmount + cgstAmount
+  const { subTotal, sgstAmount, cgstAmount, totalAmount } = invoiceTotals(form.rows)
 
   const handleSubmit = async () => {
     if (!form.customerId) return toast.error('Select a customer')
@@ -200,12 +195,8 @@ export default function NewInvoicePage() {
 
     // validate rows
     for (let i = 0; i < form.rows.length; i++) {
-      const row = form.rows[i]
-      if (!row.towelTypeId) return toast.error(`Row ${i + 1}: Select a towel type`)
-      if (!row.description) return toast.error(`Row ${i + 1}: Description is required`)
-      if (!row.hsnCode) return toast.error(`Row ${i + 1}: HSN Code is required`)
-      if (!row.quantity || Number(row.quantity) <= 0) return toast.error(`Row ${i + 1}: Enter valid quantity`)
-      if (!row.rate || Number(row.rate) < 0) return toast.error(`Row ${i + 1}: Enter valid rate`)
+      const message = invoiceLineError(form.rows[i])
+      if (message) return toast.error(`Row ${i + 1}: ${message}`)
     }
 
     setSaving(true)
@@ -217,14 +208,16 @@ export default function NewInvoicePage() {
         notes: form.notes,
         rows: form.rows.map(r => ({
           towelTypeId: r.towelTypeId,
-          description: r.description,
-          hsnCode: r.hsnCode,
+          description: r.description.trim(),
+          hsnCode: r.hsnCode.trim(),
           quantity: Number(r.quantity),
           rate: Number(r.rate)
         }))
       }
-      const res = await api.post('/invoices', payload)
-      toast.success('Invoice created!')
+      const res = await submitOnce('/invoices', payload)
+      const [level, message] = invoiceNotice(res)
+      toast[level](message)
+      if (!res.data?.data?._id) return
       navigate(`/billing/${res.data.data._id}`, { replace: true })
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to create invoice')
@@ -243,7 +236,7 @@ export default function NewInvoicePage() {
             <input
               className="form-input"
               type="text"
-              value={nextInvoiceNumber || 'Loading...'}
+              aria-label="Invoice number" value={nextInvoiceNumber || 'Loading...'}
               readOnly
               disabled
               style={{
@@ -259,7 +252,7 @@ export default function NewInvoicePage() {
             <label className="form-label">Customer *</label>
             <select
               className="form-input"
-              value={form.customerId}
+              aria-label="Customer" value={form.customerId}
               onChange={e => handleCustomerChange(e.target.value)}
             >
               <option value="">Select Customer</option>
@@ -280,8 +273,12 @@ export default function NewInvoicePage() {
             <input
               className="form-input"
               type="date"
-              value={form.invoiceDate}
-              onChange={e => setForm(f => ({ ...f, invoiceDate: e.target.value }))}
+              aria-label="Invoice date" value={form.invoiceDate}
+              onChange={e => {
+                const invoiceDate = e.target.value
+                setNextInvoiceNumber('')
+                setForm(f => ({ ...f, invoiceDate }))
+              }}
             />
           </div>
           <div style={{ marginTop: '16px' }}>
@@ -290,7 +287,7 @@ export default function NewInvoicePage() {
               className="form-input"
               type="text"
               placeholder="e.g. TN33AB1234"
-              value={form.vehicleNumber}
+              aria-label="Vehicle number" value={form.vehicleNumber}
               onChange={e => setForm(f => ({ ...f, vehicleNumber: e.target.value }))}
             />
           </div>
@@ -311,7 +308,7 @@ export default function NewInvoicePage() {
             {form.rows.map((row, i) => (
               <div key={i} style={{ border: '1px solid #E5E7EB', borderRadius: '8px', padding: '12px', position: 'relative' }}>
                 <button
-                  onClick={() => handleRemoveRow(i)}
+                  aria-label={"Remove item " + (i + 1)} onClick={() => handleRemoveRow(i)}
                   style={{ position: 'absolute', top: '12px', right: '12px', background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', zIndex: 2 }}
                 >
                   <Trash2 size={16} />
@@ -321,7 +318,7 @@ export default function NewInvoicePage() {
                   <label className="form-label">Towel Type *</label>
                   <select
                     className="form-input"
-                    value={row.towelTypeId}
+                    aria-label="Towel type" value={row.towelTypeId}
                     onChange={e => handleRowChange(i, 'towelTypeId', e.target.value)}
                   >
                     <option value="">Select Type</option>
@@ -338,7 +335,7 @@ export default function NewInvoicePage() {
                     <label className="form-label">Description *</label>
                     <input
                       className="form-input"
-                      value={row.description}
+                      aria-label="Description" value={row.description}
                       onChange={e => handleRowChange(i, 'description', e.target.value)}
                       placeholder="e.g. Cotton 380 GSM"
                     />
@@ -347,7 +344,7 @@ export default function NewInvoicePage() {
                     <label className="form-label">HSN Code *</label>
                     <input
                       className="form-input"
-                      value={row.hsnCode}
+                      aria-label="HSN code" value={row.hsnCode}
                       onChange={e => handleRowChange(i, 'hsnCode', e.target.value)}
                     />
                   </div>
@@ -360,7 +357,7 @@ export default function NewInvoicePage() {
                       className="form-input"
                       type="number"
                       placeholder="0"
-                      value={row.quantity}
+                      aria-label="Quantity" value={row.quantity}
                       onChange={e => handleRowChange(i, 'quantity', e.target.value)}
                     />
                   </div>
@@ -370,7 +367,7 @@ export default function NewInvoicePage() {
                       className="form-input"
                       type="number"
                       placeholder="0.00"
-                      value={row.rate}
+                      aria-label="Unit price" value={row.rate}
                       onChange={e => handleRowChange(i, 'rate', e.target.value)}
                     />
                   </div>
@@ -426,7 +423,7 @@ export default function NewInvoicePage() {
             <textarea
               className="form-input"
               rows={2}
-              value={form.notes}
+              aria-label="Notes" value={form.notes}
               onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
               placeholder="Any additional notes..."
             />

@@ -1,4 +1,3 @@
-import React from 'react'
 
 function getInitials(name = '') {
   return name.split(' ').slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('')

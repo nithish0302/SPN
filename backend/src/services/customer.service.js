@@ -63,7 +63,29 @@ const toggleCustomerStatus = async (id, isActive, userId) => {
   return getCustomerById(customer._id);
 };
 
+async function updateRate(id, data, userId) {
+  const type = await require("../models").TowelType.findOne({
+    _id: toObjectId(data.towelTypeId, "towel type"), isActive: true
+  });
+  if (!type || !Number.isFinite(data.rate) || data.rate <= 0 || !/^\d+(\.\d{1,2})?$/.test(String(data.rate))) {
+    throw new AppError("Choose an active type and a positive price with up to two decimals", 400);
+  }
+  const customer = await Customer.findById(toObjectId(id, "customer"));
+  if (!customer?.isActive) throw new AppError("Active customer required", 400);
+  const rate = customer.rates.find(r => r.towelTypeId ? r.towelTypeId.equals(type._id) : r.towelTypeName === type.name);
+  const fields = { towelTypeId: type._id, towelTypeName: type.name, ratePerTowel: data.rate };
+  if (rate) Object.assign(rate, fields);
+  else customer.rates.push(fields);
+  const saved = await Customer.findOneAndUpdate(
+    { _id: customer._id, updatedAt: customer.updatedAt, isActive: true },
+    { $set: { rates: customer.rates, updatedBy: userId } }, { new: true, runValidators: true }
+  );
+  if (!saved) throw new AppError("Prices changed. Reload the customer.", 409);
+  return saved.rates;
+}
+
 module.exports = {
+  updateRate,
   listCustomers,
   getCustomerById,
   createCustomer,

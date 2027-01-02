@@ -1,4 +1,8 @@
-import React, { useState, useEffect } from 'react'
+import { receiptNotice } from './saveNotice'
+import { submitOnce } from './submitOnce'
+import { historicalSettings } from './historicalSettings'
+import { billingToday, receiptRemainder } from './billingMath'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Search, FileText, CheckCircle, CreditCard, Printer, ArrowUpDown, Calendar, CalendarRange, Download } from 'lucide-react'
 import api from '../../services/api'
@@ -54,30 +58,31 @@ export default function BillingPage() {
   const [selectedInvoice, setSelectedInvoice] = useState(null)
   const [paymentForm, setPaymentForm] = useState({
     amount: '',
-    paymentDate: new Date().toISOString().split('T')[0],
+    paymentDate: billingToday(),
     paymentMode: 'NEFT',
     notes: ''
   })
   const [savingPayment, setSavingPayment] = useState(false)
 
-  const fetchInvoices = async (p, s, order = sortOrder) => {
+  const fetchInvoices = async (p, s, order, signal) => {
     try {
       setLoading(true)
-      const res = await api.get('/invoices', { params: { page: p, limit: 10, search: s, sortOrder: order } })
+      const res = await api.get('/invoices', { signal, params: { page: p, limit: 10, search: s, sortOrder: order } })
       setInvoices(res.data.data.invoices)
       setTotalPages(res.data.data.totalPages || 1)
     } catch {
-      toast.error('Failed to fetch invoices')
+      if (!signal?.aborted) toast.error('Failed to fetch invoices')
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) setLoading(false)
     }
   }
 
   useEffect(() => {
+    const controller = new AbortController()
     const timer = setTimeout(() => {
-      fetchInvoices(page, search, sortOrder)
+      fetchInvoices(page, search, sortOrder, controller.signal)
     }, 300)
-    return () => clearTimeout(timer)
+    return () => { clearTimeout(timer); controller.abort() }
   }, [page, search, sortOrder])
 
   const handleSearch = (e) => {
@@ -100,7 +105,7 @@ export default function BillingPage() {
   }
 
   const openRangeExportSheet = () => {
-    const todayStr = new Date().toISOString().split('T')[0]
+    const todayStr = billingToday()
     if (!rangeFromDate) setRangeFromDate(todayStr)
     if (!rangeToDate) setRangeToDate(todayStr)
     setRangeProgress('')
@@ -120,12 +125,13 @@ export default function BillingPage() {
     setExportingMonthly(true)
     setMonthlyProgress('Fetching invoices...')
     try {
-      const [expRes, setRes] = await Promise.all([
-        api.get('/invoices/export', { params: { month: m, year: y } }),
-        api.get('/settings'),
-      ])
-      const list = expRes.data.data?.invoices || []
-      const settings = setRes.data.data
+      const expRes = await api.get('/invoices/export', { params: { month: m, year: y } })
+      const list = expRes.data.data?.invoices
+      if (!Array.isArray(list) || list.length !== expRes.data.data.count) {
+        throw new Error('Incomplete invoice list. Please retry the export.')
+      }
+      const settings = await historicalSettings(list)
+      if (list.length && !settings) return
       if (list.length === 0) {
         toast.error(`No invoices found for ${MONTH_NAMES[m - 1]} ${y}`)
         return
@@ -162,12 +168,13 @@ export default function BillingPage() {
     setExportingRange(true)
     setRangeProgress('Fetching invoices...')
     try {
-      const [expRes, setRes] = await Promise.all([
-        api.get('/invoices/export', { params: { startDate: rangeFromDate, endDate: rangeToDate } }),
-        api.get('/settings'),
-      ])
-      const list = expRes.data.data?.invoices || []
-      const settings = setRes.data.data
+      const expRes = await api.get('/invoices/export', { params: { startDate: rangeFromDate, endDate: rangeToDate } })
+      const list = expRes.data.data?.invoices
+      if (!Array.isArray(list) || list.length !== expRes.data.data.count) {
+        throw new Error('Incomplete invoice list. Please retry the export.')
+      }
+      const settings = await historicalSettings(list)
+      if (list.length && !settings) return
       if (list.length === 0) {
         toast.error(`No invoices found between ${rangeFromDate} and ${rangeToDate}`)
         return
@@ -210,7 +217,7 @@ export default function BillingPage() {
 
     setSavingPayment(true)
     try {
-      await api.post('/payments', {
+      const result = await submitOnce('/payments', {
         customerId: selectedInvoice.customerId,
         invoiceId: selectedInvoice._id,
         amount: amt,
@@ -218,9 +225,10 @@ export default function BillingPage() {
         paymentMode: paymentForm.paymentMode,
         notes: paymentForm.notes
       })
-      toast.success('Payment recorded successfully')
+      const [level, message] = receiptNotice(result)
+      toast[level](message)
       setShowPaymentSheet(false)
-      fetchInvoices(page, search)
+      fetchInvoices(page, search, sortOrder)
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to record payment')
     } finally {
@@ -230,11 +238,10 @@ export default function BillingPage() {
 
   const openPaymentSheet = (inv, e) => {
     e.stopPropagation()
-    const remaining = (inv.totalAmount || 0) - (inv.totalPaid || 0)
     setSelectedInvoice(inv)
     setPaymentForm({
-      amount: remaining > 0 ? remaining : '',
-      paymentDate: new Date().toISOString().split('T')[0],
+      amount: receiptRemainder(inv),
+      paymentDate: billingToday(),
       paymentMode: 'NEFT',
       notes: ''
     })
@@ -250,7 +257,7 @@ export default function BillingPage() {
           </button>
 
           {/* Export options */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+          <div className="billing-export-actions" style={{ display: 'grid', gap: '8px' }}>
             <button
               type="button"
               className="btn-secondary"
@@ -357,7 +364,7 @@ export default function BillingPage() {
                     <span>{inv.date ? format(new Date(inv.date), 'dd MMM yyyy') : '—'}</span>
                   </div>
                   
-                  <div style={{ marginTop: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ marginTop: '6px', display: 'flex', flexWrap: 'wrap', rowGap: '6px', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <span style={{
                         fontSize: '10px',
@@ -387,7 +394,7 @@ export default function BillingPage() {
                     </div>
                     
                     {isMobile && (
-                      <div style={{ display: 'flex', gap: '6px' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         <button 
                           className="btn-secondary" 
                           style={{ padding: '3px 10px', fontSize: '12px', borderColor: '#D1D5DB', color: '#4B5563', background: '#F9FAFB', display: 'flex', alignItems: 'center', gap: '4px', borderRadius: '6px' }}

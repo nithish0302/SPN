@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useScreenLoad } from '../hooks/useScreenLoad'
+import { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Search, Users, ChevronRight } from 'lucide-react'
 import api from '../services/api'
@@ -32,7 +33,7 @@ export default function Workers() {
     }
   }
 
-  useEffect(() => { fetchAll() }, [])
+  useScreenLoad(() => { fetchAll() })
 
   const filtered = useMemo(() =>
     workers.filter(w => w.name.toLowerCase().includes(search.toLowerCase())),

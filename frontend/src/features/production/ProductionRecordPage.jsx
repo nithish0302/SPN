@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import toast from 'react-hot-toast';
@@ -19,7 +19,7 @@ const ProductionRecordPage = () => {
   const [activeWarp, setActiveWarp] = useState(null);
   const [isLoadingWarp, setIsLoadingWarp] = useState(false);
   
-  const { register, control, handleSubmit, watch, setValue, formState: { errors, isSubmitting } } = useForm({
+  const { register, control, handleSubmit, setValue, formState: { errors, isSubmitting } } = useForm({
     defaultValues: {
       workerId: '',
       machineId: '',
@@ -34,7 +34,7 @@ const ProductionRecordPage = () => {
     name: "rows"
   });
 
-  const watchMachineId = watch("machineId");
+  const watchMachineId = useWatch({ control, name: "machineId" });
   const formRows = useWatch({
     control,
     name: "rows",
@@ -65,7 +65,7 @@ const ProductionRecordPage = () => {
           }
         }
 
-      } catch (err) {
+      } catch {
         toast.error('Failed to load initial data');
       } finally {
         setIsLoadingData(false);
@@ -94,7 +94,7 @@ const ProductionRecordPage = () => {
           setIsLoadingWarp(true);
           const workerRes = await api.get(`/workers/${wId}`);
           setSelectedWorkerDetails(workerRes.data.data);
-        } catch (err) {
+        } catch {
           toast.error('Failed to load worker rate');
         } finally {
           setIsLoadingWarp(false);

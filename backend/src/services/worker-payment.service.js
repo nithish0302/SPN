@@ -22,7 +22,7 @@ const listWorkerPayments = async (filters = {}, pagination = { page: 1, limit: 5
 
   const [payments, total] = await Promise.all([
     WorkerPayment.find(query)
-      .sort({ paymentDate: -1, createdAt: -1 })
+      .sort({ paymentDate: -1, createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
       .populate(populateAudit),

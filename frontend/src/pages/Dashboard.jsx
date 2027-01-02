@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, Plus, ChevronRight, FileText, Package, Layers } from 'lucide-react'
 import api from '../services/api'
@@ -19,14 +19,14 @@ export default function Dashboard() {
       .then(res => setData(res.data.data))
       .catch(() => toast.error(t('error')))
       .finally(() => setLoading(false))
-  }, [])
+  }, [t])
 
   const hour = new Date().getHours()
   const greeting = hour < 12 ? '🌅 Good morning' : hour < 17 ? '☀️ Good afternoon' : '🌙 Good evening'
 
   return (
     <MainLayout>
-      <div className="page-content">
+      <div className="page-content compact-screen">
         {/* Greeting */}
         <div style={{ marginBottom: '20px' }}>
           <p style={{ fontSize: '13px', color: 'var(--color-muted-text)', margin: '0 0 2px' }}>{greeting}</p>
@@ -51,15 +51,15 @@ export default function Dashboard() {
             </>
           ) : (
             <>
-              <div className="stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/assignments')}>
+              <button type="button" className="stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/assignments')}>
                 <div className="stat-number">{data?.activeAssignmentCount ?? 0}</div>
                 <div className="stat-label">{t('activeAssignments')}</div>
-              </div>
-              <div className="stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/workers')}>
+              </button>
+              <button type="button" className="stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/workers')}>
                 <div className="stat-number">{data?.activeWorkerCount ?? 0}</div>
                 <div className="stat-label">{t('workersActive')}</div>
-              </div>
-              <div
+              </button>
+              <button type="button"
                 className="stat-card"
                 style={{ cursor: 'pointer', background: data?.totalPendingBalance > 0 ? '#fbf5e6' : undefined, borderColor: data?.totalPendingBalance > 0 ? 'var(--color-champagne-gold)' : undefined }}
                 onClick={() => navigate('/payments')}
@@ -68,11 +68,11 @@ export default function Dashboard() {
                   ₹{(data?.totalPendingBalance ?? 0).toLocaleString()}
                 </div>
                 <div className="stat-label" style={{ color: data?.totalPendingBalance > 0 ? 'var(--color-antique-gold)' : undefined }}>Pending Payments</div>
-              </div>
-              <div className="stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/inventory/cone-stock')}>
+              </button>
+              <button type="button" className="stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/inventory/cone-stock')}>
                 <div className="stat-number" style={{ color: data?.lowStockCones?.length > 0 ? 'var(--color-antique-gold)' : undefined }}>{data?.lowStockCones?.length ?? 0}</div>
                 <div className="stat-label" style={{ color: data?.lowStockCones?.length > 0 ? 'var(--color-antique-gold)' : undefined }}>{t('lowConeStock')}</div>
-              </div>
+              </button>
             </>
           )}
         </div>
@@ -87,11 +87,11 @@ export default function Dashboard() {
             </>
           ) : (
             <>
-              <div className="stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/billing')}>
+              <button type="button" className="stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/billing')}>
                 <div className="stat-number">₹{(data?.totalInvoicedThisMonth ?? 0).toLocaleString('en-IN')}</div>
                 <div className="stat-label">This Month Invoiced</div>
-              </div>
-              <div
+              </button>
+              <button type="button"
                 className="stat-card"
                 style={{ cursor: 'pointer', background: data?.totalCustomerPending > 0 ? '#fbf5e6' : undefined, borderColor: data?.totalCustomerPending > 0 ? 'var(--color-champagne-gold)' : undefined }}
                 onClick={() => navigate('/billing')}
@@ -100,11 +100,11 @@ export default function Dashboard() {
                   ₹{(data?.totalCustomerPending ?? 0).toLocaleString('en-IN')}
                 </div>
                 <div className="stat-label" style={{ color: data?.totalCustomerPending > 0 ? 'var(--color-antique-gold)' : undefined }}>Pending Payments</div>
-              </div>
-              <div className="stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/billing')}>
+              </button>
+              <button type="button" className="stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/billing')}>
                 <div className="stat-number">{data?.invoicesThisMonthCount ?? 0}</div>
                 <div className="stat-label">Invoices This Month</div>
-              </div>
+              </button>
             </>
           )}
         </div>
@@ -112,7 +112,7 @@ export default function Dashboard() {
         {/* Quick Actions */}
         <div style={{ marginBottom: '20px' }}>
           <p className="section-title">Quick Actions</p>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: '8px' }}>
             <button
               onClick={() => navigate('/billing')}
               style={{ background: '#ffffff', border: '1px solid rgba(138, 100, 20, 0.3)', padding: '12px 8px', borderRadius: '12px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}

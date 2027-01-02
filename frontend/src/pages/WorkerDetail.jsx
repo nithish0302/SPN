@@ -1,4 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useScreenLoad } from '../hooks/useScreenLoad'
+import { billingToday } from '../features/billing/billingMath'
+import { allWorkerPayments } from '../services/workerPayments'
+import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Plus, Phone, CreditCard, Settings, MoreVertical, Trash2, Pencil, Download } from 'lucide-react'
 import * as XLSX from 'xlsx'
@@ -23,6 +26,7 @@ export default function WorkerDetail() {
   const [activeWarps, setActiveWarps] = useState([])
   const [rates, setRates] = useState([])
   const [payments, setPayments] = useState([])
+  const [historyFailed, setHistoryFailed] = useState(false)
   const [productions, setProductions] = useState([])
   const [towelTypes, setTowelTypes] = useState([])
   const [loading, setLoading] = useState(true)
@@ -42,45 +46,45 @@ export default function WorkerDetail() {
   const [editName, setEditName] = useState('')
   const [machineLabel, setMachineLabel] = useState('')
   const [rateForm, setRateForm] = useState({}) // { [towelTypeId]: 'rate' }
-  const [paymentForm, setPaymentForm] = useState({ amount: '', paymentDate: new Date().toISOString().split('T')[0], productionDate: new Date().toISOString().split('T')[0], notes: '' })
+  const [paymentForm, setPaymentForm] = useState({ amount: '', paymentDate: billingToday(), productionDate: billingToday(), notes: '' })
   const [saving, setSaving] = useState(false)
 
-  const fetchAll = async () => {
+  const fetchAll = async (signal) => {
     try {
       setLoading(true)
-      const [wRes, mRes, warpsRes, ratesRes, payRes] = await Promise.all([
+      const [wRes, mRes, warpsRes, ratesRes, payRes, history] = await Promise.all([
         api.get(`/workers/${id}`),
         api.get(`/workers/${id}/machines`),
         api.get(`/warps?workerId=${id}&status=active`),
         api.get(`/workers/${id}/rates`),
-        api.get(`/worker-payments?workerId=${id}`)
+        allWorkerPayments(id),
+        api.get('/production', { params: { workerId: id }, signal })
+          .then(res => res.data?.data)
+          .catch(() => null)
       ])
       
+      if (signal?.aborted) return
+      const complete = Array.isArray(history) && history.every(entry =>
+        entry && String(entry.workerId?._id ?? entry.workerId) === id &&
+        (entry.status === 'voided' || (Number.isFinite(Date.parse(entry.productionDate)) &&
+          Number.isFinite(entry.totalEarningsAmount))))
+      setHistoryFailed(!complete)
+      setProductions(complete ? history : [])
       setWorker(wRes.data?.data || wRes.data || null)
       setMachines(mRes.data?.data || mRes.data || [])
       setActiveWarps(warpsRes.data?.data || warpsRes.data || [])
       setRates(ratesRes.data?.data || ratesRes.data || [])
       
-      const payData = payRes.data?.data || payRes.data
-      setPayments(Array.isArray(payData) ? payData : (payData?.payments || []))
+      setPayments(payRes)
     } catch {
+      if (signal?.aborted) return
       toast.error(t('error'))
       setWorker(null)
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) setLoading(false)
     }
   }
 
-  const fetchProductions = async () => {
-    try {
-      const productionsRes = await api.get(`/workers/${id}/production-by-date`)
-      const prodData = productionsRes.data?.data || productionsRes.data
-      // In the new API structure, the array is directly returned or in a data wrapper
-      setProductions(Array.isArray(prodData) ? prodData : (prodData?.entries || []))
-    } catch {
-      setProductions([])
-    }
-  }
   // Fetch towel types separately so it never blocks the main worker data from loading
   const fetchTowelTypes = async () => {
     try {
@@ -92,13 +96,13 @@ export default function WorkerDetail() {
     }
   }
 
-  useEffect(() => { 
-    fetchAll()
-    fetchProductions()
+  useScreenLoad((signal) => {
+    fetchAll(signal)
     fetchTowelTypes()
-  }, [id])
+  }, id)
 
   const handleExport = () => {
+    if (historyFailed || worker?._id !== id || loading) return toast.error('Wait for the full ledger')
     if (!worker) return toast.error('Worker data not loaded')
     const dailyLedger = {}
     productions.forEach(p => {
@@ -130,7 +134,7 @@ export default function WorkerDetail() {
       }
       day.payments.forEach(p => {
         runningBalance -= (p.amount || 0)
-        exportData.push({ Date: dateStr, Description: `Payment ${p.notes ? `(${p.notes})` : ''}`, Amount: -(p.amount || 0), 'Balance': runningBalance })
+        exportData.push({ Date: dateStr, 'Payment Date': p.paymentDate?.slice(0,10), Description: `Payment ${p.notes ? `(${p.notes})` : ''}`, Amount: -(p.amount || 0), 'Balance': runningBalance })
       })
     })
 
@@ -204,7 +208,7 @@ export default function WorkerDetail() {
           perTowelRate: Number(rate),
           towelTypeId,
           towelTypeName: towelType?.name,
-          effectiveFrom: new Date().toISOString().split('T')[0]
+          effectiveFrom: billingToday()
         })
       }
       if (!updatedAny) {
@@ -235,7 +239,7 @@ export default function WorkerDetail() {
       })
       toast.success('Payment recorded!')
       setShowAddPayment(false)
-      setPaymentForm({ amount: '', paymentDate: new Date().toISOString().split('T')[0], productionDate: new Date().toISOString().split('T')[0], notes: '' })
+      setPaymentForm({ amount: '', paymentDate: billingToday(), productionDate: billingToday(), notes: '' })
       fetchAll()
     } catch (err) {
       toast.error(err.response?.data?.message || t('error'))
@@ -528,6 +532,13 @@ export default function WorkerDetail() {
 
             {/* ─── PAYMENTS TAB ─── */}
             {activeTab === 'payments' && (() => {
+              if (loading || worker?._id !== id) return <p role="status">Loading ledger…</p>
+              if (historyFailed) return (
+                <div role="alert">
+                  <p>Production history is unavailable. Reload to see the balance and export the ledger.</p>
+                  <button className="btn-secondary" onClick={() => fetchAll()}>Retry</button>
+                </div>
+              )
               const dailyLedger = {}
               productions.forEach(p => {
                 if (p.status === 'voided') return
@@ -549,7 +560,7 @@ export default function WorkerDetail() {
                   <button className="btn-primary" onClick={() => setShowAddPayment(true)}>
                     <Plus size={16} /> {t('recordPayment')}
                   </button>
-                  <button className="btn-secondary" style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }} onClick={handleExport}>
+                  <button className="btn-secondary" style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }} disabled={historyFailed || loading || worker?._id !== id} onClick={handleExport}>
                     <Download size={16} /> Export
                   </button>
                 </div>
@@ -572,7 +583,7 @@ export default function WorkerDetail() {
                         <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #E5E7EB' }}>
                           {day.payments.map(p => (
                             <div key={p._id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginTop: '4px' }}>
-                              <span style={{ color: '#6B7280' }}>Payment {p.notes ? `(${p.notes})` : ''}</span>
+                              <span style={{ color: '#6B7280' }}>Paid {p.paymentDate?.slice(0,10)} {p.notes ? `(${p.notes})` : ''}</span>
                               <span style={{ fontWeight: 500, color: '#16A34A' }}>₹{p.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                             </div>
                           ))}

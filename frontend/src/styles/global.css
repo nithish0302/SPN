@@ -699,3 +699,53 @@
     display: flex;
   }
 }
+
+/* Keep dashboard cards and inventory actions inside narrow screens. */
+.compact-screen button.stat-card { text-align: inherit; font-family: inherit; }
+@media screen and (max-width: 440px) {
+  .compact-screen, .compact-screen .stat-grid > *, .compact-screen div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .compact-screen .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .compact-screen .stat-number { white-space: normal; font-size: clamp(16px, 5vw, 22px); }
+  .compact-screen button { white-space: normal; min-height: 28px; }
+  .compact-screen input, .compact-screen select { max-width: 100%; min-width: 0; }
+}
+
+@media screen {
+  .page-content button[aria-label], .page-content button[title] { min-height: 28px; min-width: 28px; }
+  button:focus-visible, summary:focus-visible { outline: 2px solid #79540c; outline-offset: 2px; }
+}
+
+@media screen and (max-width: 980px) {
+  .compact-screen .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .compact-screen .stat-card { min-width: 0; overflow-wrap: anywhere; }
+  .compact-screen .stat-number { white-space: normal; }
+}
+@media screen and (max-width: 380px) {
+  .wrap-actions span { display: none; }
+}
+@media screen {
+  .topbar button, .page-content button { min-height: 28px; min-width: 28px; }
+}
+
+@media screen and (max-width: 319px) {
+  .topbar .topbar-mobile-logo { display: none !important; }
+  .topbar {
+    height: auto;
+    min-height: calc(56px + env(safe-area-inset-top, 0px));
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  .billing-export-actions { grid-template-columns: 1fr; }
+}
+
+@media screen and (min-width: 320px), print {
+  .billing-export-actions { grid-template-columns: 1fr 1fr; }
+}
+
+@media print {
+  .app-notifications { display: none !important; }
+}

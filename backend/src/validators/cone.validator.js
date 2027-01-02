@@ -108,6 +108,13 @@ const validateReturnForWarp = (body) => {
   const quantityKg = validatePositiveNumber(body.quantityKg, "quantityKg", errors);
 
   const value = { warpId, colorName, quantityKg };
+  if (typeof colorName !== "string" || !Number.isFinite(quantityKg)) errors.push("Invalid movement");
+  if (body.targetWarpId) {
+    value.targetWarpId = validateObjectIdField(body.targetWarpId, "targetWarpId", errors);
+    if (String(value.targetWarpId) === String(warpId)) errors.push("Choose a different assignment");
+  }
+  value.returnToStock = body.returnToStock === true;
+  if (value.returnToStock && value.targetWarpId) errors.push("Choose one destination");
 
   if (body.movementDate) {
     const d = new Date(body.movementDate);

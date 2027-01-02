@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useScreenLoad } from '../../hooks/useScreenLoad';
+import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
 import { ArrowLeft, CheckCircle, ArrowRightLeft, Target, TrendingUp, AlertTriangle } from 'lucide-react';
@@ -28,15 +29,16 @@ const MachineDetailsPage = () => {
   const [machines, setMachines] = useState([]);
   
   // Add Production Form
-  const { register: regProd, handleSubmit: handleProdSubmit, reset: resetProd, formState: { errors: errProd, isSubmitting: isSubmittingProd } } = useForm({
+  const { register: regProd, handleSubmit: handleProdSubmit, reset: resetProd, formState: { isSubmitting: isSubmittingProd } } = useForm({
     defaultValues: { goodTowels: '', defectiveTowels: '', notes: '' }
   });
 
   // Transfer Form
-  const { register: regTrans, handleSubmit: handleTransSubmit, watch: watchTrans, reset: resetTrans, formState: { errors: errTrans, isSubmitting: isSubmittingTrans } } = useForm();
+  const { register: regTrans, handleSubmit: handleTransSubmit, control: transferControl, reset: resetTrans, formState: { isSubmitting: isSubmittingTrans } } = useForm();
   
   // Complete Form
-  const { register: regComp, handleSubmit: handleCompSubmit, formState: { errors: errComp, isSubmitting: isSubmittingComp } } = useForm();
+  const targetWorker = useWatch({ control: transferControl, name: "toWorkerId" });
+  const { register: regComp, handleSubmit: handleCompSubmit, formState: { isSubmitting: isSubmittingComp } } = useForm();
 
   const fetchMachineData = async () => {
     try {
@@ -47,18 +49,18 @@ const MachineDetailsPage = () => {
       ]);
       setWarp(warpRes.data.data);
       setProductionHistory(prodRes.data.data.filter(p => p.status === 'active'));
-    } catch (err) {
+    } catch {
       toast.error('Failed to load machine details');
     } finally {
       setIsLoading(false);
     }
   };
 
-  useEffect(() => {
+  useScreenLoad(() => {
     if (machineId && warpId) {
       fetchMachineData();
     }
-  }, [machineId, warpId]);
+  }, JSON.stringify([machineId, warpId]));
 
   const loadTransferMasters = async () => {
     try {
@@ -68,7 +70,7 @@ const MachineDetailsPage = () => {
       ]);
       setWorkers(wRes.data.data);
       setMachines(mRes.data.data);
-    } catch (error) {
+    } catch {
       toast.error('Failed to load masters for transfer');
     }
   };
@@ -325,7 +327,7 @@ const MachineDetailsPage = () => {
               <label className="block text-sm font-medium text-slate-700 mb-1">Transfer To Machine</label>
               <select className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg" {...regTrans('toMachineId', { required: true })}>
                 <option value="">Select Machine</option>
-                {machines.filter(m => m.workerId === watchTrans('toWorkerId')).map(m => (
+                {machines.filter(m => m.workerId === targetWorker).map(m => (
                   <option key={m._id} value={m._id}>M-{m.machineNumber}</option>
                 ))}
               </select>

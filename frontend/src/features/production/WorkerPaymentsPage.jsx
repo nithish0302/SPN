@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useScreenLoad } from '../../hooks/useScreenLoad'
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { PlusCircle, Ban } from 'lucide-react';
@@ -23,16 +24,16 @@ const WorkerPaymentsPage = () => {
       setIsLoading(true);
       const res = await api.get('/worker-payments');
       setPayments(res.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load worker payments');
     } finally {
       setIsLoading(false);
     }
   };
 
-  useEffect(() => {
+  useScreenLoad(() => {
     fetchPayments();
-  }, []);
+  });
 
   const handleOpenVoidModal = (id) => {
     setSelectedPaymentId(id);
