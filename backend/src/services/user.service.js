@@ -50,7 +50,10 @@ const updateUser = async (id, data, adminId) => {
   if (data.name !== undefined) user.name = data.name;
   if (data.username !== undefined) user.username = data.username;
   if (data.role !== undefined) user.role = data.role;
-  if (data.isActive !== undefined) user.isActive = data.isActive;
+  if (data.isActive !== undefined) {
+    if (user.isActive && !data.isActive) user.sessionVersion += 1;
+    user.isActive = data.isActive;
+  }
 
   user.updatedBy = adminId;
 
@@ -63,6 +66,7 @@ const resetUserPassword = async (id, newPassword, adminId) => {
   if (!user) throw new AppError("User not found", 404);
 
   user.passwordHash = await hashPassword(newPassword);
+  user.sessionVersion += 1;
   user.updatedBy = adminId;
   await user.save();
 

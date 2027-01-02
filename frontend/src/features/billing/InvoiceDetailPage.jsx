@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react'
+import { billingToday } from './billingMath'
+import { useScreenLoad } from '../../hooks/useScreenLoad'
+import { useState, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Printer, Trash2, Edit, CreditCard, Download } from 'lucide-react'
 import api from '../../services/api'
@@ -36,31 +38,30 @@ export default function InvoiceDetailPage() {
   const [showPaymentSheet, setShowPaymentSheet] = useState(false)
   const [paymentForm, setPaymentForm] = useState({
     amount: '',
-    paymentDate: new Date().toISOString().split('T')[0],
+    paymentDate: billingToday(),
     paymentMode: 'NEFT',
     notes: ''
   })
   const [savingPayment, setSavingPayment] = useState(false)
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async (signal) => {
     try {
-      const [invRes, setRes] = await Promise.all([
-        api.get(`/invoices/${id}`),
-        api.get('/settings')
-      ])
-      setInvoice(invRes.data.data)
-      setSettings(setRes.data.data)
+      const invRes = await api.get('/invoices/' + id, { signal })
+      const bill = invRes.data.data
+      const company = bill.companySnapshot ?? (await api.get('/settings', { signal })).data.data
+      if (signal?.aborted) return
+      setInvoice(bill)
+      setSettings(company)
     } catch {
+      if (signal?.aborted) return
       toast.error('Failed to load invoice details')
       navigate('/billing')
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) setLoading(false)
     }
-  }
+  }, [id, navigate])
 
-  useEffect(() => {
-    fetchData()
-  }, [id])
+  useScreenLoad(fetchData, id)
 
   const handleVoid = async () => {
     const reason = window.prompt("Enter reason for voiding this invoice:")
@@ -107,7 +108,7 @@ export default function InvoiceDetailPage() {
     const remaining = (invoice.totalAmount || 0) - (invoice.totalPaid || 0)
     setPaymentForm({
       amount: remaining > 0 ? remaining : '',
-      paymentDate: new Date().toISOString().split('T')[0],
+      paymentDate: billingToday(),
       paymentMode: 'NEFT',
       notes: ''
     })
@@ -188,17 +189,9 @@ export default function InvoiceDetailPage() {
     if (!invoice || sharingPdf) return
 
     const diag = diagnoseWebShare()
-    if (!diag.secureContext) {
-      toast.error(
-        `WhatsApp share requires HTTPS (isSecureContext=${diag.secureContext}). Open the HTTPS LAN URL instead of plain HTTP.`
-      )
-      return
-    }
-    if (!diag.hasShare || !diag.hasCanShare) {
-      toast.error(
-        `Web Share API unsupported here (share=${diag.hasShare}, canShare=${diag.hasCanShare}). Use Download PDF instead.`
-      )
-      return
+    if (!diag.secureContext || !diag.hasShare || !diag.hasCanShare) {
+      toast('File sharing is unavailable here. Downloading the PDF to share manually.')
+      return handleDownloadPdf()
     }
 
     setSharingPdf(true)
@@ -409,7 +402,7 @@ export default function InvoiceDetailPage() {
               </div>
             ) : (
               <div style={{ fontSize: '13px', color: '#4B5563' }}>
-                Tap below to open the Android share sheet and choose WhatsApp.
+                Tap below to open the device share sheet and choose WhatsApp.
               </div>
             )}
 

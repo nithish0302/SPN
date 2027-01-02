@@ -1,4 +1,3 @@
-import React from 'react'
 
 export default function ProgressBar({ value = 0, max = 100, showLabel = true }) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0

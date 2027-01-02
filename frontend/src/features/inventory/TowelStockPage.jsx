@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useScreenLoad } from '../../hooks/useScreenLoad'
+import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { List } from 'lucide-react';
 import DataGrid from '../../components/ui/DataGrid';
@@ -10,7 +11,6 @@ const TowelStockPage = () => {
   const [stocks, setStocks] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isMovementsModalOpen, setIsMovementsModalOpen] = useState(false);
-  const [selectedStockId, setSelectedStockId] = useState(null);
   const [movements, setMovements] = useState([]);
   const [isLoadingMovements, setIsLoadingMovements] = useState(false);
 
@@ -19,25 +19,24 @@ const TowelStockPage = () => {
       setIsLoading(true);
       const res = await api.get('/towel-stocks');
       setStocks(res.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load towel stock');
     } finally {
       setIsLoading(false);
     }
   };
 
-  useEffect(() => {
+  useScreenLoad(() => {
     fetchStocks();
-  }, []);
+  });
 
   const handleOpenMovements = async (stockId) => {
-    setSelectedStockId(stockId);
     setIsMovementsModalOpen(true);
     try {
       setIsLoadingMovements(true);
       const res = await api.get(`/towel-stocks/${stockId}/movements`);
       setMovements(res.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load movements');
       setMovements([]);
     } finally {
@@ -47,7 +46,6 @@ const TowelStockPage = () => {
 
   const handleCloseMovements = () => {
     setIsMovementsModalOpen(false);
-    setSelectedStockId(null);
     setMovements([]);
   };
 

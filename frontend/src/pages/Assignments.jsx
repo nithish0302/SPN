@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react'
+import { useScreenLoad } from '../hooks/useScreenLoad'
+import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Plus, ClipboardList, ChevronRight, Search } from 'lucide-react'
 import api from '../services/api'
@@ -22,11 +23,9 @@ export default function Assignments() {
 
   // Create assignment form
   const [towelTypes, setTowelTypes] = useState([])
-  const [colors, setColors] = useState([])
   const [allWrapSummaries, setAllWrapSummaries] = useState([])
   const [workers, setWorkers] = useState([])
   const [workerMachines, setWorkerMachines] = useState([])
-  const [beams, setBeams] = useState([])
   const [wrapStocks, setWrapStocks] = useState([])   // available wrap stocks for selected type+color
   const [loadingWraps, setLoadingWraps] = useState(false)
   const [form, setForm] = useState({
@@ -64,17 +63,13 @@ export default function Assignments() {
 
   const fetchMasters = async () => {
     try {
-      const [ttRes, cRes, wRes, bRes, wsRes] = await Promise.all([
+      const [ttRes, wRes, wsRes] = await Promise.all([
         api.get('/towel-types'),
-        api.get('/colors?colorType=warp'),
         api.get('/workers?isActive=true'),
-        api.get('/beams/available'),
         api.get('/wrap-stocks/summary'),
       ])
       setTowelTypes(ttRes.data.data)
-      setColors(cRes.data.data)
       setWorkers(wRes.data.data)
-      setBeams(bRes.data.data)
       setAllWrapSummaries(wsRes.data.data || [])
     } catch { /* silent */ }
   }
@@ -96,22 +91,20 @@ export default function Assignments() {
     }
   }
 
-  useEffect(() => { fetchWarps() }, [statusFilter])
+  useScreenLoad(() => { fetchWarps() }, statusFilter)
 
-  useEffect(() => {
+  useScreenLoad(() => {
     const params = new URLSearchParams(location.search)
     if (params.get('new') === 'true') {
       const preWorkerId = params.get('workerId')
-      const preWorkerName = params.get('workerName')
       const preMachineId = params.get('machineId')
-      const preMachineLabel = params.get('machineLabel')
       
       openNew(preWorkerId, preMachineId)
       navigate('/assignments', { replace: true })
     }
-  }, [location.search])
+  }, location.search)
 
-  const openNew = (initWorkerId, initMachineId) => {
+  function openNew(initWorkerId, initMachineId) {
     fetchMasters()
     setWrapStocks([])
     setForm({
@@ -229,7 +222,7 @@ export default function Assignments() {
     <MainLayout
       rightContent={
         <button
-          onClick={openNew}
+          onClick={() => openNew()}
           style={{
             background: 'rgba(255,255,255,0.2)',
             border: '1px solid rgba(255,255,255,0.3)',
@@ -275,7 +268,7 @@ export default function Assignments() {
             icon={ClipboardList}
             message={search ? `No results for "${search}"` : t('noData')}
             subtext={!search && statusFilter === 'active' ? 'No active assignments' : !search ? 'No completed assignments' : ''}
-            action={!search && statusFilter === 'active' ? openNew : undefined}
+            action={!search && statusFilter === 'active' ? () => openNew() : undefined}
             actionLabel={t('newAssignment')}
           />
         ) : (

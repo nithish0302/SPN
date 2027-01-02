@@ -9,7 +9,12 @@ const errorHandler = require("./middleware/errorHandler");
 
 const app = express();
 
-connectDB();
+app.disable("x-powered-by");
+app.use("/api", (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  res.set("X-Content-Type-Options", "nosniff");
+  next();
+});
 
 const allowedOrigins = [
   "http://localhost:5173",
@@ -46,8 +51,8 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
+connectDB().then(() => app.listen(PORT, process.env.SPN_BIND || undefined, () => {
   console.log(`Server running on port ${PORT}`);
-});
+}));
 
 module.exports = app;

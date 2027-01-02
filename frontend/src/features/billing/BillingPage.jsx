@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react'
+import { billingToday } from './billingMath'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Search, FileText, CheckCircle, CreditCard, Printer, ArrowUpDown, Calendar, CalendarRange, Download } from 'lucide-react'
 import api from '../../services/api'
@@ -54,30 +55,31 @@ export default function BillingPage() {
   const [selectedInvoice, setSelectedInvoice] = useState(null)
   const [paymentForm, setPaymentForm] = useState({
     amount: '',
-    paymentDate: new Date().toISOString().split('T')[0],
+    paymentDate: billingToday(),
     paymentMode: 'NEFT',
     notes: ''
   })
   const [savingPayment, setSavingPayment] = useState(false)
 
-  const fetchInvoices = async (p, s, order = sortOrder) => {
+  const fetchInvoices = async (p, s, order, signal) => {
     try {
       setLoading(true)
-      const res = await api.get('/invoices', { params: { page: p, limit: 10, search: s, sortOrder: order } })
+      const res = await api.get('/invoices', { signal, params: { page: p, limit: 10, search: s, sortOrder: order } })
       setInvoices(res.data.data.invoices)
       setTotalPages(res.data.data.totalPages || 1)
     } catch {
-      toast.error('Failed to fetch invoices')
+      if (!signal?.aborted) toast.error('Failed to fetch invoices')
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) setLoading(false)
     }
   }
 
   useEffect(() => {
+    const controller = new AbortController()
     const timer = setTimeout(() => {
-      fetchInvoices(page, search, sortOrder)
+      fetchInvoices(page, search, sortOrder, controller.signal)
     }, 300)
-    return () => clearTimeout(timer)
+    return () => { clearTimeout(timer); controller.abort() }
   }, [page, search, sortOrder])
 
   const handleSearch = (e) => {
@@ -100,7 +102,7 @@ export default function BillingPage() {
   }
 
   const openRangeExportSheet = () => {
-    const todayStr = new Date().toISOString().split('T')[0]
+    const todayStr = billingToday()
     if (!rangeFromDate) setRangeFromDate(todayStr)
     if (!rangeToDate) setRangeToDate(todayStr)
     setRangeProgress('')
@@ -124,7 +126,10 @@ export default function BillingPage() {
         api.get('/invoices/export', { params: { month: m, year: y } }),
         api.get('/settings'),
       ])
-      const list = expRes.data.data?.invoices || []
+      const list = expRes.data.data?.invoices
+      if (!Array.isArray(list) || list.length !== expRes.data.data.count) {
+        throw new Error('Incomplete invoice list. Please retry the export.')
+      }
       const settings = setRes.data.data
       if (list.length === 0) {
         toast.error(`No invoices found for ${MONTH_NAMES[m - 1]} ${y}`)
@@ -166,7 +171,10 @@ export default function BillingPage() {
         api.get('/invoices/export', { params: { startDate: rangeFromDate, endDate: rangeToDate } }),
         api.get('/settings'),
       ])
-      const list = expRes.data.data?.invoices || []
+      const list = expRes.data.data?.invoices
+      if (!Array.isArray(list) || list.length !== expRes.data.data.count) {
+        throw new Error('Incomplete invoice list. Please retry the export.')
+      }
       const settings = setRes.data.data
       if (list.length === 0) {
         toast.error(`No invoices found between ${rangeFromDate} and ${rangeToDate}`)
@@ -220,7 +228,7 @@ export default function BillingPage() {
       })
       toast.success('Payment recorded successfully')
       setShowPaymentSheet(false)
-      fetchInvoices(page, search)
+      fetchInvoices(page, search, sortOrder)
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to record payment')
     } finally {
@@ -234,7 +242,7 @@ export default function BillingPage() {
     setSelectedInvoice(inv)
     setPaymentForm({
       amount: remaining > 0 ? remaining : '',
-      paymentDate: new Date().toISOString().split('T')[0],
+      paymentDate: billingToday(),
       paymentMode: 'NEFT',
       notes: ''
     })

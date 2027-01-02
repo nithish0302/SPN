@@ -1,6 +1,5 @@
-import React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Menu } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useLang } from '../context/LangContext'
 
 export default function TopBar({ title, showBack = false, rightContent, onBack }) {

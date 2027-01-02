@@ -103,13 +103,15 @@ const validateInvoiceQuery = (query) => {
   }
 
   if (query.search !== undefined) {
-    value.search = trimString(query.search);
+    if (typeof query.search !== "string" || query.search.length > 200) errors.push("Invalid search");
+    else value.search = trimString(query.search);
   }
 
   return errors.length ? { valid: false, errors } : { valid: true, value };
 };
 
 const validateRow = (row, index, errors, valueRows) => {
+  if (!row || typeof row !== "object") return errors.push("Invalid invoice row");
   const valueRow = {};
 
   if (!isValidObjectId(row.towelTypeId)) {
@@ -118,7 +120,7 @@ const validateRow = (row, index, errors, valueRows) => {
     valueRow.towelTypeId = row.towelTypeId;
   }
 
-  if (row.description === undefined || row.description === null || trimString(row.description) === "") {
+  if (typeof row.description !== "string" || trimString(row.description) === "") {
     errors.push(`rows[${index}].description is required`);
   } else {
     valueRow.description = trimString(row.description);
@@ -134,7 +136,7 @@ const validateRow = (row, index, errors, valueRows) => {
     errors.push(`rows[${index}].quantity is required`);
   } else {
     const qty = Number(row.quantity);
-    if (!Number.isInteger(qty) || qty <= 0) {
+    if (!Number.isSafeInteger(qty) || qty <= 0) {
       errors.push(`rows[${index}].quantity must be a positive integer`);
     } else {
       valueRow.quantity = qty;
@@ -143,7 +145,7 @@ const validateRow = (row, index, errors, valueRows) => {
 
   if (row.rate !== undefined) {
     const rate = Number(row.rate);
-    if (Number.isNaN(rate) || rate < 0) {
+    if (!Number.isFinite(rate) || rate < 0) {
       errors.push(`rows[${index}].rate must be a positive number`);
     } else {
       valueRow.rate = rate;
@@ -185,7 +187,7 @@ const validateCreateInvoice = (body) => {
 
   if (body.vehicleNumber !== undefined) {
     const vn = trimString(body.vehicleNumber);
-    if (vn.length > 50) errors.push("vehicleNumber must be at most 50 characters");
+    if (typeof vn !== "string" || vn.length > 50) errors.push("vehicleNumber must be at most 50 characters");
     else value.vehicleNumber = vn;
   }
 
@@ -207,7 +209,7 @@ const validateCreateInvoice = (body) => {
 
   if (body.notes !== undefined) {
     const notes = trimString(body.notes);
-    if (notes.length > 500) errors.push("notes must be at most 500 characters");
+    if (typeof notes !== "string" || notes.length > 500) errors.push("notes must be at most 500 characters");
     else value.notes = notes;
   }
 

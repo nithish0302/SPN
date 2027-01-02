@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { useAuthStore } from './store/authStore'
 import api from './services/api'
-import { LangProvider } from './context/LangContext'
+import { LangProvider } from './context/LangProvider'
 
 
 // Auth
@@ -31,15 +31,26 @@ import EditInvoicePage from './features/billing/EditInvoicePage'
 
 function AppInit({ children }) {
   const { token, login, logout } = useAuthStore()
-  const [initializing, setInitializing] = useState(true)
+  const [unavailable, setUnavailable] = useState(false)
+  const [initializing, setInitializing] = useState(Boolean(token))
 
   useEffect(() => {
-    if (!token) { setInitializing(false); return }
-    api.get('/auth/me')
+    if (!token) return
+    api.get('/auth/me', { timeout: 15000 })
       .then(res => login(token, res.data.data.user))
-      .catch(() => logout())
+      .catch(error => {
+        if (error.response?.status === 401) logout()
+        else setUnavailable(true)
+      })
       .finally(() => setInitializing(false))
   }, []) // eslint-disable-line
+
+  if (unavailable) return (
+    <main style={{ padding: 32 }}>
+      <p>Could not verify your session. Check the connection and retry.</p>
+      <button className="btn-primary" onClick={() => window.location.reload()}>Retry</button>
+    </main>
+  )
 
   if (initializing) {
     return (

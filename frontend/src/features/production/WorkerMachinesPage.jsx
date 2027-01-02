@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
@@ -22,7 +22,7 @@ const WorkerMachinesPage = () => {
         ]);
         setWorker(workerRes.data.data);
         setMachines(warpsRes.data.data);
-      } catch (err) {
+      } catch {
         toast.error('Failed to load worker machines');
       } finally {
         setIsLoading(false);

@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const { Warp, TowelType, Color, Worker, Machine, WrapStock } = require("../models");
 const AppError = require("../utils/AppError");
 const { toObjectId } = require("../utils/mongooseHelpers");
@@ -191,16 +192,19 @@ const createWarp = async (data, userId) => {
   }
 
   try {
-    const warp = await Warp.create(payload);
-
-    if (wrapStock) {
-      wrapStock.status = "in-use";
-      wrapStock.assignedWarpId = warp._id;
-      wrapStock.updatedBy = userId;
-      await wrapStock.save();
-    }
-
-    const populated = await Warp.findById(warp._id).populate(warpPopulate);
+    const warpId = await mongoose.connection.transaction(async session => {
+      const [warp] = await Warp.create([payload], { session });
+      if (wrapStock) {
+        const result = await WrapStock.updateOne(
+          { _id: wrapStock._id, status: "available" },
+          { $set: { status: "in-use", assignedWarpId: warp._id, updatedBy: userId } },
+          { session }
+        );
+        if (!result.matchedCount) throw new AppError("Wrap availability changed", 409);
+      }
+      return warp._id;
+    });
+    const populated = await Warp.findById(warpId).populate(warpPopulate);
     return formatWarpDetail(populated);
   } catch (error) {
     if (error.code === 11000) {
@@ -314,32 +318,34 @@ const updateWarp = async (id, data, userId) => {
 };
 
 const completeWarp = async (id, data, userId) => {
-  const warp = await Warp.findById(toObjectId(id, "warp id"));
-  if (!warp) throw new AppError("Warp not found", 404);
-  if (warp.status !== "active") {
-    throw new AppError("Only active warps can be completed", 400);
-  }
+  await mongoose.connection.transaction(async session => {
+    const warp = await Warp.findById(toObjectId(id, "warp id")).session(session);
+    if (!warp) throw new AppError("Warp not found", 404);
+    if (warp.status !== "active") {
+      throw new AppError("Only active warps can be completed", 400);
+    }
 
-  warp.status = "completed";
-  warp.completedAt = data.completedDate;
-  if (data.completionReason) warp.completionReason = data.completionReason;
-  if (data.shortageQuantity !== undefined) warp.shortageQuantity = data.shortageQuantity;
-  warp.completionNotes = data.notes ?? "";
-  warp.assignedWorkerId = null;
-  warp.assignedMachineId = null;
-  warp.assignedMachineNumber = null;
-  warp.assignedAt = null;
-  warp.updatedBy = userId;
+    warp.status = "completed";
+    warp.completedAt = data.completedDate;
+    if (data.completionReason) warp.completionReason = data.completionReason;
+    if (data.shortageQuantity !== undefined) warp.shortageQuantity = data.shortageQuantity;
+    warp.completionNotes = data.notes ?? "";
+    warp.assignedWorkerId = null;
+    warp.assignedMachineId = null;
+    warp.assignedMachineNumber = null;
+    warp.assignedAt = null;
+    warp.updatedBy = userId;
 
-  await warp.save();
+    await warp.save({session});
 
-  // Mark linked wrap stock as consumed
-  await WrapStock.findOneAndUpdate(
-    { assignedWarpId: warp._id, status: "in-use" },
-    { status: "consumed", updatedBy: userId }
-  );
+    // Mark linked wrap stock as consumed
+    await WrapStock.findOneAndUpdate(
+      { assignedWarpId: warp._id, status: "in-use" },
+      { status: "consumed", updatedBy: userId }, {session}
+    );
 
-  return getWarpById(warp._id);
+  });
+  return getWarpById(id);
 };
 
 module.exports = {

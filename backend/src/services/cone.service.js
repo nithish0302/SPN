@@ -262,38 +262,38 @@ const getConeIssuedForWarp = async (warpId) => {
   return results[0] || { summary: [], movements: [] };
 };
 
-const returnConeForWarp = async (data, userId) => {
-  const { warpId, colorName, quantityKg, movementDate } = data;
-  const warpObjId = toObjectId(warpId, "warpId");
-
-  const stock = await ConeStock.findOne({ colorName: new RegExp(`^${colorName}$`, "i") });
-  if (!stock) {
-    throw new AppError(`Cone stock not found for color ${colorName}`, 404);
+// The two related movements must succeed or fail together.
+const returnConeForWarp = async (data, userId) => mongoose.connection.transaction(async session => {
+  const { warpId, targetWarpId, colorName, quantityKg, returnToStock } = data;
+  const stock = await ConeStock.findOne({ colorName }).collation({ locale: "en", strength: 2 }).session(session);
+  if (!stock) throw new AppError("Cone stock not found", 404);
+  const source = await Warp.findById(warpId).session(session);
+  if (!source) throw new AppError("Assignment not found", 404);
+  const remaining = stock.movements.reduce((sum, m) => {
+    if (!m.warpId?.equals(source._id)) return sum;
+    if (m.type === "return") return sum - m.netWeight;
+    return ["issue", "reassign_in"].includes(m.type) ? sum + m.netWeight : sum;
+  }, 0);
+  if (quantityKg > remaining + 1e-8) throw new AppError("Quantity exceeds issued weight", 400);
+  const before = stock.netWeightOnHand;
+  const common = { netWeight: quantityKg, stockBefore: before, stockAfter: before,
+    movementAt: data.movementDate || new Date(), createdBy: userId };
+  const record = (type, warp) => stock.movements.push({ ...common, type, warpId: warp._id,
+    warpColorName: warp.colorName, warpTowelTypeName: warp.towelTypeName });
+  record("return", source);
+  if (targetWarpId) {
+    const target = await Warp.findOne({ _id: targetWarpId, status: "active" }).session(session);
+    if (!target || target._id.equals(source._id)) throw new AppError("Invalid target assignment", 400);
+    record("reassign_in", target);
+  } else if (returnToStock) {
+    stock.netWeightOnHand += quantityKg;
+    stock.totalNetReceived += quantityKg;
+    stock.movements.push({ ...common, type: "receipt", stockAfter: stock.netWeightOnHand,
+      notes: "Returned from warp assignment" });
   }
-
-  const warp = await Warp.findById(warpObjId).populate("towelTypeId");
-  if (!warp) {
-    throw new AppError("Warp not found", 404);
-  }
-
-  const movement = {
-    type: "return",
-    netWeight: quantityKg,
-    warpId: warp._id,
-    warpColorName: warp.colorName,
-    warpTowelTypeName: warp.towelTypeId?.name || null,
-    notes: "Returned/reassigned from warp",
-    stockBefore: stock.netWeightOnHand, // physical stock unchanged by this movement alone
-    stockAfter: stock.netWeightOnHand,
-    movementAt: movementDate || new Date(),
-    createdBy: userId,
-  };
-
-  stock.movements.push(movement);
-  await stock.save();
-
-  return stock;
-};
+  stock.updatedBy = userId;
+  return stock.save({ session });
+});
 
 const addConeForWarp = async (data, userId) => {
   const { warpId, colorName, quantityKg, movementDate } = data;

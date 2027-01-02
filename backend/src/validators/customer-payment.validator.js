@@ -49,6 +49,7 @@ const validateCustomerPaymentQuery = (query) => {
 };
 
 const validateAllocation = (alloc, index, errors, valueAllocations) => {
+  if (!alloc || typeof alloc !== "object") return errors.push("Invalid allocation");
   const valueAlloc = {};
 
   if (!isValidObjectId(alloc.invoiceId)) {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import toast from 'react-hot-toast';
@@ -52,7 +52,7 @@ const ProductionEditPage = () => {
             quantity: r.quantity
           }))
         });
-      } catch (err) {
+      } catch {
         toast.error('Failed to load production entry');
         navigate('/production');
       } finally {

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useScreenLoad } from '../../hooks/useScreenLoad'
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import DataGrid from '../../components/ui/DataGrid';
@@ -22,16 +23,16 @@ const ActiveWarpsPage = () => {
       setIsLoading(true);
       const res = await api.get('/warps?status=active');
       setWarps(res.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load active warps');
     } finally {
       setIsLoading(false);
     }
   };
 
-  useEffect(() => {
+  useScreenLoad(() => {
     fetchActiveWarps();
-  }, []);
+  });
 
   const handleCompleteClick = (warp) => {
     setCompletionWarp(warp);

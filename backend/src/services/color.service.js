@@ -77,7 +77,7 @@ const deleteColor = async (id) => {
     WrapStock.countDocuments({ colorId: color._id }),
   ]);
 
-  if (warpCount > 0 || wrapCount > 0) {
+  if (warpCount > 0 || wrapCount > 0 || await require("../models").TowelStock.exists({ colorId: color._id })) {
     throw new AppError("Cannot delete color in use.", 400);
   }
 

@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import InvoicePrintTemplate from '../features/billing/InvoicePrintTemplate'
@@ -120,6 +121,7 @@ const PRINT_MIRROR_CSS = `
     border-right: 1px solid #000 !important;
     border-bottom: none !important;
     word-break: normal !important;
+    overflow-wrap: anywhere;
   }
 
   .pdf-print-host #printable-invoice .invoice-meta-row td:last-child {
@@ -252,7 +254,15 @@ export function getCustomRangeExportFilename(fromDate, toDate) {
 }
 
 async function waitForNextPaint() {
-  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 60)))
+  // Background tabs can suspend animation frames indefinitely.
+  await new Promise(resolve => {
+    const timer = setTimeout(resolve, 300)
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      clearTimeout(timer)
+      resolve()
+    }))
+  })
+  if (document.fonts) await document.fonts.ready
 }
 
 function collectRowBreakPositionsPx(targetEl, scale = 2) {
@@ -296,14 +306,14 @@ async function renderInvoiceToCanvas(invoice, settings, html2canvas, sourceEleme
       mountNode.appendChild(clone)
     } else {
       root = createRoot(mountNode)
-      root.render(
+      flushSync(() => root.render(
         React.createElement(InvoicePrintTemplate, {
           id: 'printable-invoice',
           invoice,
           settings,
           className: 'card',
         })
-      )
+      ))
     }
 
     await waitForNextPaint()
@@ -312,7 +322,11 @@ async function renderInvoiceToCanvas(invoice, settings, html2canvas, sourceEleme
       throw new Error('Failed to mount printable invoice DOM')
     }
 
-    const scale = 2
+    // Keep unusually long invoices under mobile canvas limits.
+    const height = Math.ceil(target.getBoundingClientRect().height)
+    if (!height) throw new Error('Invoice did not finish rendering. Retry PDF export.')
+    const scale = Math.min(2, 16000 / height, Math.sqrt(15000000 / (PRINTABLE_WIDTH_PX * height)))
+    if (scale < 0.75) throw new Error('Invoice exceeds the PDF canvas limit. Use browser Print.')
     const breakPointsPx = collectRowBreakPositionsPx(target, scale)
     const canvas = await html2canvas(target, {
       scale,
@@ -322,6 +336,7 @@ async function renderInvoiceToCanvas(invoice, settings, html2canvas, sourceEleme
       backgroundColor: '#FFFFFF',
     })
 
+    if (!canvas.width || !canvas.height) throw new Error('Could not render invoice. Retry PDF export.')
     return { canvas, breakPointsPx }
   } finally {
     if (root) root.unmount()
@@ -431,9 +446,12 @@ export async function buildInvoicePdfDocument(invoices, settings, { title, onPro
     if (onProgress) onProgress(i + 1, list.length)
     const activeSource = i === 0 && list.length === 1 ? sourceElement : null
     const { canvas, breakPointsPx } = await renderInvoiceToCanvas(list[i], settings, html2canvas, activeSource)
-    appendInvoiceCanvasToPdf(pdf, canvas, breakPointsPx, i === 0)
-    canvas.width = 0
-    canvas.height = 0
+    try {
+      appendInvoiceCanvasToPdf(pdf, canvas, breakPointsPx, i === 0)
+    } finally {
+      canvas.width = 0
+      canvas.height = 0
+    }
   }
 
   return pdf

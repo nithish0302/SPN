@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react'
+import { useScreenLoad } from '../hooks/useScreenLoad'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Box, Palette, CreditCard, ChevronRight, Plus, Pencil, Trash2, LogOut, FileText } from 'lucide-react'
+import { Plus, Pencil, Trash2, LogOut } from 'lucide-react'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useLang } from '../context/LangContext'
@@ -13,10 +14,10 @@ export default function MasterData() {
   const { t, lang } = useLang()
   const { user, logout } = useAuthStore()
   const navigate = useNavigate()
-  const [beams, setBeams] = useState([])
+  const [, setBeams] = useState([])
   const [wrapColors, setWrapColors] = useState([])
   const [coneColors, setConeColors] = useState([])
-  const [workers, setWorkers] = useState([])
+  const [, setWorkers] = useState([])
   const [customers, setCustomers] = useState([])
   const [towelTypes, setTowelTypes] = useState([])
   const [settings, setSettings] = useState(null)
@@ -104,10 +105,10 @@ export default function MasterData() {
     }
   }
 
-  useEffect(() => { 
+  useScreenLoad(() => {
     fetchAll()
     fetchTowelTypes()
-  }, [])
+  })
 
   // ── ADD handlers ─────────────────────────────────────────────────────
   const handleAddBeam = async () => {
@@ -234,12 +235,6 @@ export default function MasterData() {
   }
 
   // ── EDIT handlers ────────────────────────────────────────────────────
-  const openEditBeam = (beam) => {
-    setEditingBeam(beam)
-    setEditBeamForm({ beamNumber: beam.beamNumber })
-    setShowEditBeam(true)
-  }
-
   const handleEditBeam = async () => {
     if (!editBeamForm.beamNumber.trim() || !editingBeam) return toast.error(t('required'))
     setSaving(true)
@@ -410,22 +405,6 @@ export default function MasterData() {
     }
   }
 
-  const handleDeleteBeam = async (beam) => {
-    if (beam.status === 'in-use') {
-      toast.error('Cannot delete beam that is currently in use.')
-      return
-    }
-    const ok = window.confirm(`Delete beam ${beam.beamNumber} permanently?`)
-    if (!ok) return
-    try {
-      await api.delete(`/beams/${beam._id}`)
-      toast.success(`Beam ${beam.beamNumber} deleted`)
-      fetchAll()
-    } catch (err) {
-      toast.error(err.response?.data?.message || t('error'))
-    }
-  }
-
   const handleDeleteColor = async (color) => {
     const ok = window.confirm(`Delete color "${color.name}" permanently?`)
     if (!ok) return
@@ -467,42 +446,9 @@ export default function MasterData() {
     }
   }
 
-  const handleBeamStatusToggle = async (beam) => {
-    const newStatus = beam.status === 'available' ? 'in-use' : 'available'
-    try {
-      await api.put(`/beams/${beam._id}`, { status: newStatus })
-      toast.success(`Beam ${newStatus}`)
-      fetchAll()
-    } catch (err) {
-      toast.error(err.response?.data?.message || t('error'))
-    }
-  }
-
   // ── Helpers ──────────────────────────────────────────────────────────
   const cottonColors  = wrapColors.filter(c => c.colorSubType === 'cotton' || c.colorSubType === 'both')
   const catlookColors = wrapColors.filter(c => c.colorSubType === 'catlook' || c.colorSubType === 'both')
-
-  // ── Shared item-row action buttons ───────────────────────────────────
-  const ItemActions = ({ onEdit, onDelete, deleteDisabled = false }) => (
-    <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
-      <button
-        onClick={onEdit}
-        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '5px 6px', color: '#6B7280', borderRadius: '6px' }}
-        title="Edit"
-      >
-        <Pencil size={14} />
-      </button>
-      {!deleteDisabled && (
-        <button
-          onClick={onDelete}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '5px 6px', color: '#EF4444', borderRadius: '6px' }}
-          title="Delete"
-        >
-          <Trash2 size={14} />
-        </button>
-      )}
-    </div>
-  )
 
   // Color chip with edit/delete
   const ColorChip = ({ color, onEdit, onDelete }) => (

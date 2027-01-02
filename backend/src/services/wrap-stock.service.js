@@ -115,7 +115,8 @@ const deleteWrapStock = async (id) => {
   if (stock.status !== "available") {
     throw new AppError(`Cannot delete a wrap that is ${stock.status}`, 400);
   }
-  await WrapStock.deleteOne({ _id: stock._id });
+  const deleted = await WrapStock.deleteOne({ _id: stock._id, status: "available" });
+  if (!deleted.deletedCount) throw new AppError("Wrap availability changed", 409);
 };
 
 module.exports = {

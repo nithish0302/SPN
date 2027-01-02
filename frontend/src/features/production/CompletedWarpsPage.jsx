@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useScreenLoad } from '../../hooks/useScreenLoad'
+import { useState } from 'react';
 import api from '../../services/api';
 import DataGrid from '../../components/ui/DataGrid';
 import { Calendar, Clock } from 'lucide-react';
@@ -13,16 +14,16 @@ const CompletedWarpsPage = () => {
       setIsLoading(true);
       const res = await api.get('/warps?status=completed');
       setWarps(res.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load completed warps');
     } finally {
       setIsLoading(false);
     }
   };
 
-  useEffect(() => {
+  useScreenLoad(() => {
     fetchCompletedWarps();
-  }, []);
+  });
 
   const columns = [
     { 

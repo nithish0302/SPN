@@ -4,13 +4,13 @@ const validateLogin = (body) => {
   const errors = [];
   const value = {};
 
-  if (!body.username || trimString(body.username) === "") {
+  if (typeof body?.username !== "string" || body.username.length > 50 || trimString(body.username) === "") {
     errors.push("username is required");
   } else {
     value.username = trimString(body.username).toLowerCase();
   }
 
-  if (!body.password || trimString(body.password) === "") {
+  if (typeof body?.password !== "string" || trimString(body.password) === "") {
     errors.push("password is required");
   } else {
     value.password = body.password;

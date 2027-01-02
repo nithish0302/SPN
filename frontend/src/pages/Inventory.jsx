@@ -1,4 +1,3 @@
-import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Package, Layers, Wind } from 'lucide-react'
 import { useLang } from '../context/LangContext'

@@ -1,6 +1,5 @@
 const express = require("express");
 const towelTypeController = require("../controllers/towelType.controller");
-const requireUser = require("../middleware/requireUser");
 const requireAdmin = require("../middleware/requireAdmin");
 const validate = require("../validators/validate");
 const {
@@ -11,6 +10,7 @@ const {
 } = require("../validators/towelType.validator");
 
 const router = express.Router();
+router.use(require("../middleware/requireUser"));
 
 router.get(
   "/",
@@ -25,28 +25,24 @@ router.get(
 
 router.post(
   "/",
-  requireUser,
   validate(validateCreateTowelType, "body"),
   towelTypeController.createTowelType
 );
 
 router.patch(
   "/:id",
-  requireUser,
   validate(validateUpdateTowelType, "body"),
   towelTypeController.updateTowelType
 );
 
 router.patch(
   "/:id/status",
-  requireUser,
   validate(validateStatusToggle, "body"),
   towelTypeController.setTowelTypeStatus
 );
 
 router.delete(
   "/:id",
-  requireUser,
   requireAdmin,
   towelTypeController.deleteTowelType
 );

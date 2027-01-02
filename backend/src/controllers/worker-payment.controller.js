@@ -8,8 +8,8 @@ const asyncHandler = require("../utils/asyncHandler");
 
 const listWorkerPaymentsController = asyncHandler(async (req, res) => {
   const result = await listWorkerPayments(req.validated.query, {
-    page: req.query.page ? parseInt(req.query.page, 10) : 1,
-    limit: req.query.limit ? parseInt(req.query.limit, 10) : 50,
+    page: Math.max(1, parseInt(req.query.page, 10) || 1),
+    limit: Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 50)),
   });
   res.json({ success: true, data: result });
 });

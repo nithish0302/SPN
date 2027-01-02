@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useScreenLoad } from '../hooks/useScreenLoad'
+import { billingToday } from '../features/billing/billingMath'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CreditCard, ChevronRight, FileText, LogOut } from 'lucide-react'
 import api from '../services/api'
@@ -67,10 +69,10 @@ export default function More() {
     }
   }
 
-  useEffect(() => { 
+  useScreenLoad(() => {
     fetchAll()
     fetchTowelTypes()
-  }, [])
+  })
 
   const openEditWorkerRate = async (worker) => {
     setEditingWorker(worker)
@@ -116,7 +118,7 @@ export default function More() {
           perTowelRate: Number(rate),
           towelTypeId,
           towelTypeName: towelType?.name,
-          effectiveFrom: new Date().toISOString().split('T')[0]
+          effectiveFrom: billingToday()
         })
       }
       if (!updatedAny) {

@@ -342,6 +342,11 @@ const deleteWorker = async (id) => {
     throw new AppError(`Cannot delete worker with unpaid balance of ₹${balanceDue}`, 400);
   }
 
+  const { ProductionEntry, WorkerPayment } = require("../models");
+  if (await ProductionEntry.exists({workerId: workerObjectId}) ||
+      await WorkerPayment.exists({workerId: workerObjectId})) {
+    throw new AppError("Deactivate workers with existing history instead of deleting them", 409);
+  }
   await Machine.deleteMany({ workerId: workerObjectId });
   await Worker.deleteOne({ _id: workerObjectId });
 };
@@ -391,15 +396,15 @@ const getWorkerEarnings = async (workerId) => {
   const balanceDue  = totalEarned - totalPaid;
 
   // Build per-entry rate details
-  const rateDetails = entries.map((e) => ({
-    entryId:      e._id,
-    date:         e.recordedAt || e.createdAt,
-    towelType:    e.warpId?.towelTypeName || "Unknown",
-    goodQuantity: e.goodQuantity || 0,
-    defQuantity:  e.defectiveQuantity || 0,
-    ratePerTowel: e.rateSnapshot || 0,
-    entryEarned:  e.totalEarningsAmount || 0,
-  }));
+  const rateDetails = entries.flatMap(e => e.rows.map(row => ({
+    entryId: e._id,
+    date: e.productionDate,
+    towelType: row.towelTypeName || e.warpId?.towelTypeName || "Unknown",
+    goodQuantity: row.goodQuantity,
+    defQuantity: row.defectiveQuantity,
+    ratePerTowel: row.rateSnapshot.perTowelRate,
+    entryEarned: row.earningsAmount,
+  })));
 
   return { totalEarned, totalPaid, balanceDue, rateDetails };
 };

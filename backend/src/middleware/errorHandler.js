@@ -5,16 +5,16 @@ const errorHandler = (err, req, res, next) => {
   const normalized = err.isOperational ? err : handleMongooseError(err);
 
   const statusCode = normalized.statusCode || 500;
-  const message = normalized.message || "Internal server error";
+  const message = statusCode >= 500 ? "Internal server error" : normalized.message;
 
   if (statusCode >= 500) {
-    console.error(err);
+    console.error("Request failed", req.method, err.name, err.code);
   }
 
   res.status(statusCode).json({
     success: false,
     message,
-    ...(normalized.details ? { errors: normalized.details } : {}),
+    ...(statusCode < 500 && normalized.details ? { errors: normalized.details } : {}),
   });
 };
 

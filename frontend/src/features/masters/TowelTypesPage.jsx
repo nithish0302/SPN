@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useScreenLoad } from '../../hooks/useScreenLoad'
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { Edit2 } from 'lucide-react';
@@ -21,16 +22,16 @@ const TowelTypesPage = () => {
       setIsLoading(true);
       const res = await api.get('/towel-types');
       setTowelTypes(res.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load towel types');
     } finally {
       setIsLoading(false);
     }
   };
 
-  useEffect(() => {
+  useScreenLoad(() => {
     fetchTowelTypes();
-  }, []);
+  });
 
   const handleOpenModal = (type = null) => {
     setEditingType(type);

@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useScreenLoad } from '../hooks/useScreenLoad'
+import { useState } from 'react'
 import { ChevronRight, Package, Plus, Trash2, Download } from 'lucide-react'
 import * as XLSX from 'xlsx'
 import { useNavigate } from 'react-router-dom'
@@ -62,7 +63,7 @@ export default function WrapStock() {
     }
   }
 
-  useEffect(() => { fetchSummary() }, [])
+  useScreenLoad(() => { fetchSummary() })
 
   const handleExport = () => {
     if (summary.length === 0) return toast.error('No data to export')

@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useScreenLoad } from '../../hooks/useScreenLoad'
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { Edit2, Eye } from 'lucide-react';
@@ -23,7 +24,7 @@ const WorkersPage = () => {
       setIsLoading(true);
       const res = await api.get('/workers');
       setWorkers(res.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load workers');
     } finally {
       setIsLoading(false);
@@ -34,15 +35,15 @@ const WorkersPage = () => {
     try {
       const res = await api.get('/towel-types');
       setTowelTypes(res.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load towel types');
     }
   };
 
-  useEffect(() => {
+  useScreenLoad(() => {
     fetchWorkers();
     fetchTowelTypes();
-  }, []);
+  });
 
   const handleOpenModal = (worker = null) => {
     setEditingWorker(worker);

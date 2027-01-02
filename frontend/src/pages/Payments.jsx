@@ -1,4 +1,7 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useScreenLoad } from '../hooks/useScreenLoad'
+import { billingToday } from '../features/billing/billingMath'
+import { allWorkerPayments } from '../services/workerPayments'
+import { useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, CreditCard, CheckCircle } from 'lucide-react'
 import api from '../services/api'
@@ -25,7 +28,7 @@ function fmtDate(d) {
 }
 
 function today() {
-  return new Date().toISOString().split('T')[0]
+  return billingToday()
 }
 
 const AMBER = '#8a6414'
@@ -36,11 +39,6 @@ function PaymentSheet({ isOpen, onClose, worker, balanceDue, onSaved }) {
   const { t } = useLang()
   const [form, setForm] = useState({ amount: '', paymentDate: today(), notes: '' })
   const [saving, setSaving] = useState(false)
-
-  // Reset form when opened for a different worker
-  useEffect(() => {
-    if (isOpen) setForm({ amount: '', paymentDate: today(), notes: '' })
-  }, [isOpen, worker?._id])
 
   const handleSave = async () => {
     if (!form.amount || Number(form.amount) <= 0) {
@@ -346,22 +344,7 @@ export default function Payments() {
   const [paySheetBalance, setPaySheetBalance] = useState(0)
 
   // ── Fetch all workers ─────────────────────────────────────────────
-  const fetchWorkers = useCallback(async () => {
-    try {
-      setLoading(true)
-      const res = await api.get('/workers')
-      const list = res.data.data || []
-      setWorkers(list)
-      // Fetch earnings for all workers in parallel
-      fetchAllEarnings(list)
-    } catch {
-      toast.error(t('error'))
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  const fetchAllEarnings = async (list) => {
+  const fetchAllEarnings = useCallback(async (list) => {
     setLoadingEarnings(true)
     try {
       const results = await Promise.allSettled(
@@ -379,9 +362,24 @@ export default function Payments() {
     } finally {
       setLoadingEarnings(false)
     }
-  }
+  }, [])
 
-  useEffect(() => { fetchWorkers() }, [fetchWorkers])
+  const fetchWorkers = useCallback(async () => {
+    try {
+      setLoading(true)
+      const res = await api.get('/workers')
+      const list = res.data.data || []
+      setWorkers(list)
+      // Fetch earnings for all workers in parallel
+      fetchAllEarnings(list)
+    } catch {
+      toast.error(t('error'))
+    } finally {
+      setLoading(false)
+    }
+  }, [fetchAllEarnings, t])
+
+  useScreenLoad(() => { fetchWorkers() }, fetchWorkers)
 
   // ── Fetch detail data when a worker is selected ───────────────────
   const fetchDetail = useCallback(async (worker) => {
@@ -389,11 +387,10 @@ export default function Payments() {
     try {
       const [eRes, pRes] = await Promise.all([
         api.get(`/workers/${worker._id}/earnings`),
-        api.get(`/worker-payments?workerId=${worker._id}`),
+        allWorkerPayments(worker._id),
       ])
       setDetailEarnings(eRes.data.data)
-      const payData = pRes.data.data
-      const arr = Array.isArray(payData) ? payData : (payData?.payments || [])
+      const arr = pRes.filter(p => p.status !== 'voided')
       // Most recent first
       setDetailPayments([...arr].sort((a, b) =>
         new Date(b.paymentDate || b.createdAt) - new Date(a.paymentDate || a.createdAt)
@@ -403,7 +400,7 @@ export default function Payments() {
     } finally {
       setLoadingDetail(false)
     }
-  }, [])
+  }, [t])
 
   // ── Navigation ────────────────────────────────────────────────────
   const goToDetail = (worker) => {
@@ -504,6 +501,7 @@ export default function Payments() {
 
       {/* Payment recording sheet */}
       <PaymentSheet
+        key={showPaySheet ? paySheetWorker?._id : "closed"}
         isOpen={showPaySheet}
         onClose={() => setShowPaySheet(false)}
         worker={paySheetWorker}

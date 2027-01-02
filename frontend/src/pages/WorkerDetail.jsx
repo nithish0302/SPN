@@ -1,4 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useScreenLoad } from '../hooks/useScreenLoad'
+import { billingToday } from '../features/billing/billingMath'
+import { allWorkerPayments } from '../services/workerPayments'
+import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Plus, Phone, CreditCard, Settings, MoreVertical, Trash2, Pencil, Download } from 'lucide-react'
 import * as XLSX from 'xlsx'
@@ -42,7 +45,7 @@ export default function WorkerDetail() {
   const [editName, setEditName] = useState('')
   const [machineLabel, setMachineLabel] = useState('')
   const [rateForm, setRateForm] = useState({}) // { [towelTypeId]: 'rate' }
-  const [paymentForm, setPaymentForm] = useState({ amount: '', paymentDate: new Date().toISOString().split('T')[0], productionDate: new Date().toISOString().split('T')[0], notes: '' })
+  const [paymentForm, setPaymentForm] = useState({ amount: '', paymentDate: billingToday(), productionDate: billingToday(), notes: '' })
   const [saving, setSaving] = useState(false)
 
   const fetchAll = async () => {
@@ -53,7 +56,7 @@ export default function WorkerDetail() {
         api.get(`/workers/${id}/machines`),
         api.get(`/warps?workerId=${id}&status=active`),
         api.get(`/workers/${id}/rates`),
-        api.get(`/worker-payments?workerId=${id}`)
+        allWorkerPayments(id)
       ])
       
       setWorker(wRes.data?.data || wRes.data || null)
@@ -61,8 +64,7 @@ export default function WorkerDetail() {
       setActiveWarps(warpsRes.data?.data || warpsRes.data || [])
       setRates(ratesRes.data?.data || ratesRes.data || [])
       
-      const payData = payRes.data?.data || payRes.data
-      setPayments(Array.isArray(payData) ? payData : (payData?.payments || []))
+      setPayments(payRes)
     } catch {
       toast.error(t('error'))
       setWorker(null)
@@ -92,11 +94,11 @@ export default function WorkerDetail() {
     }
   }
 
-  useEffect(() => { 
+  useScreenLoad(() => {
     fetchAll()
     fetchProductions()
     fetchTowelTypes()
-  }, [id])
+  }, id)
 
   const handleExport = () => {
     if (!worker) return toast.error('Worker data not loaded')
@@ -204,7 +206,7 @@ export default function WorkerDetail() {
           perTowelRate: Number(rate),
           towelTypeId,
           towelTypeName: towelType?.name,
-          effectiveFrom: new Date().toISOString().split('T')[0]
+          effectiveFrom: billingToday()
         })
       }
       if (!updatedAny) {
@@ -235,7 +237,7 @@ export default function WorkerDetail() {
       })
       toast.success('Payment recorded!')
       setShowAddPayment(false)
-      setPaymentForm({ amount: '', paymentDate: new Date().toISOString().split('T')[0], productionDate: new Date().toISOString().split('T')[0], notes: '' })
+      setPaymentForm({ amount: '', paymentDate: billingToday(), productionDate: billingToday(), notes: '' })
       fetchAll()
     } catch (err) {
       toast.error(err.response?.data?.message || t('error'))

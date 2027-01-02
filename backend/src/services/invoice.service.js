@@ -1,3 +1,5 @@
+const billingAddress = require("../utils/billingAddress");
+const CompanySettings = require("../models/CompanySettings");
 const mongoose = require("mongoose");
 const { Invoice, Customer, TowelType } = require("../models");
 const AppError = require("../utils/AppError");
@@ -8,10 +10,10 @@ const populateAudit = {
   select: "name username",
 };
 
-const getFinancialYearPrefix = () => {
-  const now = new Date();
-  const month = now.getMonth() + 1;
-  const year = now.getFullYear();
+// Form dates represent calendar days stored at UTC midnight.
+const getFinancialYearPrefix = (date) => {
+  const month = date.getUTCMonth() + 1;
+  const year = date.getUTCFullYear();
   const startYear = month >= 4 ? year : year - 1;
   const endYear = startYear + 1;
   return `${String(startYear).slice(-2)}-${String(endYear).slice(-2)}`;
@@ -29,9 +31,10 @@ const listInvoices = async (filters = {}) => {
   }
 
   if (filters.search) {
+    const literal = filters.search.replace(/[.*+?^${}()|[\]\\]/g, char => "\\" + char);
     query.$or = [
-      { invoiceNumber: { $regex: filters.search, $options: "i" } },
-      { customerName: { $regex: filters.search, $options: "i" } },
+      { invoiceNumber: { $regex: literal, $options: "i" } },
+      { customerName: { $regex: literal, $options: "i" } },
     ];
   }
 
@@ -82,6 +85,8 @@ const listInvoices = async (filters = {}) => {
     {
       $project: {
         sortGroup: 0,
+        companySnapshot: 0,
+        submissionKey: 0,
       },
     },
   ];
@@ -102,19 +107,27 @@ const listInvoices = async (filters = {}) => {
   };
 };
 
-const getNextInvoiceNumber = async () => {
-  const fyStr = getFinancialYearPrefix();
-  const prefix = `${fyStr}/`;
-  const lastInvoice = await Invoice.findOne({
-    invoiceNumber: { $regex: `^${prefix}` },
-  }).sort({ createdAt: -1 });
-  let nextNum = 27; // Default starting number if no previous invoices
-  if (lastInvoice) {
-    const lastNumStr = lastInvoice.invoiceNumber.split("/").pop();
-    const lastNum = parseInt(lastNumStr, 10);
-    if (!isNaN(lastNum)) nextNum = lastNum + 1;
+const getNextInvoiceNumber = async (input) => {
+  let date = input;
+  if (date === undefined) {
+    date = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());
   }
-  return `${prefix}${nextNum}`;
+  if (!(date instanceof Date)) {
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
+      throw new AppError("Invalid invoice date", 400);
+    }
+    date = new Date(date);
+  }
+  const prefix = getFinancialYearPrefix(date) + "/";
+  // Include voided bills too. Never recycle a number or sort suffixes as text.
+  const [result] = await Invoice.aggregate([
+    { $match: { invoiceNumber: { $regex: "^" + prefix + "[0-9]+$" } } },
+    { $group: { _id: null, highest: { $max: {
+      $toLong: { $arrayElemAt: [{ $split: ["$invoiceNumber", "/"] }, 1] }
+    } } } },
+  ]);
+  return prefix + (Number(result?.highest ?? 0) + 1);
 };
 
 const getInvoiceById = async (id) => {
@@ -125,15 +138,17 @@ const getInvoiceById = async (id) => {
   return invoice;
 };
 
-const createInvoice = async (data, userId) => {
+const createInvoice = async (data, userId, requestKey) => {
+  if (requestKey && !/^[a-zA-Z0-9-]{16,80}$/.test(requestKey)) {
+    throw new AppError("Invalid submission key", 400);
+  }
+  const submissionKey = requestKey ? String(userId) + ":" + requestKey : undefined;
   const customerId = toObjectId(data.customerId, "customerId");
   const customer = await Customer.findById(customerId);
   if (!customer) throw new AppError("Customer not found", 404);
   if (!customer.isActive)
     throw new AppError("Cannot invoice an inactive customer", 400);
 
-  const fyStr = getFinancialYearPrefix();
-  const prefix = `${fyStr}/`;
 
   const newSubTotal = Number(
     data.rows
@@ -158,39 +173,40 @@ const createInvoice = async (data, userId) => {
 
   while (attempt < maxRetries) {
     attempt++;
-
-    const lastInvoice = await Invoice.findOne({
-      invoiceNumber: { $regex: `^${prefix}` },
-    }).sort({ createdAt: -1 });
-    let nextNum = 27; // Default starting number if no previous invoices
-    if (lastInvoice) {
-      const lastNumStr = lastInvoice.invoiceNumber.split("/").pop();
-      const lastNum = parseInt(lastNumStr, 10);
-      if (!isNaN(lastNum)) nextNum = lastNum + 1;
+    if (submissionKey) {
+      const previous = await Invoice.findOne({ submissionKey }).select("_id");
+      if (previous) return getInvoiceById(previous._id);
     }
-    const invoiceNumber = `${prefix}${nextNum}`;
+
+    const invoiceNumber = await getNextInvoiceNumber(data.invoiceDate);
 
     const session = await mongoose.startSession();
     session.startTransaction();
 
     try {
+      // Read once at issue time. Edits must not replace the original bank details.
+      const companySnapshot = await CompanySettings.findOne()
+        .session(session).lean();
       const [invoice] = await Invoice.create(
         [
           {
             invoiceNumber,
+            submissionKey,
+            companySnapshot: companySnapshot || new CompanySettings().toObject(),
             date: data.invoiceDate,
             customerId: customer._id,
             customerName: customer.name,
             customerSnapshot: {
               name: customer.name || "",
-              address: customer.address || "",
+              address: billingAddress(customer),
               gstin: customer.gstNumber || "",
               state: customer.state || "Tamil Nadu",
               stateCode: customer.stateCode || "33",
             },
             shipToSnapshot: {
               name: customer.shipToName || customer.name || "",
-              address: customer.shipToAddress || customer.address || "",
+              address: customer.shipToAddress && customer.shipToAddress !== customer.address
+                ? customer.shipToAddress : billingAddress(customer),
               state: customer.state || "Tamil Nadu",
               stateCode: customer.stateCode || "33",
             },
@@ -245,9 +261,19 @@ const createInvoice = async (data, userId) => {
   return invoiceCreated;
 };
 
+async function checkInvoiceVersion(invoice, session) {
+  const current = await Invoice.findById(invoice._id).session(session);
+  if (!current || current.status !== invoice.status || current.updatedAt?.getTime() !== invoice.updatedAt?.getTime()) {
+    throw new AppError("Invoice changed. Reload before continuing.", 409);
+  }
+}
+
 const editInvoice = async (id, data, userId) => {
   const invoice = await Invoice.findById(toObjectId(id, "invoice id"));
   if (!invoice) throw new AppError("Invoice not found", 404);
+  if (getFinancialYearPrefix(invoice.date) !== getFinancialYearPrefix(data.invoiceDate)) {
+    throw new AppError("An issued invoice cannot move to another financial year", 400);
+  }
   if (invoice.status === "voided" || invoice.status === "paid") {
     throw new AppError("Cannot edit a voided or paid invoice", 400);
   }
@@ -283,6 +309,11 @@ const editInvoice = async (id, data, userId) => {
   session.startTransaction();
 
   try {
+    await checkInvoiceVersion(invoice, session);
+    if (invoice.totalPaid > 0 && (!invoice.customerId.equals(customerId) || newTotalAmount < invoice.totalPaid)) {
+      throw new AppError("Reverse linked payments before moving or reducing this invoice below its paid amount", 400);
+    }
+    if (invoice.totalPaid > 0 && invoice.totalPaid === newTotalAmount) invoice.status = "paid";
     const oldTotalAmount = invoice.totalAmount;
     const oldCustomerId = invoice.customerId.toString();
 
@@ -291,14 +322,15 @@ const editInvoice = async (id, data, userId) => {
     invoice.customerName = customer.name;
     invoice.customerSnapshot = {
       name: customer.name || "",
-      address: customer.address || "",
+      address: billingAddress(customer),
       gstin: customer.gstNumber || "",
       state: customer.state || "Tamil Nadu",
       stateCode: customer.stateCode || "33",
     };
     invoice.shipToSnapshot = {
       name: customer.shipToName || customer.name || "",
-      address: customer.shipToAddress || customer.address || "",
+      address: customer.shipToAddress && customer.shipToAddress !== customer.address
+        ? customer.shipToAddress : billingAddress(customer),
       state: customer.state || "Tamil Nadu",
       stateCode: customer.stateCode || "33",
     };
@@ -309,7 +341,7 @@ const editInvoice = async (id, data, userId) => {
       hsnCode: r.hsnCode || "520811",
       quantity: r.quantity,
       rate: r.rate || 0,
-      amount: r.quantity * (r.rate || 0),
+      amount: Number((r.quantity * (r.rate || 0)).toFixed(2)),
     }));
     invoice.subTotal = newSubTotal;
     invoice.sgstAmount = sgstAmount;
@@ -367,6 +399,10 @@ const voidInvoice = async (id, reason, userId) => {
   session.startTransaction();
 
   try {
+    await checkInvoiceVersion(invoice, session);
+    if (invoice.totalPaid > 0 || invoice.status === "paid") {
+      throw new AppError("Reverse linked payments before voiding this invoice", 400);
+    }
     invoice.status = "voided";
     invoice.voidedAt = new Date();
     invoice.voidedBy = userId;

@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useScreenLoad } from '../../hooks/useScreenLoad'
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { Settings, CheckCircle } from 'lucide-react';
 import DataGrid from '../../components/ui/DataGrid';
@@ -23,15 +24,10 @@ const WarpsPage = () => {
   const [machines, setMachines] = useState([]);
   const [selectedWorkerId, setSelectedWorkerId] = useState('');
 
-  const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = useForm();
+  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm();
   const { register: regAssign, handleSubmit: handleAssignSubmit, reset: resetAssign, formState: { errors: errAssign, isSubmitting: isSubAssign } } = useForm();
 
-  const selectedTowelTypeId = useWatch({ control, name: 'towelTypeId' });
-  const requiresWarpNumber = useMemo(() => {
-    if (!selectedTowelTypeId) return false;
-    const tt = towelTypes.find(t => t._id === selectedTowelTypeId);
-    return tt?.requiresWarpNumber || false;
-  }, [selectedTowelTypeId, towelTypes]);
+
 
   const fetchData = async () => {
     try {
@@ -46,16 +42,16 @@ const WarpsPage = () => {
       setColors(colorsRes.data.data);
       setTowelTypes(towelsRes.data.data);
       setWorkers(workersRes.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load warp data');
     } finally {
       setIsLoading(false);
     }
   };
 
-  useEffect(() => {
+  useScreenLoad(() => {
     fetchData();
-  }, []);
+  });
 
   const openCreateModal = () => {
     reset();
@@ -109,7 +105,7 @@ const WarpsPage = () => {
     try {
       const res = await api.get(`/workers/${wId}/machines`);
       setMachines(res.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load machines');
     }
   };

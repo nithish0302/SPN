@@ -101,6 +101,12 @@ const deleteTowelType = async (id) => {
     throw new AppError("Cannot delete towel type with active assignments. Complete all assignments first.", 400);
   }
 
+  const { Invoice, TowelStock, WorkerRate, WrapStock } = require("../models");
+  const ref = { towelTypeId: towelType._id };
+  if (await Warp.exists(ref) || await TowelStock.exists(ref) || await WorkerRate.exists(ref) ||
+      await WrapStock.exists(ref) || await Invoice.exists({ "items.towelTypeId": towelType._id })) {
+    throw new AppError("Deactivate towel types with existing history instead of deleting them", 409);
+  }
   await TowelType.deleteOne({ _id: towelType._id });
 };
 

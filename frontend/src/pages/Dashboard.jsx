@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, Plus, ChevronRight, FileText, Package, Layers } from 'lucide-react'
 import api from '../services/api'
@@ -19,7 +19,7 @@ export default function Dashboard() {
       .then(res => setData(res.data.data))
       .catch(() => toast.error(t('error')))
       .finally(() => setLoading(false))
-  }, [])
+  }, [t])
 
   const hour = new Date().getHours()
   const greeting = hour < 12 ? '🌅 Good morning' : hour < 17 ? '☀️ Good afternoon' : '🌙 Good evening'

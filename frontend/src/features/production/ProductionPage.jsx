@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useScreenLoad } from '../../hooks/useScreenLoad'
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { PlusCircle, Edit2, Ban, Eye } from 'lucide-react';
+import { PlusCircle, Edit2, Ban } from 'lucide-react';
 import DataGrid from '../../components/ui/DataGrid';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
@@ -23,16 +24,16 @@ const ProductionPage = () => {
       setIsLoading(true);
       const res = await api.get('/production');
       setEntries(res.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load production entries');
     } finally {
       setIsLoading(false);
     }
   };
 
-  useEffect(() => {
+  useScreenLoad(() => {
     fetchEntries();
-  }, []);
+  });
 
   const handleOpenVoidModal = (id) => {
     setSelectedEntryId(id);

@@ -1,18 +1,4 @@
-function numberToWords(num) {
-  if (num === 0) return 'Zero'
-  const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen ']
-  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety']
-  if ((num = num.toString()).length > 9) return 'overflow'
-  const n = ('000000000' + num).substr(-9).match(/^(\d{2})(\d{2})(\d{2})(\d{1})(\d{2})$/)
-  if (!n) return ''
-  let str = ''
-  str += (n[1] != 0) ? (a[Number(n[1])] || b[n[1][0]] + ' ' + a[n[1][1]]) + 'Crore ' : ''
-  str += (n[2] != 0) ? (a[Number(n[2])] || b[n[2][0]] + ' ' + a[n[2][1]]) + 'Lakh ' : ''
-  str += (n[3] != 0) ? (a[Number(n[3])] || b[n[3][0]] + ' ' + a[n[3][1]]) + 'Thousand ' : ''
-  str += (n[4] != 0) ? (a[Number(n[4])] || b[n[4][0]] + ' ' + a[n[4][1]]) + 'Hundred ' : ''
-  str += (n[5] != 0) ? ((str != '') ? 'and ' : '') + (a[Number(n[5])] || b[n[5][0]] + ' ' + a[n[5][1]]) : ''
-  return str.trim() + ' Only'
-}
+import { amountInWords } from './billingMath'
 
 // Breaks an address into printable lines, splitting only at comma
 // boundaries (never mid-word) and packing comma-separated segments greedily
@@ -54,9 +40,17 @@ function formatUtcSlashDate(dateInput) {
  * typography, black/white styling, calculations, and VOIDED stamp.
  * Unaffected by the application theme.
  */
-export default function InvoicePrintTemplate({ invoice, settings, id, className = 'card', style = {} }) {
+function PrintableAddress({ address }) {
+  // Keep each six-digit PIN together even when it falls on a canvas line break.
+  return address.split(/(\b\d{6}\b)/).map((part, i) => i % 2
+    ? <span key={i} style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>{part}</span>
+    : part)
+}
+
+export default function InvoicePrintTemplate({ invoice, settings: currentSettings, id, className = 'card', style = {} }) {
   if (!invoice) return null
 
+  const settings = invoice.companySnapshot ?? currentSettings
   const items = invoice.items || []
 
   return (
@@ -129,7 +123,7 @@ export default function InvoicePrintTemplate({ invoice, settings, id, className 
                   {invoice.customerSnapshot?.name || invoice.customerName}
                 </p>
                 {invoice.customerSnapshot?.address && (
-                  <p style={{ margin: '0 0 2px' }}>{invoice.customerSnapshot.address}</p>
+                  <p style={{ margin: '0 0 2px' }}><PrintableAddress address={invoice.customerSnapshot.address} /></p>
                 )}
                 {invoice.customerSnapshot?.gstin && (
                   <p style={{ margin: '0 0 2px' }}>GSTIN: {invoice.customerSnapshot.gstin}</p>
@@ -146,7 +140,7 @@ export default function InvoicePrintTemplate({ invoice, settings, id, className 
                   {invoice.shipToSnapshot?.name || invoice.customerSnapshot?.name || invoice.customerName}
                 </p>
                 {(invoice.shipToSnapshot?.address || invoice.customerSnapshot?.address) && (
-                  <p style={{ margin: '0 0 2px' }}>{invoice.shipToSnapshot?.address || invoice.customerSnapshot?.address}</p>
+                  <p style={{ margin: '0 0 2px' }}><PrintableAddress address={invoice.shipToSnapshot?.address || invoice.customerSnapshot?.address} /></p>
                 )}
                 {(invoice.shipToSnapshot?.gstin || invoice.customerSnapshot?.gstin) && (
                   <p style={{ margin: '0 0 2px' }}>GSTIN: {invoice.shipToSnapshot?.gstin || invoice.customerSnapshot?.gstin}</p>
@@ -229,7 +223,7 @@ export default function InvoicePrintTemplate({ invoice, settings, id, className 
 
       {/* Amount in Words */}
       <div style={{ marginBottom: '24px', fontSize: '14px' }}>
-        <p style={{ margin: 0 }}><strong>Amount in Words: </strong> Rupees {numberToWords(Math.round(invoice.totalAmount || 0))}</p>
+        <p style={{ margin: 0 }}><strong>Amount in Words: </strong> Rupees {amountInWords(invoice.totalAmount || 0)}</p>
       </div>
 
       {/* Declaration & Signature */}

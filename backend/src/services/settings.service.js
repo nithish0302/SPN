@@ -1,11 +1,8 @@
 const CompanySettings = require("../models/CompanySettings");
 
 const getSettings = async () => {
-  let settings = await CompanySettings.findOne();
-  if (!settings) {
-    settings = await CompanySettings.create({});
-  }
-  return settings;
+  const settings = await CompanySettings.findOne();
+  return settings || new CompanySettings();
 };
 
 const updateSettings = async (data, userId) => {

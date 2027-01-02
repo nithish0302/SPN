@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { billingToday, invoiceTotals } from './billingMath'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Trash2, Save } from 'lucide-react'
 import api from '../../services/api'
@@ -6,21 +7,23 @@ import toast from 'react-hot-toast'
 import MainLayout from '../../layouts/MainLayout'
 
 export default function NewInvoicePage() {
+  const submission = useRef(null)
   const navigate = useNavigate()
   const [customers, setCustomers] = useState([])
   const [towelTypes, setTowelTypes] = useState([])
   const [nextInvoiceNumber, setNextInvoiceNumber] = useState('')
   const [saving, setSaving] = useState(false)
   const [updatingRateForCustomer, setUpdatingRateForCustomer] = useState(false)
-  const [selectedCustomer, setSelectedCustomer] = useState(null)
 
   const [form, setForm] = useState({
     customerId: '',
-    invoiceDate: new Date().toISOString().split('T')[0],
+    invoiceDate: billingToday(),
     vehicleNumber: '',
     notes: '',
     rows: []
   })
+
+  const selectedCustomer = customers.find(c => c._id === form.customerId)
 
   // To track if a rate was manually changed and differs from customer profile
   const [rateChanges, setRateChanges] = useState({})
@@ -28,16 +31,28 @@ export default function NewInvoicePage() {
   useEffect(() => {
     Promise.all([
       api.get('/customers?isActive=true'),
-      api.get('/towel-types?isActive=true'),
-      api.get('/invoices/next-number')
-    ]).then(([custRes, ttRes, nextNumRes]) => {
+      api.get('/towel-types?isActive=true')
+    ]).then(([custRes, ttRes]) => {
       setCustomers(custRes.data.data || [])
       setTowelTypes(ttRes.data.data || [])
-      setNextInvoiceNumber(nextNumRes.data.data?.nextInvoiceNumber || '')
     }).catch(() => {
       toast.error('Failed to load form data')
     })
   }, [])
+
+  useEffect(() => {
+    const invoiceDate = form.invoiceDate
+    if (!invoiceDate) return
+    const controller = new AbortController()
+    api.get('/invoices/next-number', { params: { invoiceDate }, signal: controller.signal })
+      .then(res => {
+        if (!controller.signal.aborted) setNextInvoiceNumber(res.data.data.nextInvoiceNumber)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setNextInvoiceNumber('Assigned on save')
+      })
+    return () => controller.abort()
+  }, [form.invoiceDate])
 
   const handleAddRow = () => {
     setForm(f => ({
@@ -122,7 +137,7 @@ export default function NewInvoicePage() {
   }
 
   // Also recalculate rates if customer changes
-  const handleCustomerChange = async (customerId) => {
+  const handleCustomerChange = (customerId) => {
     setForm(f => {
       const customer = customers.find(c => c._id === customerId)
       const newRows = f.rows.map(row => {
@@ -138,17 +153,6 @@ export default function NewInvoicePage() {
     })
     setRateChanges({})
 
-    if (!customerId) {
-      setSelectedCustomer(null)
-      return
-    }
-    try {
-      const res = await api.get(`/customers/${customerId}`)
-      const c = res.data.data
-      setSelectedCustomer(c)
-    } catch {
-      // silent fail — invoice can still be created
-    }
   }
 
   const handleUpdateCustomerRate = async (index) => {
@@ -188,10 +192,7 @@ export default function NewInvoicePage() {
   }
 
   const totalTowels = form.rows.reduce((sum, r) => sum + (Number(r.quantity) || 0), 0)
-  const subTotal = form.rows.reduce((sum, r) => sum + (Number(r.quantity || 0) * Number(r.rate || 0)), 0)
-  const sgstAmount = subTotal * 0.025
-  const cgstAmount = subTotal * 0.025
-  const totalAmount = subTotal + sgstAmount + cgstAmount
+  const { subTotal, sgstAmount, cgstAmount, totalAmount } = invoiceTotals(form.rows)
 
   const handleSubmit = async () => {
     if (!form.customerId) return toast.error('Select a customer')
@@ -223,7 +224,14 @@ export default function NewInvoicePage() {
           rate: Number(r.rate)
         }))
       }
-      const res = await api.post('/invoices', payload)
+      const body = JSON.stringify(payload)
+      if (submission.current?.body !== body) {
+        const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
+        submission.current = { body, key }
+      }
+      const res = await api.post('/invoices', payload, {
+        headers: { 'Idempotency-Key': submission.current.key }
+      })
       toast.success('Invoice created!')
       navigate(`/billing/${res.data.data._id}`, { replace: true })
     } catch (err) {
@@ -281,7 +289,11 @@ export default function NewInvoicePage() {
               className="form-input"
               type="date"
               value={form.invoiceDate}
-              onChange={e => setForm(f => ({ ...f, invoiceDate: e.target.value }))}
+              onChange={e => {
+                const invoiceDate = e.target.value
+                setNextInvoiceNumber('')
+                setForm(f => ({ ...f, invoiceDate }))
+              }}
             />
           </div>
           <div style={{ marginTop: '16px' }}>

@@ -1,4 +1,3 @@
-import React from 'react'
 
 const statusConfig = {
   active:     { label: 'Active',     cls: 'badge-active'    },

@@ -1,3 +1,4 @@
+import { billingToday, invoiceTotals } from './billingMath'
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Plus, Trash2, Save } from "lucide-react";
@@ -17,7 +18,7 @@ export default function EditInvoicePage() {
   const [form, setForm] = useState({
     invoiceNumber: "",
     customerId: "",
-    invoiceDate: new Date().toISOString().split("T")[0],
+    invoiceDate: billingToday(),
     vehicleNumber: "",
     notes: "",
     rows: [],
@@ -223,13 +224,7 @@ export default function EditInvoicePage() {
     (sum, r) => sum + (Number(r.quantity) || 0),
     0,
   );
-  const subTotal = form.rows.reduce(
-    (sum, r) => sum + Number(r.quantity || 0) * Number(r.rate || 0),
-    0,
-  );
-  const sgstAmount = subTotal * 0.025;
-  const cgstAmount = subTotal * 0.025;
-  const totalAmount = subTotal + sgstAmount + cgstAmount;
+  const { subTotal, sgstAmount, cgstAmount, totalAmount } = invoiceTotals(form.rows)
 
   const handleSubmit = async () => {
     if (!form.customerId) return toast.error("Select a customer");
