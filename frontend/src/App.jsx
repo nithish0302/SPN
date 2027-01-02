@@ -100,6 +100,7 @@ function App() {
   return (
     <LangProvider>
       <Toaster
+        containerClassName="app-notifications"
         position="top-center"
         toastOptions={{
           duration: 3000,

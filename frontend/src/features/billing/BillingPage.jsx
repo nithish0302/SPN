@@ -364,7 +364,7 @@ export default function BillingPage() {
                     <span>{inv.date ? format(new Date(inv.date), 'dd MMM yyyy') : '—'}</span>
                   </div>
                   
-                  <div style={{ marginTop: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ marginTop: '6px', display: 'flex', flexWrap: 'wrap', rowGap: '6px', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <span style={{
                         fontSize: '10px',
@@ -394,7 +394,7 @@ export default function BillingPage() {
                     </div>
                     
                     {isMobile && (
-                      <div style={{ display: 'flex', gap: '6px' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         <button 
                           className="btn-secondary" 
                           style={{ padding: '3px 10px', fontSize: '12px', borderColor: '#D1D5DB', color: '#4B5563', background: '#F9FAFB', display: 'flex', alignItems: 'center', gap: '4px', borderRadius: '6px' }}

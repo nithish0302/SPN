@@ -745,3 +745,7 @@
 @media screen and (min-width: 320px), print {
   .billing-export-actions { grid-template-columns: 1fr 1fr; }
 }
+
+@media print {
+  .app-notifications { display: none !important; }
+}
