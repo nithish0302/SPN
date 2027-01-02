@@ -178,9 +178,9 @@ export default function WrapStock() {
 
   // ── Add wrap button (shown in all levels) ──────────────────────────
   const addWrapBtn = (
-    <div style={{ display: 'flex', gap: '8px' }}>
+    <div className="wrap-actions" style={{ display: 'flex', gap: '8px' }}>
       <button
-        onClick={handleExport}
+        aria-label="Export wrap stock" onClick={handleExport}
         style={{
           background: 'rgba(255,255,255,0.2)',
           border: '1px solid rgba(255,255,255,0.3)',
@@ -195,7 +195,7 @@ export default function WrapStock() {
           gap: '4px',
         }}
       >
-        <Download size={14} /> Export
+        <Download size={14} /> <span>Export</span>
       </button>
       <button
         onClick={openAdd}
