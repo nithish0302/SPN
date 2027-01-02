@@ -121,7 +121,7 @@ export default function EditInvoicePage() {
           if (f.customerId) {
             const customer = customers.find((c) => c._id === f.customerId);
             const rateObj = customer?.rates?.find(
-              (r) => r.towelTypeName === selectedType.name,
+              (r) => r.towelTypeId ? r.towelTypeId === selectedType?._id : r.towelTypeName === selectedType?.name,
             );
             if (rateObj && rateObj.ratePerTowel !== undefined) {
               row.rate = rateObj.ratePerTowel;
@@ -142,7 +142,7 @@ export default function EditInvoicePage() {
             (t) => t._id === row.towelTypeId,
           );
           const rateObj = customer?.rates?.find(
-            (r) => r.towelTypeName === selectedType?.name,
+            (r) => r.towelTypeId ? r.towelTypeId === selectedType?._id : r.towelTypeName === selectedType?.name,
           );
           const currentSavedRate = rateObj?.ratePerTowel;
 
@@ -172,7 +172,7 @@ export default function EditInvoicePage() {
             (t) => t._id === row.towelTypeId,
           );
           const rateObj = customer?.rates?.find(
-            (r) => r.towelTypeName === selectedType?.name,
+            (r) => r.towelTypeId ? r.towelTypeId === selectedType?._id : r.towelTypeName === selectedType?.name,
           );
           const rate =
             rateObj && rateObj.ratePerTowel !== undefined
@@ -195,21 +195,10 @@ export default function EditInvoicePage() {
     setUpdatingRateForCustomer(true);
     try {
       const selectedType = towelTypes.find((t) => t._id === row.towelTypeId);
-      const newRates = [...(customer.rates || [])];
-      const existingIdx = newRates.findIndex(
-        (r) => r.towelTypeName === selectedType.name,
-      );
-      if (existingIdx >= 0) {
-        newRates[existingIdx].ratePerTowel = Number(row.rate);
-      } else {
-        newRates.push({
-          towelTypeName: selectedType.name,
-          ratePerTowel: Number(row.rate),
-        });
-      }
-
-      await api.put(`/customers/${customer._id}`, { rates: newRates });
-
+      const result = await api.put('/customers/' + customer._id + '/rate', {
+        towelTypeId: selectedType._id, rate: Number(row.rate)
+      })
+      const newRates = result.data.data
       setCustomers((prev) =>
         prev.map((c) =>
           c._id === customer._id ? { ...c, rates: newRates } : c,

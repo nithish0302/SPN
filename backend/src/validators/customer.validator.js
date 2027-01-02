@@ -83,8 +83,9 @@ const validateCreateCustomer = (body) => {
       errors.push("rates must be an array");
     } else {
       value.rates = body.rates.map(r => ({
-        towelTypeName: trimString(r.towelTypeName),
-        ratePerTowel: Number(r.ratePerTowel)
+        towelTypeId: isValidObjectId(r?.towelTypeId) ? r.towelTypeId : undefined,
+        towelTypeName: trimString(r?.towelTypeName),
+        ratePerTowel: Number(r?.ratePerTowel)
       })).filter(r => r.towelTypeName && !Number.isNaN(r.ratePerTowel));
     }
   }
@@ -168,8 +169,9 @@ const validateUpdateCustomer = (body) => {
       errors.push("rates must be an array");
     } else {
       value.rates = body.rates.map(r => ({
-        towelTypeName: trimString(r.towelTypeName),
-        ratePerTowel: Number(r.ratePerTowel)
+        towelTypeId: isValidObjectId(r?.towelTypeId) ? r.towelTypeId : undefined,
+        towelTypeName: trimString(r?.towelTypeName),
+        ratePerTowel: Number(r?.ratePerTowel)
       })).filter(r => r.towelTypeName && !Number.isNaN(r.ratePerTowel));
     }
   }

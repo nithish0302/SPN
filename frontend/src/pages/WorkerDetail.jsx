@@ -26,6 +26,7 @@ export default function WorkerDetail() {
   const [activeWarps, setActiveWarps] = useState([])
   const [rates, setRates] = useState([])
   const [payments, setPayments] = useState([])
+  const [loadedWorker, setLoadedWorker] = useState(null)
   const [productions, setProductions] = useState([])
   const [towelTypes, setTowelTypes] = useState([])
   const [loading, setLoading] = useState(true)
@@ -74,13 +75,18 @@ export default function WorkerDetail() {
   }
 
   const fetchProductions = async () => {
+    setLoadedWorker(null)
     try {
       const productionsRes = await api.get(`/workers/${id}/production-by-date`)
       const prodData = productionsRes.data?.data || productionsRes.data
       // In the new API structure, the array is directly returned or in a data wrapper
-      setProductions(Array.isArray(prodData) ? prodData : (prodData?.entries || []))
+      const entries = Array.isArray(prodData) ? prodData : prodData?.entries
+      if (!Array.isArray(entries)) throw new Error('Missing production entries')
+      setProductions(entries)
+      setLoadedWorker(id)
     } catch {
       setProductions([])
+      toast.error('Earnings unavailable. Reload before exporting.')
     }
   }
   // Fetch towel types separately so it never blocks the main worker data from loading
@@ -101,6 +107,7 @@ export default function WorkerDetail() {
   }, id)
 
   const handleExport = () => {
+    if (loadedWorker !== id || worker?._id !== id || loading) return toast.error('Wait for the full ledger')
     if (!worker) return toast.error('Worker data not loaded')
     const dailyLedger = {}
     productions.forEach(p => {
@@ -132,7 +139,7 @@ export default function WorkerDetail() {
       }
       day.payments.forEach(p => {
         runningBalance -= (p.amount || 0)
-        exportData.push({ Date: dateStr, Description: `Payment ${p.notes ? `(${p.notes})` : ''}`, Amount: -(p.amount || 0), 'Balance': runningBalance })
+        exportData.push({ Date: dateStr, 'Payment Date': p.paymentDate?.slice(0,10), Description: `Payment ${p.notes ? `(${p.notes})` : ''}`, Amount: -(p.amount || 0), 'Balance': runningBalance })
       })
     })
 
@@ -551,7 +558,7 @@ export default function WorkerDetail() {
                   <button className="btn-primary" onClick={() => setShowAddPayment(true)}>
                     <Plus size={16} /> {t('recordPayment')}
                   </button>
-                  <button className="btn-secondary" style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }} onClick={handleExport}>
+                  <button className="btn-secondary" style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }} disabled={loadedWorker !== id || loading || worker?._id !== id} onClick={handleExport}>
                     <Download size={16} /> Export
                   </button>
                 </div>
@@ -574,7 +581,7 @@ export default function WorkerDetail() {
                         <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #E5E7EB' }}>
                           {day.payments.map(p => (
                             <div key={p._id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginTop: '4px' }}>
-                              <span style={{ color: '#6B7280' }}>Payment {p.notes ? `(${p.notes})` : ''}</span>
+                              <span style={{ color: '#6B7280' }}>Paid {p.paymentDate?.slice(0,10)} {p.notes ? `(${p.notes})` : ''}</span>
                               <span style={{ fontWeight: 500, color: '#16A34A' }}>₹{p.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                             </div>
                           ))}

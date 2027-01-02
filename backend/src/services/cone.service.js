@@ -97,24 +97,25 @@ const recordReceipt = async (data, userId) => {
   }
 };
 
-const recordIssue = async (data, userId) => {
+const issueWithinTransaction = async (data, userId, session, operationId) => {
   const { colorId, workerId, netWeight, override } = data;
   const colorObjId = toObjectId(colorId, "colorId");
   const workerObjId = toObjectId(workerId, "workerId");
 
-  const color = await Color.findOne({ _id: colorObjId, colorType: "cone" });
+  const color = await Color.findOne({ _id: colorObjId, colorType: "cone" }).session(session);
   if (!color) {
     throw new AppError("Cone color not found", 404);
   }
 
-  const worker = await Worker.findOne({ _id: workerObjId, isActive: true });
+  const worker = await Worker.findOne({ _id: workerObjId, isActive: true }).session(session);
   if (!worker) {
     throw new AppError("Active worker not found", 404);
   }
 
   let warpData = null;
   if (data.warpId) {
-    const warp = await Warp.findById(toObjectId(data.warpId, "warpId")).populate("towelTypeId");
+    const warp = await Warp.findById(toObjectId(data.warpId, "warpId")).session(session).populate("towelTypeId");
+    if (!warp || warp.status !== "active" || String(warp.assignedWorkerId) !== String(workerId)) throw new AppError("Assignment has changed", 409);
     if (warp) {
       warpData = {
         warpId: warp._id,
@@ -124,81 +125,73 @@ const recordIssue = async (data, userId) => {
     }
   }
 
-  let attempt = 0;
-  const maxRetries = 3;
+  let stock = await ConeStock.findOneAndUpdate(
+    { colorId: colorObjId },
+    { $set: { updatedAt: new Date() } },
+    { session, new: true }
+  );
 
-  while (attempt < maxRetries) {
-    attempt++;
-
-    const session = await mongoose.startSession();
-    session.startTransaction();
-
-    try {
-      let stock = await ConeStock.findOneAndUpdate(
-        { colorId: colorObjId },
-        { $set: { updatedAt: new Date() } },
-        { session, new: true }
-      );
-
-      if (!stock) {
-        throw new AppError("Cone stock not found for this color", 404);
-      }
-
-      const stockBefore = stock.netWeightOnHand;
-      const stockAfter = stockBefore - netWeight;
-
-      let overrideData = null;
-
-      if (stockAfter < 0) {
-        if (!override) {
-          throw new AppError("Insufficient cone stock. Manual override required.", 400);
-        }
-
-        const exceededBy = Math.abs(stockAfter);
-        overrideData = {
-          used: true,
-          exceededBy,
-          reason: override.reason,
-          authorizedBy: userId,
-        };
-      }
-
-      stock.totalNetIssued += netWeight;
-      stock.netWeightOnHand = stockAfter;
-      stock.updatedBy = userId;
-
-      const movement = {
-        type: "issue",
-        netWeight,
-        workerId: workerObjId,
-        notes: data.notes || "",
-        warpId: warpData?.warpId || null,
-        warpColorName: warpData?.warpColorName || null,
-        warpTowelTypeName: warpData?.warpTowelTypeName || null,
-        stockBefore,
-        stockAfter,
-        override: overrideData,
-        movementAt: new Date(),
-        createdBy: userId,
-      };
-
-      stock.movements.push(movement);
-      await stock.save({ session });
-
-      await session.commitTransaction();
-      return stock;
-    } catch (error) {
-      await session.abortTransaction();
-      if (error.code === 112 && attempt < maxRetries) {
-        // WriteConflict from a concurrent transaction — retry the whole
-        // read-modify-save sequence.
-        continue;
-      }
-      throw error;
-    } finally {
-      session.endSession();
-    }
+  if (!stock) {
+    throw new AppError("Cone stock not found for this color", 404);
   }
+
+  if (operationId && stock.movements.some(m => m.operationId === operationId)) return stock;
+  const stockBefore = stock.netWeightOnHand;
+  const stockAfter = stockBefore - netWeight;
+
+  let overrideData = null;
+
+  if (stockAfter < 0) {
+    if (!override) {
+      throw new AppError("Insufficient cone stock. Manual override required.", 400);
+    }
+
+    const exceededBy = Math.abs(stockAfter);
+    overrideData = {
+      used: true,
+      exceededBy,
+      reason: override.reason,
+      authorizedBy: userId,
+    };
+  }
+
+  stock.totalNetIssued += netWeight;
+  stock.netWeightOnHand = stockAfter;
+  stock.updatedBy = userId;
+
+  const movement = {
+    type: "issue", operationId,
+    netWeight,
+    workerId: workerObjId,
+    notes: data.notes || "",
+    warpId: warpData?.warpId || null,
+    warpColorName: warpData?.warpColorName || null,
+    warpTowelTypeName: warpData?.warpTowelTypeName || null,
+    stockBefore,
+    stockAfter,
+    override: overrideData,
+    movementAt: new Date(),
+    createdBy: userId,
+  };
+
+  stock.movements.push(movement);
+  await stock.save({ session });
+
+  return stock;
+};
+
+const recordIssue = (data, userId) => mongoose.connection.transaction(
+  session => issueWithinTransaction(data, userId, session)
+);
+
+const recordPair = async (rows, userId, key) => {
+  if (!key || !/^[a-zA-Z0-9-]{16,80}$/.test(key)) throw new AppError("Issue ID required", 400);
+  if (!rows[0].warpId || rows[0].warpId !== rows[1].warpId || rows[0].workerId !== rows[1].workerId ||
+      rows[0].colorId === rows[1].colorId) throw new AppError("Choose two colors for one assignment", 400);
+  return mongoose.connection.transaction(async session => {
+    for (const row of rows) await issueWithinTransaction(row, userId, session, String(userId) + ":" + key);
+    return { recorded: true };
+  });
 };
 
 const getConeIssuedForWarp = async (warpId) => {
@@ -329,6 +322,7 @@ const addConeForWarp = async (data, userId) => {
 };
 
 module.exports = {
+  recordPair,
   getConeStocks,
   getConeStockByColorId,
   recordReceipt,

@@ -209,7 +209,7 @@ export default function MasterData() {
   const handleUpdateSettings = async () => {
     setSaving(true)
     try {
-      await api.put('/settings', settingsForm)
+      await api.put('/settings', { ...settingsForm, version: settings?.updatedAt ?? null })
       toast.success('Company settings updated!')
       setShowEditSettings(false)
       fetchAll()

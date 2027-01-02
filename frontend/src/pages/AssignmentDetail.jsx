@@ -1,3 +1,4 @@
+import { submitOnce } from '../features/billing/submitOnce'
 import { useScreenLoad } from '../hooks/useScreenLoad'
 import { netConeWeight } from '../utils/coneWeight'
 import { billingToday } from '../features/billing/billingMath'
@@ -485,21 +486,19 @@ export default function AssignmentDetail() {
 
     setIssuingCones(true)
     try {
-      if (usesTwoColors) {
-        await api.post(`/cone-stocks/${secondaryConeColorId}/issue`, {
-          workerId,
-          netWeight: whiteNetWeight,
-          warpId: warp._id,
-          notes: `${secondaryColorName} cone for ${warp?.colorName} ${warp?.towelTypeName}`
-        })
+      const primary = {
+        workerId, netWeight: colorNetWeight, warpId: warp._id,
+        notes: `${warp.colorName} cone for ${warp.towelTypeName} assignment`
       }
-      
-      await api.post(`/cone-stocks/${wrapConeColorId}/issue`, {
-        workerId,
-        netWeight: colorNetWeight,
-        warpId: warp._id,
-        notes: `${warp?.colorName} cone for ${warp?.towelTypeName} assignment`
-      })
+      if (usesTwoColors) {
+        await submitOnce('/cone-stocks/issue-pair', { rows: [
+          { colorId: secondaryConeColorId, workerId, netWeight: whiteNetWeight, warpId: warp._id,
+            notes: `${secondaryColorName} cone for ${warp.colorName} ${warp.towelTypeName}` },
+          { colorId: wrapConeColorId, ...primary }
+        ] })
+      } else {
+        await api.post(`/cone-stocks/${wrapConeColorId}/issue`, primary)
+      }
 
       toast.success(usesTwoColors ? `Issued ${secondaryColorName} + Color cones successfully` : 'Issued Color cone successfully')
       setShowIssueCone(false)

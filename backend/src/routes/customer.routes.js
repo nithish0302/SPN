@@ -25,6 +25,10 @@ router.get("/", validate(validateCustomerQuery, "query"), listCustomersControlle
 router.get("/:id", getCustomerByIdController);
 router.post("/", requireAdmin, validate(validateCreateCustomer, "body"), createCustomerController);
 router.patch("/:id", requireAdmin, validate(validateUpdateCustomer, "body"), updateCustomerController);
+router.put("/:id/rate", requireAdmin, require("../utils/asyncHandler")(async (req,res) => {
+  const rates = await require("../services/customer.service").updateRate(req.params.id, req.body, req.user._id);
+  res.json({ success: true, data: rates });
+}));
 router.put("/:id", requireAdmin, validate(validateUpdateCustomer, "body"), updateCustomerController);
 router.patch("/:id/status", requireAdmin, validate(validateStatusToggle, "body"), toggleCustomerStatusController);
 router.delete("/:id", requireAdmin, deleteCustomer);

@@ -47,6 +47,18 @@ async function main(){
       const rate=await WorkerRate.create({workerId:maker._id,towelTypeId:type._id,perTowelRate:2,effectiveFrom:now,createdBy:uid})
       const assignment={assignedMachineId:machine._id,assignedWorkerId:maker._id,assignedMachineNumber:name}
       await Warp.updateOne({_id:one._id},assignment)
+      const {recordPair}=require('../src/services/cone.service')
+      const pair=[]
+      for (const suffix of ['a','b']) {
+        const c=await Color.create({name:name+suffix,colorType:'cone',createdBy:uid})
+        await ConeStock.create({colorId:c._id,colorName:c.name,netWeightOnHand:3,createdBy:uid})
+        pair.push({colorId:String(c._id),workerId:String(maker._id),warpId:String(one._id),netWeight:1})
+      }
+      const key=String(id())
+      await recordPair(pair,uid,key)
+      await recordPair(pair,uid,key)
+      for (const row of pair) assert.equal((await ConeStock.findOne({colorId:row.colorId})).netWeightOnHand,2)
+      console.log('PASS two color issue and safe retry')
       const rows=[{towelTypeId:type._id,goodQuantity:10,defectiveQuantity:1}]
       const record=await recordProduction({machineId:machine._id,rows,productionDate:now},uid)
       assert.equal(record.totalQuantity,11)

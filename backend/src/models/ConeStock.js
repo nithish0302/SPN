@@ -49,6 +49,7 @@ const coneMovementSchema = new mongoose.Schema(
       required: true,
       min: 0.0001,
     },
+    operationId: String,
     notes: {
       type: String,
       maxlength: 500,

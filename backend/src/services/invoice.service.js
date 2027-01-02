@@ -27,7 +27,7 @@ async function prepareInvoice(rows, previous) {
 }
 
 const billingAddress = require("../utils/billingAddress");
-const CompanySettings = require("../models/CompanySettings");
+const { getSettings } = require("./settings.service");
 const mongoose = require("mongoose");
 const { Invoice, Customer, TowelType } = require("../models");
 const AppError = require("../utils/AppError");
@@ -216,14 +216,13 @@ const createInvoice = async (data, userId, requestKey) => {
 
     try {
       // Read once at issue time. Edits must not replace the original bank details.
-      const companySnapshot = await CompanySettings.findOne()
-        .session(session).lean();
+      const companySnapshot = (await getSettings(session)).toObject();
       const [invoice] = await Invoice.create(
         [
           {
             invoiceNumber,
             submissionKey, requestDigest,
-            companySnapshot: companySnapshot || new CompanySettings().toObject(),
+            companySnapshot: companySnapshot,
             date: data.invoiceDate,
             customerId: customer._id,
             customerName: customer.name,

@@ -26,6 +26,7 @@ const Invoice = {
   findById() { return { ...saved, populate: () => saved } }
 }
 mock('../src/models', { Invoice, Customer: { findById: () => customer }, TowelType: { find: () => [{ _id: "t", name: "Test" }] } })
+mock('../src/services/settings.service', { getSettings: () => ({ toObject: () => ({ bankName: 'Original' }) }) })
 mock('../src/models/CompanySettings', {
   findOne: () => ({ session: () => ({ lean: () => ({ bankName: 'Original' }) }) })
 })
