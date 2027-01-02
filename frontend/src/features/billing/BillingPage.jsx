@@ -1,3 +1,4 @@
+import { receiptNotice } from './saveNotice'
 import { submitOnce } from './submitOnce'
 import { historicalSettings } from './historicalSettings'
 import { billingToday, receiptRemainder } from './billingMath'
@@ -216,7 +217,7 @@ export default function BillingPage() {
 
     setSavingPayment(true)
     try {
-      await submitOnce('/payments', {
+      const result = await submitOnce('/payments', {
         customerId: selectedInvoice.customerId,
         invoiceId: selectedInvoice._id,
         amount: amt,
@@ -224,7 +225,8 @@ export default function BillingPage() {
         paymentMode: paymentForm.paymentMode,
         notes: paymentForm.notes
       })
-      toast.success('Payment recorded successfully')
+      const [level, message] = receiptNotice(result)
+      toast[level](message)
       setShowPaymentSheet(false)
       fetchInvoices(page, search, sortOrder)
     } catch (err) {

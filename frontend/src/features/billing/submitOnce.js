@@ -14,6 +14,7 @@ export async function submitOnce(path, payload) {
   try {
     if (digest && !key) key = sessionStorage.getItem(slot)
   } catch { /* Storage may be disabled. */ }
+  const retried = Boolean(key)
   key ||= newKey()
   pending.set(slot, key)
   try {
@@ -25,7 +26,7 @@ export async function submitOnce(path, payload) {
     try {
       if (digest) sessionStorage.removeItem(slot)
     } catch { /* A confirmed save must stay successful. */ }
-    return response
+    return { ...response, retried }
   } catch (error) {
     if (!error.response || error.response.status >= 500) {
       throw Object.assign(new Error('Check the latest record before retrying.'), {
