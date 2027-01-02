@@ -39,6 +39,7 @@ const invoiceItemSchema = new mongoose.Schema({
 
 const invoiceSchema = new mongoose.Schema(
   {
+    requestDigest: { type: String, select: false },
     submissionKey: { type: String, unique: true, sparse: true, select: false },
     invoiceNumber: {
       type: String,

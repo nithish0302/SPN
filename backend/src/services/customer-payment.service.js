@@ -37,11 +37,22 @@ async function updateInvoice(invoiceId, customerId, delta, session) {
   await invoice.save({ session });
 }
 
-const createCustomerPayment = async (data, userId) => {
+const createCustomerPayment = async (data, userId, key) => {
+  if (key !== undefined && !/^[a-zA-Z0-9-]{16,80}$/.test(key)) throw new AppError("Invalid payment key", 400);
+  const submissionKey = key ? String(userId) + ":" + key : undefined;
+  const requestDigest = require("node:crypto").createHash("sha256").update(JSON.stringify(data)).digest("hex");
+  const groupId = require("node:crypto").randomUUID();
+  async function prior(session) {
+    const saved = await CustomerPayment.findOne({ submissionKey }).select("+requestDigest").session(session);
+    if (!saved) return null;
+    if (saved.requestDigest !== requestDigest) throw new AppError("Payment details changed. Check prior receipt", 409);
+    return (await CustomerPayment.find({ groupId: saved.groupId }).sort({ _id: 1 }).select("_id").session(session)).map(r => r._id);
+  }
   const customerId = toObjectId(data.customerId, "customerId");
   const paymentDate = new Date(data.paymentDate);
   const mode = data.paymentMode || ({ cash: "Cash", bank_transfer: "NEFT", upi: "UPI" })[data.paymentMethod] || "NEFT";
   if (!data.paymentDate || !Number.isFinite(paymentDate.getTime()) ||
+      (typeof data.paymentDate === "string" && paymentDate.toISOString().slice(0,10) !== data.paymentDate) ||
       !["Cash","NEFT","Cheque","UPI"].includes(mode)) throw new AppError("Invalid payment date or mode", 400);
 
   // The legacy allocation form creates a reversible receipt for each invoice.
@@ -49,13 +60,18 @@ const createCustomerPayment = async (data, userId) => {
   if (!Array.isArray(rows) || !rows.length) throw new AppError("Invalid allocations", 400);
   let total = 0;
   for (const row of rows) {
-    const amount = Number(row?.allocatedAmount);
+    if (!row?.invoiceId) throw new AppError("Invoice is required for every payment", 400);
+    const amount = Number(row.allocatedAmount);
     if (!Number.isFinite(amount) || amount <= 0 || money(amount) !== amount)
       throw new AppError("Amount must be positive with at most two decimal places", 400);
     total = money(total + amount);
   }
   if (data.allocations && total !== data.totalAmount) throw new AppError("Allocation total differs", 400);
   const ids = await mongoose.connection.transaction(async session => {
+    if (submissionKey) {
+      const existing = await prior(session);
+      if (existing) return existing;
+    }
     const customer = await Customer.findById(customerId).session(session);
     if (!customer) throw new AppError("Customer not found", 404);
     if (!customer.isActive) throw new AppError("Cannot record payment for an inactive customer", 400);
@@ -64,6 +80,8 @@ const createCustomerPayment = async (data, userId) => {
       const amount = Number(row.allocatedAmount);
       if (row.invoiceId) await updateInvoice(row.invoiceId, customerId, amount, session);
       const [receipt] = await CustomerPayment.create([{
+        groupId, requestDigest,
+        submissionKey: receipts.length ? undefined : submissionKey,
         customerId, customerName: customer.name, invoiceId: row.invoiceId || null, amount,
         paymentDate, paymentMode: mode, referenceNumber: data.referenceNumber || null,
         notes: data.notes || "", status: "active", createdBy: userId,
@@ -74,6 +92,12 @@ const createCustomerPayment = async (data, userId) => {
     customer.pendingBalance = money(customer.totalInvoiced - customer.totalPaid);
     await customer.save({ session });
     return receipts;
+  }).catch(async error => {
+    if (submissionKey && error.code === 11000) {
+      const existing = await prior(null);
+      if (existing) return existing;
+    }
+    throw error;
   });
   const receipts = await Promise.all(ids.map(getCustomerPaymentById));
   return receipts.length === 1 ? receipts[0] : receipts;

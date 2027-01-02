@@ -1,5 +1,6 @@
+import { submitOnce } from './submitOnce'
 import { billingToday, invoiceTotals } from './billingMath'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Trash2, Save } from 'lucide-react'
 import api from '../../services/api'
@@ -7,7 +8,6 @@ import toast from 'react-hot-toast'
 import MainLayout from '../../layouts/MainLayout'
 
 export default function NewInvoicePage() {
-  const submission = useRef(null)
   const navigate = useNavigate()
   const [customers, setCustomers] = useState([])
   const [towelTypes, setTowelTypes] = useState([])
@@ -224,14 +224,7 @@ export default function NewInvoicePage() {
           rate: Number(r.rate)
         }))
       }
-      const body = JSON.stringify(payload)
-      if (submission.current?.body !== body) {
-        const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
-        submission.current = { body, key }
-      }
-      const res = await api.post('/invoices', payload, {
-        headers: { 'Idempotency-Key': submission.current.key }
-      })
+      const res = await submitOnce('/invoices', payload)
       toast.success('Invoice created!')
       navigate(`/billing/${res.data.data._id}`, { replace: true })
     } catch (err) {

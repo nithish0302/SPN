@@ -1,3 +1,5 @@
+import ReceiptHistory from './ReceiptHistory'
+import { submitOnce } from './submitOnce'
 import { historicalSettings } from './historicalSettings'
 import { billingToday } from './billingMath'
 import { useScreenLoad } from '../../hooks/useScreenLoad'
@@ -71,7 +73,7 @@ export default function InvoiceDetailPage() {
 
     setVoiding(true)
     try {
-      await api.post(`/invoices/${id}/void`, { reason })
+      await api.post(`/invoices/${id}/void`, { reason, version: invoice.updatedAt })
       toast.success('Invoice voided successfully')
       fetchData()
     } catch (err) {
@@ -88,7 +90,7 @@ export default function InvoiceDetailPage() {
 
     setSavingPayment(true)
     try {
-      await api.post('/payments', {
+      await submitOnce('/payments', {
         customerId: invoice.customerId,
         invoiceId: invoice._id,
         amount: amt,
@@ -250,6 +252,7 @@ export default function InvoiceDetailPage() {
     <MainLayout title={`Invoice ${invoice.invoiceNumber}`} showBack={true} onBack={() => navigate('/billing')}>
       <div className="page-content invoice-page-content">
 
+        <ReceiptHistory key={invoice._id + invoice.updatedAt} invoice={invoice} refresh={fetchData} />
         {/* Printable Area — wrapped so wide invoice tables scroll horizontally on narrow phones instead of overflowing the page */}
         <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
           <InvoicePrintTemplate id="printable-invoice" invoice={invoice} settings={settings} />

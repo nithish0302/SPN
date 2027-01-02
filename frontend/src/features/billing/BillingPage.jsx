@@ -1,3 +1,4 @@
+import { submitOnce } from './submitOnce'
 import { historicalSettings } from './historicalSettings'
 import { billingToday } from './billingMath'
 import { useState, useEffect } from 'react'
@@ -215,7 +216,7 @@ export default function BillingPage() {
 
     setSavingPayment(true)
     try {
-      await api.post('/payments', {
+      await submitOnce('/payments', {
         customerId: selectedInvoice.customerId,
         invoiceId: selectedInvoice._id,
         amount: amt,

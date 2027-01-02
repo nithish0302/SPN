@@ -44,6 +44,21 @@ async function main() {
   assert.deepEqual(edited.companySnapshot,bill.companySnapshot)
   console.log('PASS concurrent duplicate, edit, snapshot, financial year')
   const pay = {customerId:customer._id,invoiceId:bill._id,amount:131.26,paymentDate:body.invoiceDate,paymentMode:'Cash'}
+  await api(id,'PUT',{...body,version:bill.updatedAt},409)
+  await api('/invoices','POST',{...body,notes:'Changed'},409,key)
+  await api('/payments','POST',{...pay,invoiceId:null},400)
+  const partial = {...pay,amount:10}
+  const attempt = randomUUID()
+  const [one,two] = await Promise.all([1,2].map(()=>api('/payments','POST',partial,201,attempt)))
+  assert.equal(one._id,two._id)
+  assert.equal((await api(id)).totalPaid,10)
+  await api('/payments','POST',{...partial,amount:11},409,attempt)
+  for(const state of ['paid','partial','unpaid']){
+    const list = await api('/invoices?paymentStatus='+state+'&search='+encodeURIComponent(bill.invoiceNumber))
+    assert.equal(list.invoices.some(r=>r._id===bill._id),state==='partial')
+  }
+  await api('/customer-payments/'+one._id+'/void','POST',{reason:'QA partial reversal'})
+  console.log('PASS stale saves, retry conflicts, simultaneous partial payment and payment filters')
   const receipt = await api('/payments','POST',pay,201)
   assert.equal(receipt.paymentMode,'Cash')
   assert.equal((await api(id)).status,'paid')

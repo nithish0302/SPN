@@ -5,7 +5,7 @@ const trimString = (value) => (typeof value === "string" ? value.trim() : value)
 
 const parseDate = (dateStr) => {
   const d = new Date(dateStr);
-  return isNaN(d.getTime()) ? null : d;
+  return !isNaN(d.getTime()) && d.toISOString().slice(0,10) === dateStr ? d : null;
 };
 
 const validateCustomerPaymentQuery = (query) => {

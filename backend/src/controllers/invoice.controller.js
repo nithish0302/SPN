@@ -35,7 +35,7 @@ const createInvoiceController = asyncHandler(async (req, res) => {
 });
 
 const voidInvoiceController = asyncHandler(async (req, res) => {
-  const result = await voidInvoice(req.params.id, req.validated.body.reason, req.user._id);
+  const result = await voidInvoice(req.params.id, req.validated.body.reason, req.user._id, req.body.version);
   res.json({ success: true, data: result });
 });
 

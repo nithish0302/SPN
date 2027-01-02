@@ -227,7 +227,9 @@ const validateCreateInvoice = (body) => {
 };
 
 const validateEditInvoice = (body) => {
-  return validateCreateInvoice(body);
+  const result = validateCreateInvoice(body);
+  if (result.valid) result.value.version = body.version;
+  return result;
 };
 
 const validateVoidInvoice = (body) => {

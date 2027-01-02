@@ -1,3 +1,4 @@
+const money = value => Number(value.toFixed(2));
 const invoiceTotals = require("../utils/invoiceTotals");
 
 async function prepareInvoice(rows, previous) {
@@ -51,6 +52,18 @@ const listInvoices = async (filters = {}) => {
   if (filters.customerId)
     query.customerId = toObjectId(filters.customerId, "customerId");
   if (filters.status) query.status = filters.status;
+  if (filters.paymentStatus) {
+    const paid = { $ifNull: ["$totalPaid", 0] };
+    const states = {
+      paid: { $gte: [paid, "$totalAmount"] },
+      partial: { $and: [{ $gt: [paid, 0] }, { $lt: [paid, "$totalAmount"] }] },
+      unpaid: { $eq: [paid, 0] },
+    };
+    query.$expr = { $and: [
+      { $in: ["$status", ["paid", "finalized"]] }, { $gt: ["$totalAmount", 0] },
+      states[filters.paymentStatus],
+    ] };
+  }
   if (filters.startDate || filters.endDate) {
     query.date = {};
     if (filters.startDate) query.date.$gte = filters.startDate;
@@ -114,6 +127,7 @@ const listInvoices = async (filters = {}) => {
         sortGroup: 0,
         companySnapshot: 0,
         submissionKey: 0,
+        requestDigest: 0,
       },
     },
   ];
@@ -169,6 +183,7 @@ const createInvoice = async (data, userId, requestKey) => {
   if (requestKey && !/^[a-zA-Z0-9-]{16,80}$/.test(requestKey)) {
     throw new AppError("Invalid submission key", 400);
   }
+  const requestDigest = require("node:crypto").createHash("sha256").update(JSON.stringify(data)).digest("hex");
   const submissionKey = requestKey ? String(userId) + ":" + requestKey : undefined;
   const customerId = toObjectId(data.customerId, "customerId");
   const customer = await Customer.findById(customerId);
@@ -187,7 +202,10 @@ const createInvoice = async (data, userId, requestKey) => {
   while (attempt < maxRetries) {
     attempt++;
     if (submissionKey) {
-      const previous = await Invoice.findOne({ submissionKey }).select("_id");
+      const previous = await Invoice.findOne({ submissionKey }).select("_id +requestDigest");
+      if (previous && previous.requestDigest !== requestDigest) {
+        throw new AppError("Submission changed. Check the previous invoice.", 409);
+      }
       if (previous) return getInvoiceById(previous._id);
     }
 
@@ -204,7 +222,7 @@ const createInvoice = async (data, userId, requestKey) => {
         [
           {
             invoiceNumber,
-            submissionKey,
+            submissionKey, requestDigest,
             companySnapshot: companySnapshot || new CompanySettings().toObject(),
             date: data.invoiceDate,
             customerId: customer._id,
@@ -242,16 +260,15 @@ const createInvoice = async (data, userId, requestKey) => {
       const customerToUpdate = await Customer.findById(customer._id).session(
         session,
       );
-      customerToUpdate.totalInvoiced += newTotalAmount;
-      customerToUpdate.pendingBalance =
-        customerToUpdate.totalInvoiced - customerToUpdate.totalPaid;
+      customerToUpdate.totalInvoiced = money(customerToUpdate.totalInvoiced + newTotalAmount);
+      customerToUpdate.pendingBalance = money(customerToUpdate.totalInvoiced - customerToUpdate.totalPaid);
       await customerToUpdate.save({ session });
 
       await session.commitTransaction();
       invoiceCreated = await getInvoiceById(invoice._id);
       break; // Success
     } catch (error) {
-      await session.abortTransaction();
+      if (session.inTransaction()) await session.abortTransaction();
       if ((error.code === 11000 || error.code === 112) && attempt < maxRetries) {
         // 11000 = duplicate key (likely invoiceNumber), 112 = WriteConflict
         // from a concurrent transaction — both are safe to retry.
@@ -276,6 +293,9 @@ async function checkInvoiceVersion(invoice, session) {
 const editInvoice = async (id, data, userId) => {
   const invoice = await Invoice.findById(toObjectId(id, "invoice id"));
   if (!invoice) throw new AppError("Invoice not found", 404);
+  if (data.version !== undefined && invoice.updatedAt?.toISOString() !== data.version) {
+    throw new AppError("Invoice changed. Reload before continuing.", 409);
+  }
   if (getFinancialYearPrefix(invoice.date) !== getFinancialYearPrefix(data.invoiceDate)) {
     throw new AppError("An issued invoice cannot move to another financial year", 400);
   }
@@ -343,40 +363,40 @@ const editInvoice = async (id, data, userId) => {
       // Same customer, update difference
       const diff = newTotalAmount - oldTotalAmount;
       const custToUpdate = await Customer.findById(customerId).session(session);
-      custToUpdate.totalInvoiced += diff;
-      custToUpdate.pendingBalance =
-        custToUpdate.totalInvoiced - custToUpdate.totalPaid;
+      custToUpdate.totalInvoiced = money(custToUpdate.totalInvoiced + diff);
+      custToUpdate.pendingBalance = money(custToUpdate.totalInvoiced - custToUpdate.totalPaid);
       await custToUpdate.save({ session });
     } else {
       // Different customer: remove from old, add to new
       const oldCustToUpdate =
         await Customer.findById(oldCustomerId).session(session);
-      oldCustToUpdate.totalInvoiced -= oldTotalAmount;
-      oldCustToUpdate.pendingBalance =
-        oldCustToUpdate.totalInvoiced - oldCustToUpdate.totalPaid;
+      oldCustToUpdate.totalInvoiced = money(oldCustToUpdate.totalInvoiced - oldTotalAmount);
+      oldCustToUpdate.pendingBalance = money(oldCustToUpdate.totalInvoiced - oldCustToUpdate.totalPaid);
       await oldCustToUpdate.save({ session });
 
       const newCustToUpdate =
         await Customer.findById(customerId).session(session);
-      newCustToUpdate.totalInvoiced += newTotalAmount;
-      newCustToUpdate.pendingBalance =
-        newCustToUpdate.totalInvoiced - newCustToUpdate.totalPaid;
+      newCustToUpdate.totalInvoiced = money(newCustToUpdate.totalInvoiced + newTotalAmount);
+      newCustToUpdate.pendingBalance = money(newCustToUpdate.totalInvoiced - newCustToUpdate.totalPaid);
       await newCustToUpdate.save({ session });
     }
 
     await session.commitTransaction();
     return getInvoiceById(invoice._id);
   } catch (error) {
-    await session.abortTransaction();
+    if (session.inTransaction()) await session.abortTransaction();
     throw error;
   } finally {
     session.endSession();
   }
 };
 
-const voidInvoice = async (id, reason, userId) => {
+const voidInvoice = async (id, reason, userId, version) => {
   const invoice = await Invoice.findById(toObjectId(id, "invoice id"));
   if (!invoice) throw new AppError("Invoice not found", 404);
+  if (version !== undefined && invoice.updatedAt?.toISOString() !== version) {
+    throw new AppError("Invoice changed. Reload before continuing.", 409);
+  }
   if (invoice.status === "voided")
     throw new AppError("Invoice is already voided", 400);
 
@@ -398,16 +418,15 @@ const voidInvoice = async (id, reason, userId) => {
       invoice.customerId,
     ).session(session);
     if (customerToUpdate) {
-      customerToUpdate.totalInvoiced -= invoice.totalAmount;
-      customerToUpdate.pendingBalance =
-        customerToUpdate.totalInvoiced - customerToUpdate.totalPaid;
+      customerToUpdate.totalInvoiced = money(customerToUpdate.totalInvoiced - invoice.totalAmount);
+      customerToUpdate.pendingBalance = money(customerToUpdate.totalInvoiced - customerToUpdate.totalPaid);
       await customerToUpdate.save({ session });
     }
 
     await session.commitTransaction();
     return getInvoiceById(invoice._id);
   } catch (error) {
-    await session.abortTransaction();
+    if (session.inTransaction()) await session.abortTransaction();
     throw error;
   } finally {
     session.endSession();

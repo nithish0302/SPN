@@ -17,7 +17,7 @@ const getCustomerPaymentByIdController = asyncHandler(async (req, res) => {
 });
 
 const createCustomerPaymentController = asyncHandler(async (req, res) => {
-  const result = await createCustomerPayment(req.validated.body, req.user._id);
+  const result = await createCustomerPayment(req.validated.body, req.user._id, req.get("Idempotency-Key"));
   res.status(201).json({ success: true, data: result });
 });
 

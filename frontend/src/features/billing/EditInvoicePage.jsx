@@ -48,6 +48,7 @@ export default function EditInvoicePage() {
         setTowelTypes(types);
 
         setForm({
+          version: inv.updatedAt,
           invoiceNumber: inv.invoiceNumber || "",
           customerId: inv.customerId,
           invoiceDate: new Date(inv.date).toISOString().split("T")[0],
@@ -259,6 +260,7 @@ export default function EditInvoicePage() {
     setSaving(true);
     try {
       const payload = {
+        version: form.version,
         customerId: form.customerId,
         invoiceDate: form.invoiceDate,
         vehicleNumber: form.vehicleNumber || "",

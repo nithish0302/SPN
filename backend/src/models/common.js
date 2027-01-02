@@ -31,7 +31,7 @@ const enums = {
   colorType: ["warp", "cone"],
   warpStatus: ["active", "completed"],
   productionStatus: ["active", "voided"],
-  invoiceStatus: ["draft", "finalized", "voided"],
+  invoiceStatus: ["paid", "draft", "finalized", "voided"],
   paymentStatus: ["unpaid", "partial", "paid"],
   customerPaymentType: ["full", "partial"],
   recordStatus: ["active", "voided"],
