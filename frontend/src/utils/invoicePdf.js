@@ -277,7 +277,7 @@ function collectRowBreakPositionsPx(targetEl, scale = 2) {
   return Array.from(candidates).sort((a, b) => a - b)
 }
 
-async function renderInvoiceToCanvas(invoice, settings, html2canvas, sourceElement = null) {
+async function renderInvoiceToCanvas(invoice, settings, html2canvas, sourceElement = null, onTile) {
   const host = document.createElement('div')
   host.className = 'pdf-print-host'
   host.style.cssText = `
@@ -325,19 +325,26 @@ async function renderInvoiceToCanvas(invoice, settings, html2canvas, sourceEleme
     // Keep unusually long invoices under mobile canvas limits.
     const height = Math.ceil(target.getBoundingClientRect().height)
     if (!height) throw new Error('Invoice did not finish rendering. Retry PDF export.')
-    const scale = Math.min(2, 16000 / height, Math.sqrt(15000000 / (PRINTABLE_WIDTH_PX * height)))
-    if (scale < 0.75) throw new Error('Invoice exceeds the PDF canvas limit. Use browser Print.')
-    const breakPointsPx = collectRowBreakPositionsPx(target, scale)
-    const canvas = await html2canvas(target, {
-      scale,
-      useCORS: true,
-      width: PRINTABLE_WIDTH_PX,
-      windowWidth: PRINTABLE_WIDTH_PX,
-      backgroundColor: '#FFFFFF',
-    })
-
-    if (!canvas.width || !canvas.height) throw new Error('Could not render invoice. Retry PDF export.')
-    return { canvas, breakPointsPx }
+    const scale = height > 5000 ? 1.5 : Math.min(2, Math.sqrt(15000000 / (PRINTABLE_WIDTH_PX * height)))
+    const breaks = collectRowBreakPositionsPx(target, scale)
+    const tileLimit = 5000
+    for (let y = 0; y < height;) {
+      const limit = Math.min(y + tileLimit, height)
+      const rowEnd = breaks.filter(bp => bp > (y + 100) * scale && bp <= limit * scale).pop()
+      const end = limit < height && rowEnd ? Math.ceil(rowEnd / scale) : limit
+      const canvas = await html2canvas(target, {
+        scale, y, height: end - y, useCORS: true, width: PRINTABLE_WIDTH_PX,
+        windowWidth: PRINTABLE_WIDTH_PX, backgroundColor: '#FFFFFF',
+      })
+      try {
+        if (!canvas.width || !canvas.height) throw new Error('Could not render invoice. Retry PDF export.')
+        onTile(canvas, breaks.map(bp => bp - Math.round(y * scale)))
+      } finally {
+        canvas.width = 0
+        canvas.height = 0
+      }
+      y = end
+    }
   } finally {
     if (root) root.unmount()
     if (host.parentNode) {
@@ -445,13 +452,21 @@ export async function buildInvoicePdfDocument(invoices, settings, { title, onPro
   for (let i = 0; i < list.length; i++) {
     if (onProgress) onProgress(i + 1, list.length)
     const activeSource = i === 0 && list.length === 1 ? sourceElement : null
-    const { canvas, breakPointsPx } = await renderInvoiceToCanvas(list[i], settings, html2canvas, activeSource)
-    try {
-      appendInvoiceCanvasToPdf(pdf, canvas, breakPointsPx, i === 0)
-    } finally {
-      canvas.width = 0
-      canvas.height = 0
+    const startPage = i === 0 ? 1 : pdf.getNumberOfPages() + 1
+    let first = i === 0
+    await renderInvoiceToCanvas(list[i], settings, html2canvas, activeSource, (canvas, breaks) => {
+      appendInvoiceCanvasToPdf(pdf, canvas, breaks, first)
+      first = false
+    })
+    const endPage = pdf.getNumberOfPages()
+    for (let page = startPage + 1; page <= endPage; page++) {
+      pdf.setPage(page)
+      pdf.setFontSize(9)
+      const stamp = list[i].status === 'voided' ? 'VOIDED ' : ''
+      pdf.text(stamp + 'Invoice ' + list[i].invoiceNumber + '   |   ' +
+        (page - startPage + 1) + ' / ' + (endPage - startPage + 1), A4_MARGIN_LEFT_MM, 7)
     }
+    if (i % 5 === 4) await new Promise(resolve => setTimeout(resolve, 0))
   }
 
   return pdf

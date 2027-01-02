@@ -73,7 +73,7 @@ test('share hands one PDF to a simulated device share sheet', async ({page}) => 
 test('range export rejects incomplete responses and renders all synthetic pages', async ({page}) => {
   let complete = false
   const invoices = Array.from({length:3}, (_,i) => ({
-    invoiceNumber:'26-27/'+(i+1),date:'2026-04-01', customerName:'Test',
+    companySnapshot:{companyName:'QA'},invoiceNumber:'26-27/'+(i+1),date:'2026-04-01', customerName:'Test',
     customerSnapshot:{address:'Long street '.repeat(12)+'638501'},
     items:Array.from({length:i===1?60:1},()=>({description:'Test',quantity:1,rate:1,amount:1})),
     totalAmount:1,subTotal:1
@@ -116,7 +116,7 @@ test('ERP screens load without browser or local API errors', async ({page}) => {
 test('monthly PDF uses the selected year, month and complete response', async ({page})=>{
   await page.route('**/invoices/export?*',route=>{
     const query=new URL(route.request().url()).searchParams
-    const invoices=['1','2'].map(n=>({invoiceNumber:'26-27/'+n,date:'2026-04-02',
+    const invoices=['1','2'].map(n=>({companySnapshot:{companyName:'QA'},invoiceNumber:'26-27/'+n,date:'2026-04-02',
       customerName:'Demo',items:[{description:'Towel',rate:5,quantity:1,amount:5}],totalAmount:5}))
     return route.fulfill({json:{data:{invoices,count:query.get('month')==='4'&&query.get('year')==='2026'?2:0}}})
   })
@@ -128,4 +128,18 @@ test('monthly PDF uses the selected year, month and complete response', async ({
     page.getByRole('button',{name:'Export PDF'}).click()])
   const data=await readFile(await download.path())
   expect((data.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length).toBe(2)
+})
+
+test('legacy bank confirmation can cancel an export', async ({page}) => {
+  const invoices = [{ invoiceNumber:'25-26/1',date:'2026-01-01',items:[] }]
+  await page.route('**/invoices/export?*', route => route.fulfill({json:{data:{invoices,count:1}}}))
+  await page.goto('/billing')
+  await page.getByText('Monthly Export',{exact:true}).first().click()
+  const dialog = page.waitForEvent('dialog')
+  const click = page.getByRole('button',{name:'Export PDF'}).click()
+  const warning = await dialog
+  expect(warning.message()).toContain('25-26/1')
+  await warning.dismiss()
+  await click
+  await expect(page.getByRole('button',{name:'Export PDF'})).toBeEnabled()
 })

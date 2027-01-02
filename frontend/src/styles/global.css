@@ -699,3 +699,16 @@
     display: flex;
   }
 }
+
+/* Keep dashboard cards and inventory actions inside narrow screens. */
+.compact-screen button.stat-card { text-align: inherit; font-family: inherit; }
+@media screen and (max-width: 440px) {
+  .compact-screen, .compact-screen .stat-grid > *, .compact-screen div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .compact-screen .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .compact-screen .stat-number { white-space: normal; font-size: clamp(16px, 5vw, 22px); }
+  .compact-screen button { white-space: normal; min-height: 28px; }
+  .compact-screen input, .compact-screen select { max-width: 100%; min-width: 0; }
+}

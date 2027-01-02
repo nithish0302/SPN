@@ -8,6 +8,7 @@ test('rounded totals', () => {
 })
 test('amount words retain paise', () => {
   assert.equal(amountInWords(1250.75), 'One Thousand Two Hundred and Fifty and Seventy Five Paise Only')
+  assert.equal(amountInWords(1e9), 'One Hundred Crore Only')
   assert.equal(amountInWords(100), 'One Hundred Only')
   assert.equal(amountInWords(1.01), 'One and One Paisa Only')
 })

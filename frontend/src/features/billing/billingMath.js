@@ -2,7 +2,11 @@ function numberToWords(num) {
   if (num === 0) return 'Zero'
   const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen ']
   const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety']
-  if ((num = num.toString()).length > 9) return 'overflow'
+  if (num >= 1e9) {
+    const crores = numberToWords(Math.floor(num / 1e7)).replace(/ Only$/, '')
+    return crores + ' Crore ' + (num % 1e7 ? numberToWords(num % 1e7) : 'Only')
+  }
+  num = num.toString()
   const n = ('000000000' + num).substr(-9).match(/^(\d{2})(\d{2})(\d{2})(\d{1})(\d{2})$/)
   if (!n) return ''
   let str = ''

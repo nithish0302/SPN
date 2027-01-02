@@ -237,7 +237,7 @@ export default function WrapStock() {
       title={titles[level]}
       rightContent={addWrapBtn}
     >
-      <div className="page-content">
+      <div className="page-content compact-screen">
 
         {/* ── LEVEL 1 — Towel Types ─────────────────────────────────── */}
         {level === 'type' && (
