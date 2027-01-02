@@ -9,3 +9,14 @@ export function receiptNotice({ data, retried }) {
   }
   return ['success', retried ? 'Payment confirmed. Check receipt history for details.' : 'Payment recorded successfully']
 }
+
+export function invoiceNotice({ data, retried }) {
+  const invoice = data?.data
+  if (invoice?.status === 'voided') {
+    return ['error', 'This invoice was voided. No new invoice was created.']
+  }
+  if (!invoice?._id || !['finalized', 'paid'].includes(invoice.status)) {
+    return ['error', 'Invoice status is unclear. Check billing history before trying again.']
+  }
+  return ['success', retried ? 'Invoice confirmed. Opening the saved bill.' : 'Invoice created!']
+}

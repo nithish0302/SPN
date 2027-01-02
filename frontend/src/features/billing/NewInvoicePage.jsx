@@ -1,3 +1,4 @@
+import { invoiceNotice } from './saveNotice'
 import { submitOnce } from './submitOnce'
 import { billingToday, invoiceLineError, invoiceTotals } from './billingMath'
 import { useState, useEffect } from 'react'
@@ -214,7 +215,9 @@ export default function NewInvoicePage() {
         }))
       }
       const res = await submitOnce('/invoices', payload)
-      toast.success('Invoice created!')
+      const [level, message] = invoiceNotice(res)
+      toast[level](message)
+      if (!res.data?.data?._id) return
       navigate(`/billing/${res.data.data._id}`, { replace: true })
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to create invoice')
