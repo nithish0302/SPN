@@ -90,3 +90,11 @@ test('unrelated edit retains issued addresses, rate labels and bank', async () =
   assert.equal(JSON.stringify([original.customerSnapshot,original.shipToSnapshot,original.companySnapshot]),before)
   assert.equal(original.totalAmount,52.5)
 })
+
+test('only retry confirmed transaction conflicts', () => {
+  const conflict = require('../src/utils/writeConflict')
+  assert.ok(conflict({ code:112 }))
+  assert.ok(conflict({ hasErrorLabel:label => label === 'TransientTransactionError' }))
+  assert.ok(!conflict({ code:112, hasErrorLabel:label => label === 'UnknownTransactionCommitResult' }))
+  assert.ok(!conflict({ code:121 }))
+})

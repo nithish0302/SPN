@@ -14,6 +14,10 @@ async function api(path, method = 'GET', data, status = 200, key) {
     body: JSON.stringify(data)
   })
   const result = await response.json()
+  if (Array.isArray(status)) {
+    assert.ok(status.includes(response.status), path + " unexpected status " + response.status)
+    return response.status
+  }
   assert.equal(response.status, status, path + ': ' + (result.message || response.status))
   return result.data
 }
@@ -42,6 +46,9 @@ async function main() {
   await api(id,'PUT',{...body,invoiceDate:'2026-03-31'},400)
   const edited = await api(id,'PUT',{...body,notes:'QA edited'})
   assert.deepEqual(edited.companySnapshot,bill.companySnapshot)
+  const editResults = await Promise.all(['a','b'].map(notes =>
+    api(id,'PUT',{...body,version:edited.updatedAt,notes},[200,409])))
+  assert.deepEqual(editResults.sort(),[200,409])
   console.log('PASS concurrent duplicate, edit, snapshot, financial year')
   const pay = {customerId:customer._id,invoiceId:bill._id,amount:131.26,paymentDate:body.invoiceDate,paymentMode:'Cash'}
   await api(id,'PUT',{...body,version:bill.updatedAt},409)
@@ -57,7 +64,10 @@ async function main() {
     const list = await api('/invoices?paymentStatus='+state+'&search='+encodeURIComponent(bill.invoiceNumber))
     assert.equal(list.invoices.some(r=>r._id===bill._id),state==='partial')
   }
-  await api('/customer-payments/'+one._id+'/void','POST',{reason:'QA partial reversal'})
+  const reversals = await Promise.all([1,2].map(() =>
+    api('/customer-payments/'+one._id+'/void','POST',{reason:'QA partial reversal'},[200,409])))
+  assert.deepEqual(reversals.sort(),[200,409])
+  assert.equal((await api(id)).totalPaid,0)
   console.log('PASS stale saves, retry conflicts, simultaneous partial payment and payment filters')
   const receipt = await api('/payments','POST',pay,201)
   assert.equal(receipt.paymentMode,'Cash')

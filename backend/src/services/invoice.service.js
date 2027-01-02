@@ -1,3 +1,5 @@
+const { setTimeout: delay } = require("node:timers/promises");
+const isWriteConflict = require("../utils/writeConflict");
 const money = value => Number(value.toFixed(2));
 const invoiceTotals = require("../utils/invoiceTotals");
 
@@ -197,17 +199,26 @@ const createInvoice = async (data, userId, requestKey) => {
 
   let invoiceCreated = null;
   let attempt = 0;
-  const maxRetries = 3;
+  const maxAttempts = 8;
 
-  while (attempt < maxRetries) {
-    attempt++;
-    if (submissionKey) {
-      const previous = await Invoice.findOne({ submissionKey }).select("_id +requestDigest");
-      if (previous && previous.requestDigest !== requestDigest) {
-        throw new AppError("Submission changed. Check the previous invoice.", 409);
-      }
-      if (previous) return getInvoiceById(previous._id);
+  // Refresh both the submission and next number for each new transaction.
+  async function savedSubmission() {
+    if (!submissionKey) return null;
+    const previous = await Invoice.findOne({ submissionKey }).select("_id +requestDigest");
+    if (previous && previous.requestDigest !== requestDigest) {
+      throw new AppError("Submission changed. Check the previous invoice.", 409);
     }
+    return previous;
+  }
+
+  while (attempt < maxAttempts) {
+    if (attempt > 0) {
+      const interval = Math.min(400, 20 * 2 ** (attempt - 1));
+      await delay(interval + Math.floor(Math.random() * interval));
+    }
+    attempt++;
+    const previous = await savedSubmission();
+    if (previous) return getInvoiceById(previous._id);
 
     const invoiceNumber = await getNextInvoiceNumber(data.invoiceDate);
 
@@ -268,12 +279,19 @@ const createInvoice = async (data, userId, requestKey) => {
       break; // Success
     } catch (error) {
       if (session.inTransaction()) await session.abortTransaction();
-      if ((error.code === 11000 || error.code === 112) && attempt < maxRetries) {
-        // 11000 = duplicate key (likely invoiceNumber), 112 = WriteConflict
-        // from a concurrent transaction — both are safe to retry.
-        continue;
+      if (error.hasErrorLabel?.("UnknownTransactionCommitResult")) {
+        const saved = await savedSubmission();
+        if (saved) return getInvoiceById(saved._id);
+        throw new AppError("Save not confirmed. Check invoice history before retrying.", 503);
       }
-      throw error;
+      const duplicate = error.code === 11000 && (!error.keyPattern ||
+        error.keyPattern.invoiceNumber || error.keyPattern.submissionKey);
+      if (!duplicate && !isWriteConflict(error)) throw error;
+      if (attempt === maxAttempts) {
+        const saved = await savedSubmission();
+        if (saved) return getInvoiceById(saved._id);
+        throw new AppError("Invoices are busy. Please retry this submission.", 409);
+      }
     } finally {
       session.endSession();
     }
@@ -384,6 +402,9 @@ const editInvoice = async (id, data, userId) => {
     return getInvoiceById(invoice._id);
   } catch (error) {
     if (session.inTransaction()) await session.abortTransaction();
+    if (isWriteConflict(error)) {
+      throw new AppError("Invoice or balance changed. Reload before continuing.", 409);
+    }
     throw error;
   } finally {
     session.endSession();
@@ -426,6 +447,9 @@ const voidInvoice = async (id, reason, userId, version) => {
     return getInvoiceById(invoice._id);
   } catch (error) {
     if (session.inTransaction()) await session.abortTransaction();
+    if (isWriteConflict(error)) {
+      throw new AppError("Invoice or balance changed. Reload before continuing.", 409);
+    }
     throw error;
   } finally {
     session.endSession();

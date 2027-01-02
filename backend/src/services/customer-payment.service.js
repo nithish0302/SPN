@@ -1,3 +1,4 @@
+const isWriteConflict = require("../utils/writeConflict");
 const mongoose = require("mongoose");
 const { CustomerPayment, Customer, Invoice } = require("../models");
 const AppError = require("../utils/AppError");
@@ -110,7 +111,7 @@ const voidCustomerPayment = async (id, reason, userId) => {
   try {
     const payment = await CustomerPayment.findById(toObjectId(id, "payment id")).session(session);
     if (!payment) throw new AppError("Payment not found", 404);
-    if (payment.status === "voided") throw new AppError("Payment is already voided", 400);
+    if (payment.status === "voided") throw new AppError("Payment is already voided. Refresh the receipt history.", 409);
 
     const customer = await Customer.findById(payment.customerId).session(session);
     if (!customer) throw new AppError("Customer not found", 404);
@@ -129,7 +130,10 @@ const voidCustomerPayment = async (id, reason, userId) => {
     await session.commitTransaction();
     return getCustomerPaymentById(payment._id);
   } catch (error) {
-    await session.abortTransaction();
+    if (session.inTransaction()) await session.abortTransaction();
+    if (isWriteConflict(error)) {
+      throw new AppError("Payment or balance changed. Refresh the receipt history before continuing.", 409);
+    }
     throw error;
   } finally {
     session.endSession();
