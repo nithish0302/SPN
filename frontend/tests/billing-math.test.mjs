@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { amountInWords, billingToday, invoiceTotals } from '../src/features/billing/billingMath.js'
+import { amountInWords, billingToday, invoiceLineError, invoiceTotals } from '../src/features/billing/billingMath.js'
 
 test('rounded totals', () => {
   assert.equal(invoiceTotals([{quantity:25, rate:5}]).totalAmount, 131.26)
@@ -21,4 +21,14 @@ test('net cone weight follows the selected core and cannot be negative', () => {
   assert.equal(netConeWeight('2', '10', 'small'), 1.7)
   assert.equal(netConeWeight('2', '10', 'large'), 1.5)
   assert.equal(netConeWeight('0.1', '10', 'large'), 0)
+})
+
+test('new and edit forms validate the same line fields before sending', () => {
+  const row = { towelTypeId:'id', description:'Towel', hsnCode:'520811', quantity:'1', rate:'0.01' }
+  assert.equal(invoiceLineError(row),null)
+  for (const quantity of ['1.5','0','-1',true,'9007199254740992','1e3'])
+    assert.match(invoiceLineError({...row, quantity}),/Quantity/)
+  for (const field of ['description','hsnCode'])
+    assert.ok(invoiceLineError({...row,[field]:'   '}))
+  assert.ok(invoiceLineError({...row,quantity:Number.MAX_SAFE_INTEGER,rate:10}))
 })

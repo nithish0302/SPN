@@ -1,4 +1,4 @@
-import { billingToday, invoiceTotals } from './billingMath'
+import { billingToday, invoiceLineError, invoiceTotals } from './billingMath'
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Plus, Trash2, Save } from "lucide-react";
@@ -233,17 +233,8 @@ export default function EditInvoicePage() {
       return toast.error("Vehicle number is required");
 
     for (let i = 0; i < form.rows.length; i++) {
-      const row = form.rows[i];
-      if (!row.towelTypeId)
-        return toast.error(`Row ${i + 1}: Select a towel type`);
-      if (!row.description)
-        return toast.error(`Row ${i + 1}: Description is required`);
-      if (!row.hsnCode)
-        return toast.error(`Row ${i + 1}: HSN Code is required`);
-      if (!row.quantity || Number(row.quantity) <= 0)
-        return toast.error(`Row ${i + 1}: Enter valid quantity`);
-      if (!Number(row.rate) || !/^\d+(\.\d{1,2})?$/.test(String(row.rate)))
-        return toast.error(`Row ${i + 1}: Enter a positive rate with up to two decimals`);
+      const message = invoiceLineError(form.rows[i])
+      if (message) return toast.error(`Row ${i + 1}: ${message}`)
     }
 
     setSaving(true);
@@ -256,8 +247,8 @@ export default function EditInvoicePage() {
         notes: form.notes,
         rows: form.rows.map((r) => ({
           towelTypeId: r.towelTypeId,
-          description: r.description,
-          hsnCode: r.hsnCode,
+          description: r.description.trim(),
+          hsnCode: r.hsnCode.trim(),
           quantity: Number(r.quantity),
           rate: Number(r.rate),
         })),

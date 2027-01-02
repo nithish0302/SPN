@@ -40,3 +40,19 @@ export function invoiceTotals(rows) {
 export function billingToday(now = new Date()) {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(now)
 }
+
+export function invoiceLineError(row) {
+  if (!row.towelTypeId) return 'Select a towel type'
+  if (typeof row.description !== 'string' || !row.description.trim()) return 'Description is required'
+  if (typeof row.hsnCode !== 'string' || !row.hsnCode.trim()) return 'HSN Code is required'
+  const quantity = Number(row.quantity)
+  if (!/^\d+$/.test(String(row.quantity)) || !Number.isSafeInteger(quantity) || quantity <= 0) {
+    return 'Quantity must be a positive whole number'
+  }
+  const rate = Number(row.rate)
+  if (!/^\d+(\.\d{1,2})?$/.test(String(row.rate)) || rate <= 0) {
+    return 'Enter a positive rate with up to two decimals'
+  }
+  if (!Number.isSafeInteger(quantity * Math.round(rate * 100))) return 'Line amount is too large'
+  return null
+}

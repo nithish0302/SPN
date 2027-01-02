@@ -89,7 +89,7 @@ const createCustomerPayment = async (data, userId, key) => {
         submissionKey: receipts.length ? undefined : submissionKey,
         customerId, customerName: customer.name, invoiceId: row.invoiceId || null, amount,
         paymentDate, paymentMode: mode, referenceNumber: data.referenceNumber || null,
-        notes: data.notes || "", status: "active", createdBy: userId,
+        notes: data.notes?.trim() || "", status: "active", createdBy: userId,
       }], { session });
       receipts.push(receipt._id);
     }
