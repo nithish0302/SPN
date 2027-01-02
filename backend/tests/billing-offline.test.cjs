@@ -59,6 +59,45 @@ test('create captures company, PIN, total and year; cross-year edits rejected', 
     /financial year/)
 })
 
+for (const visible of [true, false]) {
+  test('uncertain commit never repeats the write, saved invoice visible = ' + visible, async t => {
+    const driver = require('mongoose')
+    const start = driver.startSession
+    const previous = { ...customer }
+    const oldBill = saved
+    t.after(() => {
+      Object.assign(customer, previous)
+      if (!('pendingBalance' in previous)) delete customer.pendingBalance
+      saved = oldBill
+      delete Invoice.findOne
+    })
+    let commits = 0
+    t.mock.method(driver, 'startSession', () => ({
+      ...start(),
+      inTransaction: () => false,
+      commitTransaction() {
+        commits++
+        throw Object.assign(new Error('lost confirmation'), {
+          code: 112, hasErrorLabel: label => label === 'UnknownTransactionCommitResult'
+        })
+      }
+    }))
+    Invoice.findOne = ({ submissionKey }) => ({
+      select: () => visible && commits && saved.submissionKey === submissionKey
+        ? { ...saved, _id: 'saved-bill' } : null
+    })
+    const create = t.mock.method(Invoice, 'create')
+    const result = service.createInvoice({
+      invoiceDate: new Date('2026-04-01'), customerId: 'a',
+      rows: [{ quantity: 1, rate: 5, towelTypeId: 't' }]
+    }, 'user', 'qa-uncertain-commit-01')
+    if (visible) assert.equal((await result).invoiceNumber, '26-27/1')
+    else await assert.rejects(result, { statusCode: 503 })
+    assert.equal(create.mock.callCount(), 1)
+    assert.equal(commits, 1)
+  })
+}
+
 test('billing search treats punctuation literally', async () => {
   let pattern
   Invoice.aggregate=async pipeline=>{pattern=pipeline[0].$match.$or[0].invoiceNumber.$regex;return []}
