@@ -5,7 +5,8 @@ const trimString = (value) => (typeof value === "string" ? value.trim() : value)
 
 const parseDate = (dateStr) => {
   const d = new Date(dateStr);
-  return isNaN(d.getTime()) ? null : d;
+  return typeof dateStr === "string" && Number.isFinite(d.getTime()) &&
+    d.toISOString().slice(0, 10) === dateStr ? d : null;
 };
 
 const parseUtcDayBoundary = (dateStr, boundary = "start") => {
@@ -143,10 +144,11 @@ const validateRow = (row, index, errors, valueRows) => {
     }
   }
 
-  if (row.rate !== undefined) {
+  {
     const rate = Number(row.rate);
-    if (!Number.isFinite(rate) || rate < 0) {
-      errors.push(`rows[${index}].rate must be a positive number`);
+    if (!["number", "string"].includes(typeof row.rate) || !/^\d+(\.\d{1,2})?$/.test(String(row.rate)) ||
+        rate <= 0 || !Number.isSafeInteger(Math.round(rate * 100) * valueRow.quantity)) {
+      errors.push(`rows[${index}].rate must be positive with at most two decimal places`);
     } else {
       valueRow.rate = rate;
     }
@@ -175,17 +177,18 @@ const validateCreateInvoice = (body) => {
 
   if (body.consigneeName !== undefined) {
     const name = trimString(body.consigneeName);
-    if (name.length > 200) errors.push("consigneeName must be at most 200 characters");
+    if (typeof name !== "string" || name.length > 200) errors.push("consigneeName must be at most 200 characters");
     else value.consigneeName = name;
   }
 
   if (body.consigneeAddress !== undefined) {
     const address = trimString(body.consigneeAddress);
-    if (address.length > 500) errors.push("consigneeAddress must be at most 500 characters");
+    if (typeof address !== "string" || address.length > 500) errors.push("consigneeAddress must be at most 500 characters");
     else value.consigneeAddress = address;
   }
 
-  if (body.vehicleNumber !== undefined) {
+  if (typeof body.vehicleNumber !== "string" || !body.vehicleNumber.trim()) errors.push("Vehicle number is required");
+  else {
     const vn = trimString(body.vehicleNumber);
     if (typeof vn !== "string" || vn.length > 50) errors.push("vehicleNumber must be at most 50 characters");
     else value.vehicleNumber = vn;
@@ -235,7 +238,7 @@ const validateVoidInvoice = (body) => {
     errors.push("reason is required");
   } else {
     const reason = trimString(body.reason);
-    if (reason.length > 500) errors.push("reason must be at most 500 characters");
+    if (typeof reason !== "string" || reason.length > 500) errors.push("reason must be at most 500 characters");
     else value.reason = reason;
   }
 

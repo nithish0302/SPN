@@ -206,7 +206,7 @@ export default function NewInvoicePage() {
       if (!row.description) return toast.error(`Row ${i + 1}: Description is required`)
       if (!row.hsnCode) return toast.error(`Row ${i + 1}: HSN Code is required`)
       if (!row.quantity || Number(row.quantity) <= 0) return toast.error(`Row ${i + 1}: Enter valid quantity`)
-      if (!row.rate || Number(row.rate) < 0) return toast.error(`Row ${i + 1}: Enter valid rate`)
+      if (!Number(row.rate) || !/^\d+(\.\d{1,2})?$/.test(String(row.rate))) return toast.error(`Row ${i + 1}: Enter a positive rate with up to two decimals`)
     }
 
     setSaving(true)

@@ -1,3 +1,4 @@
+import { historicalSettings } from './historicalSettings'
 import { billingToday } from './billingMath'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -122,15 +123,13 @@ export default function BillingPage() {
     setExportingMonthly(true)
     setMonthlyProgress('Fetching invoices...')
     try {
-      const [expRes, setRes] = await Promise.all([
-        api.get('/invoices/export', { params: { month: m, year: y } }),
-        api.get('/settings'),
-      ])
+      const expRes = await api.get('/invoices/export', { params: { month: m, year: y } })
       const list = expRes.data.data?.invoices
       if (!Array.isArray(list) || list.length !== expRes.data.data.count) {
         throw new Error('Incomplete invoice list. Please retry the export.')
       }
-      const settings = setRes.data.data
+      const settings = await historicalSettings(list)
+      if (list.length && !settings) return
       if (list.length === 0) {
         toast.error(`No invoices found for ${MONTH_NAMES[m - 1]} ${y}`)
         return
@@ -167,15 +166,13 @@ export default function BillingPage() {
     setExportingRange(true)
     setRangeProgress('Fetching invoices...')
     try {
-      const [expRes, setRes] = await Promise.all([
-        api.get('/invoices/export', { params: { startDate: rangeFromDate, endDate: rangeToDate } }),
-        api.get('/settings'),
-      ])
+      const expRes = await api.get('/invoices/export', { params: { startDate: rangeFromDate, endDate: rangeToDate } })
       const list = expRes.data.data?.invoices
       if (!Array.isArray(list) || list.length !== expRes.data.data.count) {
         throw new Error('Incomplete invoice list. Please retry the export.')
       }
-      const settings = setRes.data.data
+      const settings = await historicalSettings(list)
+      if (list.length && !settings) return
       if (list.length === 0) {
         toast.error(`No invoices found between ${rangeFromDate} and ${rangeToDate}`)
         return

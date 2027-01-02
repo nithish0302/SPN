@@ -34,8 +34,18 @@ export default function EditInvoicePage() {
     ])
       .then(([invRes, custRes, ttRes]) => {
         const inv = invRes.data.data;
-        setCustomers(custRes.data.data || []);
-        setTowelTypes(ttRes.data.data || []);
+        const customers = [...(custRes.data.data || [])];
+        if (!customers.some(c => c._id === inv.customerId)) {
+          customers.push({ _id: inv.customerId, name: inv.customerName + " (archived)" });
+        }
+        const types = [...(ttRes.data.data || [])];
+        for (const item of inv.items) {
+          if (!types.some(t => t._id === item.towelTypeId)) {
+            types.push({ _id: item.towelTypeId, name: item.towelTypeName + " (archived)" });
+          }
+        }
+        setCustomers(customers);
+        setTowelTypes(types);
 
         setForm({
           invoiceNumber: inv.invoiceNumber || "",
@@ -242,8 +252,8 @@ export default function EditInvoicePage() {
         return toast.error(`Row ${i + 1}: HSN Code is required`);
       if (!row.quantity || Number(row.quantity) <= 0)
         return toast.error(`Row ${i + 1}: Enter valid quantity`);
-      if (!row.rate || Number(row.rate) < 0)
-        return toast.error(`Row ${i + 1}: Enter valid rate`);
+      if (!Number(row.rate) || !/^\d+(\.\d{1,2})?$/.test(String(row.rate)))
+        return toast.error(`Row ${i + 1}: Enter a positive rate with up to two decimals`);
     }
 
     setSaving(true);

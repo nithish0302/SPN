@@ -1,3 +1,30 @@
+const invoiceTotals = require("../utils/invoiceTotals");
+
+async function prepareInvoice(rows, previous) {
+  const totals = invoiceTotals(rows);
+  if (!Number.isSafeInteger(Math.round(totals.totalAmount * 100)) || totals.totalAmount > 1e13) {
+    throw new AppError("Invoice amount is too large", 400);
+  }
+  const types = await TowelType.find({ _id: { $in: rows.map(r => r.towelTypeId) } });
+  const active = new Map(types.filter(t => t.isActive !== false).map(t => [String(t._id), t.name]));
+  const original = [...(previous?.items || [])];
+  const items = rows.map(row => {
+    const id = String(row.towelTypeId);
+    const index = original.findIndex(item => String(item.towelTypeId) === id);
+    const prior = index === -1 ? null : original.splice(index, 1)[0];
+    const towelTypeName = prior?.towelTypeName || active.get(id);
+    if (!towelTypeName) throw new AppError("Select an active towel type", 400);
+    return { ...row, towelTypeName, amount: row.quantity * Math.round(row.rate * 100) / 100 };
+  });
+  // An unrelated edit must not change a historical tax or total.
+  if (previous && previous.items.length === items.length &&
+      items.every((r, i) => r.quantity === previous.items[i].quantity && r.rate === previous.items[i].rate)) {
+    for (const key of Object.keys(totals)) totals[key] = previous[key];
+    items.forEach((r, i) => { r.amount = previous.items[i].amount; });
+  }
+  return { ...totals, items };
+}
+
 const billingAddress = require("../utils/billingAddress");
 const CompanySettings = require("../models/CompanySettings");
 const mongoose = require("mongoose");
@@ -150,22 +177,8 @@ const createInvoice = async (data, userId, requestKey) => {
     throw new AppError("Cannot invoice an inactive customer", 400);
 
 
-  const newSubTotal = Number(
-    data.rows
-      .reduce((sum, r) => sum + Number(r.quantity) * Number(r.rate || 0), 0)
-      .toFixed(2),
-  );
-  const sgstAmount = Number((newSubTotal * 0.025).toFixed(2));
-  const cgstAmount = Number((newSubTotal * 0.025).toFixed(2));
-  const newTotalAmount = Number(
-    (newSubTotal + sgstAmount + cgstAmount).toFixed(2),
-  );
-
-  // Pre-fetch towel types for names
-  const towelTypeIds = data.rows.map((r) => r.towelTypeId);
-  const towelTypes = await TowelType.find({ _id: { $in: towelTypeIds } });
-  const typeMap = {};
-  towelTypes.forEach((t) => (typeMap[t._id.toString()] = t.name));
+  const { subTotal: newSubTotal, sgstAmount, cgstAmount, totalAmount: newTotalAmount, items } =
+    await prepareInvoice(data.rows);
 
   let invoiceCreated = null;
   let attempt = 0;
@@ -210,15 +223,7 @@ const createInvoice = async (data, userId, requestKey) => {
               state: customer.state || "Tamil Nadu",
               stateCode: customer.stateCode || "33",
             },
-            items: data.rows.map((r) => ({
-              towelTypeId: r.towelTypeId,
-              towelTypeName: typeMap[r.towelTypeId.toString()] || "Unknown",
-              description: r.description,
-              hsnCode: r.hsnCode || "520811",
-              quantity: r.quantity,
-              rate: r.rate || 0,
-              amount: Number((r.quantity * (r.rate || 0)).toFixed(2)),
-            })),
+            items: items,
             subTotal: newSubTotal,
             sgstAmount,
             cgstAmount,
@@ -288,22 +293,8 @@ const editInvoice = async (id, data, userId) => {
     throw new AppError("Cannot change to an inactive customer", 400);
   }
 
-  const newSubTotal = Number(
-    data.rows
-      .reduce((sum, r) => sum + Number(r.quantity) * Number(r.rate || 0), 0)
-      .toFixed(2),
-  );
-  const sgstAmount = Number((newSubTotal * 0.025).toFixed(2));
-  const cgstAmount = Number((newSubTotal * 0.025).toFixed(2));
-  const newTotalAmount = Number(
-    (newSubTotal + sgstAmount + cgstAmount).toFixed(2),
-  );
-
-  // Pre-fetch towel types for names
-  const towelTypeIds = data.rows.map((r) => r.towelTypeId);
-  const towelTypes = await TowelType.find({ _id: { $in: towelTypeIds } });
-  const typeMap = {};
-  towelTypes.forEach((t) => (typeMap[t._id.toString()] = t.name));
+  const { subTotal: newSubTotal, sgstAmount, cgstAmount, totalAmount: newTotalAmount, items } =
+    await prepareInvoice(data.rows, invoice);
 
   const session = await mongoose.startSession();
   session.startTransaction();
@@ -319,30 +310,24 @@ const editInvoice = async (id, data, userId) => {
 
     invoice.date = data.invoiceDate;
     invoice.customerId = customer._id;
-    invoice.customerName = customer.name;
-    invoice.customerSnapshot = {
-      name: customer.name || "",
-      address: billingAddress(customer),
-      gstin: customer.gstNumber || "",
-      state: customer.state || "Tamil Nadu",
-      stateCode: customer.stateCode || "33",
-    };
-    invoice.shipToSnapshot = {
-      name: customer.shipToName || customer.name || "",
-      address: customer.shipToAddress && customer.shipToAddress !== customer.address
-        ? customer.shipToAddress : billingAddress(customer),
-      state: customer.state || "Tamil Nadu",
-      stateCode: customer.stateCode || "33",
-    };
-    invoice.items = data.rows.map((r) => ({
-      towelTypeId: r.towelTypeId,
-      towelTypeName: typeMap[r.towelTypeId.toString()] || "Unknown",
-      description: r.description,
-      hsnCode: r.hsnCode || "520811",
-      quantity: r.quantity,
-      rate: r.rate || 0,
-      amount: Number((r.quantity * (r.rate || 0)).toFixed(2)),
-    }));
+    if (oldCustomerId !== customerId.toString()) {
+      invoice.customerName = customer.name;
+      invoice.customerSnapshot = {
+        name: customer.name || "",
+        address: billingAddress(customer),
+        gstin: customer.gstNumber || "",
+        state: customer.state || "Tamil Nadu",
+        stateCode: customer.stateCode || "33",
+      };
+      invoice.shipToSnapshot = {
+        name: customer.shipToName || customer.name || "",
+        address: customer.shipToAddress && customer.shipToAddress !== customer.address
+          ? customer.shipToAddress : billingAddress(customer),
+        state: customer.state || "Tamil Nadu",
+        stateCode: customer.stateCode || "33",
+      };
+    }
+    invoice.items = items;
     invoice.subTotal = newSubTotal;
     invoice.sgstAmount = sgstAmount;
     invoice.cgstAmount = cgstAmount;

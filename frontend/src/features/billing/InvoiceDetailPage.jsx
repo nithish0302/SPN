@@ -1,3 +1,4 @@
+import { historicalSettings } from './historicalSettings'
 import { billingToday } from './billingMath'
 import { useScreenLoad } from '../../hooks/useScreenLoad'
 import { useState, useCallback } from 'react'
@@ -48,8 +49,9 @@ export default function InvoiceDetailPage() {
     try {
       const invRes = await api.get('/invoices/' + id, { signal })
       const bill = invRes.data.data
-      const company = bill.companySnapshot ?? (await api.get('/settings', { signal })).data.data
+      const company = await historicalSettings([bill], signal)
       if (signal?.aborted) return
+      if (!company) return navigate('/billing')
       setInvoice(bill)
       setSettings(company)
     } catch {
