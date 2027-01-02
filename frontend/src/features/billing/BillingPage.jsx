@@ -257,7 +257,7 @@ export default function BillingPage() {
           </button>
 
           {/* Export options */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+          <div className="billing-export-actions" style={{ display: 'grid', gap: '8px' }}>
             <button
               type="button"
               className="btn-secondary"

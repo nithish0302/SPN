@@ -197,7 +197,7 @@ export default function More() {
             <p className="section-title">Worker Rates ({workers.length})</p>
           </div>
           {loading ? <SkeletonList count={2} /> : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))', gap: '12px' }}>
               {workers.map(worker => (
                 <div key={worker._id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

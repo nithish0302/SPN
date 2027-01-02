@@ -729,3 +729,19 @@
 @media screen {
   .topbar button, .page-content button { min-height: 28px; min-width: 28px; }
 }
+
+@media screen and (max-width: 319px) {
+  .topbar .topbar-mobile-logo { display: none !important; }
+  .topbar {
+    height: auto;
+    min-height: calc(56px + env(safe-area-inset-top, 0px));
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  .billing-export-actions { grid-template-columns: 1fr; }
+}
+
+@media screen and (min-width: 320px), print {
+  .billing-export-actions { grid-template-columns: 1fr 1fr; }
+}
